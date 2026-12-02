@@ -5,8 +5,23 @@ import { fileURLToPath } from "node:url";
 import ts from "typescript";
 import { buildApiIndex, SNIPPET_COMPILER_OPTIONS, type ApiEntry, type ApiIndex } from "@babylon-skills/shared";
 
-/** Repository (or installed package) root that holds skills/ and config/. */
-export const bundleRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
+const moduleDir = dirname(fileURLToPath(import.meta.url));
+
+/**
+ * Directory holding skills/ and config/: the repository root when running from source, or the package's
+ * dist/ directory (where the build copies them) when installed.
+ */
+export const bundleRoot = findUp(moduleDir, (dir) => existsSync(join(dir, "skills")) && existsSync(join(dir, "config", "feature-probes.json")));
+
+/** This package's version, from the nearest package.json above this module (src/ or dist/). */
+export const serverVersion = (JSON.parse(readFileSync(join(findUp(moduleDir, (dir) => existsSync(join(dir, "package.json"))), "package.json"), "utf8")) as { version: string }).version;
+
+function findUp(from: string, match: (dir: string) => boolean): string {
+    for (let dir = from; ; dir = dirname(dir)) {
+        if (match(dir)) return dir;
+        if (dirname(dir) === dir) throw new Error(`babylon-skills-mcp: no skills/ and config/feature-probes.json above ${from}. Reinstall the package.`);
+    }
+}
 
 export interface EngineSource {
     /** Directory of the resolved `@babylonjs/lite` package. */

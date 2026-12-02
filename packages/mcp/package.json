@@ -2,19 +2,49 @@
   "name": "babylon-skills-mcp",
   "version": "0.1.0",
   "private": true,
-  "description": "MCP server for Babylon Skills: version-accurate Babylon Lite API lookup, snippet validation and skills as resources.",
+  "description": "MCP server for Babylon Skills: version-accurate Babylon Lite API lookup, TypeScript and WGSL validation, skills as resources and workflow prompts.",
   "type": "module",
   "license": "Apache-2.0",
+  "keywords": [
+    "mcp",
+    "babylonjs",
+    "babylon-lite",
+    "webgpu",
+    "wgsl"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
   "bin": {
-    "babylon-skills-mcp": "./src/main.ts"
+    "babylon-skills-mcp": "./dist/main.js"
   },
   "exports": {
-    ".": "./src/server.ts"
+    ".": "./dist/server.js"
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "tsx build.ts",
+    "prepack": "tsx build.ts"
   },
   "dependencies": {
-    "@babylon-skills/shared": "workspace:*",
+    "@babylonjs/lite": "1.43.0",
     "@modelcontextprotocol/sdk": "^1.32.2",
+    "@webgpu/types": "^0.1.74",
+    "semver": "^7.8.6",
     "typescript": "~6.0.3",
+    "yaml": "^2.9.1",
     "zod": "^4.6.7"
+  },
+  "optionalDependencies": {
+    "naga-wasm": "^30.2.0",
+    "webgpu": "^0.6.2"
+  },
+  "devDependencies": {
+    "@babylon-skills/shared": "workspace:*",
+    "esbuild": "^0.28.2",
+    "tsx": "^4.23.15"
   }
 }

@@ -74,6 +74,9 @@ const oldLite = buildApiIndex(liteDir);
 const COMPANIONS: Record<string, string[]> = { babylonjs: ["@babylonjs/gui", "@babylonjs/loaders", "@babylonjs/materials"] };
 const specs = bumped.flatMap((e) => [e.pkg, ...(COMPANIONS[e.key] ?? []).filter((p) => readInstalledVersion(repoRoot, p))].map((p) => `${p}@${target[e.key]}`));
 execFileSync("pnpm", ["add", "-Dw", "--save-exact", ...specs], { cwd: repoRoot, stdio: "inherit" });
+// The MCP server ships the pinned Lite as its fallback when a project has none.
+const liteSpec = specs.find((s) => s.startsWith("@babylonjs/lite@"));
+if (liteSpec) execFileSync("pnpm", ["--filter", "babylon-skills-mcp", "add", "--save-exact", liteSpec], { cwd: repoRoot, stdio: "inherit" });
 const newLite = buildApiIndex(liteDir);
 const liteDiff = diffApiIndexes(oldLite, newLite);
 const liteChangelog = changelogEntries(readFileSync(join(liteDir, "CHANGELOG.md"), "utf8"), oldLite.version, newLite.version);

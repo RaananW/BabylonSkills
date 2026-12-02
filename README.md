@@ -47,18 +47,24 @@ entry points below are generated from the same source.
 | Gemini CLI | `gemini extensions install https://github.com/OWNER/REPO` | `.agents/skills/` or `.gemini/skills/` |
 | Chat assistants without skills | Attach or fetch [`llms-full.txt`](llms-full.txt) (all skills) or [`llms.txt`](llms.txt) (index) | — |
 
-### MCP server (optional, prototype)
+### MCP server (optional)
 
-`packages/mcp` is an MCP server that answers from the `@babylonjs/lite` version installed in your
-project, so it stays correct even when the skills target another version. Tools:
-`search_babylon_lite_api`, `get_babylon_lite_api` (full declarations, closest real names for invented
-ones), `validate_babylon_code` (type-check plus forbidden-pattern scan) and `recommend_babylon_engine`.
-It also exposes every skill as a `babylon-skill://<name>` resource. Until it is published, run it from a
-clone:
+[`packages/mcp`](packages/mcp/README.md) is an MCP server that answers from the `@babylonjs/lite`
+version installed in your project, so it stays correct even when the skills target another version.
+Tools: `search_babylon_lite_api`, `get_babylon_lite_api` (full declarations, closest real names for
+invented ones), `validate_babylon_code` (type-check, forbidden-pattern scan, and compiling WGSL inline
+in Lite shader calls), `validate_wgsl` (Chrome's Tint compiler through Dawn, no GPU needed, with naga as
+fallback; it builds Lite's shader-material, compute and effect code exactly as Lite does) and
+`recommend_babylon_engine`. It exposes every skill as a `babylon-skill://<name>` resource, and workflow
+prompts (start a Lite scene, port from Babylon.js or three.js, write a WGSL material) that load the
+matching skills. Until it is published, run it from a clone:
 
 ```json
 { "mcpServers": { "babylon-skills": { "command": "<clone>/node_modules/.bin/tsx", "args": ["<clone>/packages/mcp/src/main.ts", "--project", "<your project>"] } } }
 ```
+
+The plugin manifests register the server only after it is published (`"mcpPublished": true` in
+`config/project.json`).
 
 When copying, take whole folders from [`skills/`](skills/). Install at least `babylon-core-rules`,
 because the other skills assume its rules. Skills only refer to each other by name, so any subset

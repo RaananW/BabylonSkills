@@ -15,5 +15,6 @@
     "packages": {
         "cli": "babylon-skills",
         "mcp": "babylon-skills-mcp"
-    }
+    },
+    "mcpPublished": false
 }

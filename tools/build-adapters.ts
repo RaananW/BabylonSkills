@@ -3,10 +3,10 @@
  * Agent Plugins / Claude / Copilot manifests, the Gemini CLI extension, llms.txt files and the README skill table.
  * Pass --check to verify without writing.
  */
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { loadProjectConfig, loadSkills, skillDescription, skillEngine, skillName, type ProjectConfig, type Skill } from "@babylon-skills/shared";
-import { repoRoot, writeOrCheck } from "./lib/output.ts";
+import { relPath, repoRoot, writeOrCheck } from "./lib/output.ts";
 
 const check = process.argv.includes("--check");
 const config = loadProjectConfig(repoRoot);
@@ -52,6 +52,16 @@ const common = optional({
 // Agent Plugins 1.0 (Copilot CLI, VS Code and other compatible surfaces): skills/ and mcp.json at the plugin root.
 out("plugin.json", json({ $schema: "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json", name: config.pluginName, ...common }));
 
+// MCP server registration, only once the package is published (config.mcpPublished). Plugin hosts may start
+// the server in the plugin directory; it finds the user's project through MCP roots.
+const mcpServer = { command: "npx", args: ["-y", `${config.packages.mcp}@${config.version}`] };
+const mcpFiles = ["mcp.json", ".mcp.json"];
+if (config.mcpPublished) {
+    out("mcp.json", json({ $schema: "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json", mcpServers: { [config.pluginName]: { type: "stdio", ...mcpServer } } }));
+    // Claude Code reads .mcp.json at the plugin root.
+    out(".mcp.json", json({ mcpServers: { [config.pluginName]: mcpServer } }));
+}
+
 // Claude Code plugin + marketplace. Copilot CLI also reads .claude-plugin/marketplace.json.
 out(".claude-plugin/plugin.json", json({ name: config.pluginName, ...common }));
 const marketplace = {
@@ -64,7 +74,16 @@ out(".claude-plugin/marketplace.json", json(marketplace));
 out(".github/plugin/marketplace.json", json(marketplace));
 
 // Gemini CLI extension: skills/ is discovered from the extension root; GEMINI.md is always-on context.
-out("gemini-extension.json", json({ name: config.pluginName, version: config.version, description: config.description, contextFileName: "GEMINI.md" }));
+out(
+    "gemini-extension.json",
+    json({
+        name: config.pluginName,
+        version: config.version,
+        description: config.description,
+        contextFileName: "GEMINI.md",
+        ...(config.mcpPublished ? { mcpServers: { [config.pluginName]: mcpServer } } : {}),
+    }),
+);
 const coreRules = skills.find((s) => s.dirName === "babylon-core-rules");
 if (!coreRules) throw new Error("skills/babylon-core-rules is required: it is the always-on context for GEMINI.md and llms.txt.");
 out(
@@ -103,7 +122,13 @@ const endIndex = readme.indexOf(END);
 if (startIndex === -1 || endIndex < startIndex) throw new Error(`README.md must contain ${START} and ${END} markers.`);
 out("README.md", `${readme.slice(0, startIndex + START.length)}\n${table}\n${readme.slice(endIndex)}`);
 
-if (!writeOrCheck({ files }, check)) process.exit(1);
+// MCP files that must not exist while the server is unpublished.
+const removed = config.mcpPublished ? [] : mcpFiles.map((f) => join(repoRoot, f)).filter((f) => existsSync(f));
+if (removed.length) {
+    if (check) console.error(`Remove MCP registrations while config/project.json has "mcpPublished": false (run pnpm build:adapters):\n${removed.map((f) => `  ${relPath(f)}`).join("\n")}`);
+    else for (const f of removed) rmSync(f);
+}
+if (!writeOrCheck({ files }, check) || (check && removed.length)) process.exit(1);
 
 /** Shift Markdown headings one level down outside code fences, so each skill nests under its "# Skill:" heading. */
 function demoteHeadings(markdown: string): string {

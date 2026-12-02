@@ -576,6 +576,144 @@ CPU geometry was updated too. It embeds texture readbacks as PNG and returns a
 
 ---
 
+<!-- skills/lite-audio/SKILL.md -->
+
+# Skill: lite-audio
+
+> Add sound to Babylon Lite apps with its Web Audio engine - creating and unlocking the audio engine after a user gesture, one-shot and looping sounds from URLs or generated buffers, streaming music, mixer buses and volume ramps, 3D spatial sound attached to meshes with the listener on the camera, stereo panning, analyzers and visualizers, microphone input, and disposal. Use when adding sound effects, music, positional or 3D audio, volume controls, audio-reactive visuals, or an unmute button to a Lite scene, or porting Babylon.js Sound or AudioEngineV2 code.
+
+## Audio in Babylon Lite
+
+Lite's audio module is a function-based port of Babylon.js Audio V2 on top of Web Audio. It is
+independent of the rendering engine: you create an `AudioEngine` with `createAudioEngineAsync`, then
+sounds, buses and spatial settings with functions that take it (or the sound) first. There is no
+`new Sound(...)`, `BABYLON.Engine.audioEngine` or `scene.audioEnabled`.
+
+[assets/main.ts](skills/lite-audio/assets/main.ts) is a complete example: a generated looping sound attached to an
+orbiting mesh, the listener on the camera, a bus with a volume slider and an unmute button.
+
+### Create and unlock the engine
+
+```ts
+import { createAudioEngineAsync, createSoundAsync, createUnmuteUI, playSound, unlockAudioEngineAsync } from "@babylonjs/lite";
+
+async function main(): Promise<void> {
+    const audio = await createAudioEngineAsync({ volume: 0.9 });
+    createUnmuteUI(audio); // optional: a button shown while the context is not running
+
+    const click = await createSoundAsync(audio, "/sounds/click.mp3", { volume: 0.6 });
+    const playButton = document.getElementById("play") as HTMLButtonElement;
+    playButton.addEventListener("click", () => {
+        void unlockAudioEngineAsync(audio);
+        playSound(click);
+    });
+}
+
+main().catch(console.error);
+```
+
+- Browsers keep a new `AudioContext` suspended until a user gesture. Create the engine and load
+  sounds at startup, but expect silence until a click, tap or key press resumes it.
+- With the default `resumeOnInteraction: true`, any `click` on the document resumes the context.
+  Call `unlockAudioEngineAsync(audio)` from your own gesture handler to resume explicitly (for
+  example on `keydown` or `pointerdown`, which the default doesn't listen to).
+- `audio.state` is `"running"`, `"suspended"`, `"interrupted"` or `"closed"`;
+  `audio.onStateChanged.add(cb)` returns an unsubscribe function.
+- `resumeOnPause` (default `true`) retries resuming after the browser interrupts playback.
+- `setMasterVolume(audio, value, { duration })` ramps the master volume.
+- For deterministic tests, pass an `OfflineAudioContext` as `audioContext`; it always reports
+  `"running"`.
+
+### Sounds
+
+`createSoundAsync(audio, source, options)` decodes the whole file into memory. `source` can be a URL,
+an array of URLs (the first format the browser can decode wins), an `ArrayBuffer`, an `AudioBuffer`
+you generate, or a `SoundBuffer`.
+
+- Options: `loop`, `volume`, `autoplay`, `playbackRate`, `pitch` (cents), `startOffset`,
+  `duration`, `loopStart`, `loopEnd`, `maxInstances` and `outBus`.
+- Every `playSound(sound, options)` starts a new overlapping instance. Set `maxInstances: 1` for a
+  sound that must not overlap; the oldest instance stops when the limit is exceeded.
+- `stopSound`, `pauseSound`, `resumeSound`, `setSoundVolume(sound, v, { duration })`,
+  `sound.state` (a `SoundState` value) and `sound.onEnded.add(cb)`.
+- Decode once and share: `const buffer = await createSoundBufferAsync(audio, url)`, then pass
+  `buffer` to several `createSoundAsync` calls.
+- For long music, use `createStreamingSoundAsync(audio, url, { loop: true })` with
+  `playStreamingSound`, `stopStreamingSound` and `setStreamingSoundVolume`. It streams through a
+  media element instead of decoding everything.
+- To route your own Web Audio nodes (oscillators, filters) through the engine, build them on
+  `audio.audioContext` and wrap them with `createSoundSourceAsync(audio, node)`.
+
+### Buses and mixing
+
+```ts no-check
+const music = await createAudioBusAsync(audio, "music", { volume: 0.5 });
+const sfx = await createAudioBusAsync(audio, "sfx");
+const theme = await createStreamingSoundAsync(audio, "/music/theme.ogg", { loop: true, outBus: music });
+setBusVolume(music, 0.2, { duration: 1.5, shape: "exponential" }); // duck the music
+```
+
+Sounds and buses output to the engine's default main bus unless you pass `outBus`. Buses can output to
+other buses. Ramps are clamped to at least `parameterRampDuration` (default 0.01 s) to avoid clicks.
+
+### Spatial (3D) sound
+
+```ts no-check
+enableSpatial(sound, { attachedTo: mesh, distanceModel: "inverse", minDistance: 2, maxDistance: 100 });
+attachSpatialTarget(audio, camera); // the listener follows the camera
+onBeforeRender(scene, () => updateSpatialAudio(audio));
+playSound(sound);
+```
+
+- `enableSpatial(host, options)` works on a sound, streaming sound, bus or input source. Use
+  `setSpatialPosition(host, { x, y, z })` for a fixed source, or `attachedTo` / `attachSpatialTarget`
+  to follow anything with a `worldMatrix` (meshes, transform nodes, cameras).
+- Attaching a bus makes every sound routed to it share one position.
+- The listener is the engine: `attachSpatialTarget(audio, camera)`, `setSpatialListener(audio, {
+  attachedTo: camera })` or `setSpatialListenerPosition(audio, position)`.
+- Attached transforms are only read when spatial audio is updated. Call `updateSpatialAudio(audio)`
+  once per frame (for example in `onBeforeRender`), or let
+  `setSpatialAutoUpdate(audio, true, minUpdateMs)` run its own `requestAnimationFrame` loop.
+- Defaults follow Babylon.js Audio V2: `distanceModel: "linear"`, `minDistance: 1`,
+  `maxDistance: 10000`, `rolloffFactor: 1`, `panningModel: "equalpower"`. With the linear model a
+  source fades over the whole `maxDistance`, so set `maxDistance` or use `"inverse"` for audible
+  falloff at scene scale.
+- Use `enableStereo(host)` and `setStereoPan(host, -1..1)` for simple left/right panning without 3D.
+
+### Analysis and visualizers
+
+- `enableAnalyzer(host, { fftSize })`, then `getByteFrequencyData(host, out)`,
+  `getFloatFrequencyData`, `getByteTimeDomainData` or `getFloatTimeDomainData` each frame to drive
+  audio-reactive visuals. The analyzer is created on first use if you skip `enableAnalyzer`.
+- `createAudioVisualizer(host, canvas2d, { mode: "bars" | "waveform" | "both" })` draws to a separate
+  2D canvas; start it with `startAudioVisualizer` and release it with `disposeAudioVisualizer`.
+- `createMicrophoneSoundSourceAsync(audio)` asks for microphone permission and returns an input source
+  you can analyze, spatialize or route. Dispose it with `disposeSoundSource` to stop the tracks.
+- `createAudioEngineMediaStream(audio).stream` mirrors the final mix into a `MediaStream` for
+  recording.
+
+### Cleanup
+
+`disposeAudioEngine(audio)` stops and disposes every sound and bus it created, removes its document
+listeners and auto-update loop, and closes its real-time `AudioContext` (even one you passed in).
+Dispose individual items earlier with `disposeSound`, `disposeStreamingSound`, `disposeAudioBus`,
+`disposeSoundSource`, `disposeAudioVisualizer` and `disposeUnmuteUI`. The audio engine is not tied to
+`disposeScene` or `disposeEngine`.
+
+### Don't
+
+- Don't use Babylon.js audio APIs in Lite code: `new Sound(...)`, `CreateSoundAsync`,
+  `CreateAudioEngineAsync`, `Engine.audioEngine` or `scene.audioEnabled`.
+- Don't create your own `AudioContext` and connect nodes to its `destination` behind the engine's back;
+  wrap nodes with `createSoundSourceAsync` so master volume and unlocking apply.
+- Don't expect sound before a user gesture, and don't call `unlockAudioEngineAsync` only at startup.
+- Don't attach a sound to a mesh and forget `updateSpatialAudio` or `setSpatialAutoUpdate`; the sound
+  would stay at the mesh's first position.
+- Don't decode long music with `createSoundAsync`; stream it with `createStreamingSoundAsync`.
+- Don't assume `disposeScene` stops audio; dispose the sounds and the audio engine yourself.
+
+---
+
 <!-- skills/lite-compute/SKILL.md -->
 
 # Skill: lite-compute
@@ -1775,6 +1913,198 @@ surface traversal. Add explicit links with `addNavcatConnection`.
 - Don't treat `findNavcatPath(...).success` as proof that the whole destination was reached; check
   `complete`.
 - Don't mix Recast obstacle/crowd handles with a Navcat manager.
+
+---
+
+<!-- skills/lite-particles/SKILL.md -->
+
+# Skill: lite-particles
+
+> Add particle effects to Babylon Lite with Node Particle Editor (NPE) graphs - parsing snippets or inline graph JSON, building particle sets, textures, start/stop and draining, emitters that follow meshes, blend modes, update speed and emit rate, manual stepping, and 2D sprite-renderer particles. Use when adding fire, smoke, sparks, fountains, trails, explosions or other particle systems to a Lite scene, porting a Babylon.js ParticleSystem or Node Particle snippet, or rendering particles in a pure 2D Lite renderer.
+
+## Particles with Node Particle graphs
+
+Babylon Lite runs CPU particle systems described by **Node Particle Editor (NPE) graphs**. There is
+no `new ParticleSystem`, `GPUParticleSystem` or `ParticleHelper`, and no function that builds a system
+from emitter options. Every system comes from a graph:
+
+1. Get a graph: a Node Particle Editor snippet ID, saved NPE JSON, or a graph object you write.
+2. Build it into a `NodeParticleSet` (one `ParticleSystem` per `SystemBlock`).
+3. Make sure each system has a texture.
+4. Register the set with the scene, then `registerScene` and `startEngine` as usual.
+
+[assets/main.ts](skills/lite-particles/assets/main.ts) is a complete procedural example (a fountain plus an emitter that
+follows a moving mesh). [assets/fountain-graph.ts](skills/lite-particles/assets/fountain-graph.ts) is a small hand-written
+graph you can copy. [references/graph-format.md](skills/lite-particles/references/graph-format.md) lists the supported
+blocks, contextual inputs and serialized fields.
+
+### Load a graph from the Node Particle Editor
+
+```ts
+import {
+    addToScene,
+    createArcRotateCamera,
+    createEngine,
+    createSceneContext,
+    parseNodeParticleSetFromSnippet,
+    registerNodeParticleSet,
+    registerScene,
+    startEngine,
+} from "@babylonjs/lite";
+
+async function main(): Promise<void> {
+    const canvas = document.getElementById("renderCanvas") as HTMLCanvasElement;
+    const engine = await createEngine(canvas);
+    const scene = createSceneContext(engine);
+    addToScene(scene, createArcRotateCamera(-Math.PI / 2, 1.2, 6, { x: 0, y: 1, z: 0 }));
+
+    // "#ABC123#4" style IDs come from the Node Particle Editor's "Save to snippet server".
+    const set = await parseNodeParticleSetFromSnippet(engine, scene, "#ABC123#4", {
+        emitter: { x: 0, y: 0, z: 0 },
+        textureBaseUrl: "https://playground.babylonjs.com/",
+    });
+    for (const system of set.systems) {
+        if (!system.texture) throw new Error(`Particle system ${system.name ?? ""} has no texture`);
+    }
+    registerNodeParticleSet(scene, set);
+
+    await registerScene(scene);
+    await startEngine(engine);
+}
+
+main().catch(console.error);
+```
+
+- To avoid the network, pass the saved graph as `json` (a string or object). The snippet ID is then
+  ignored: `parseNodeParticleSetFromSnippet(engine, scene, "", { json: savedGraph })`.
+- `json` is the inner `nodeParticle` payload (the object with a `blocks` array), not the snippet
+  server's envelope.
+- Relative texture URLs inside the graph resolve against `textureBaseUrl`. Graphs converted from the
+  Babylon.js playground usually reference `textures/flare.png`, so use
+  `https://playground.babylonjs.com/` or host the texture yourself.
+- `parseNodeParticleSetFromSnippet` also normalizes graph plumbing (Teleport, Elbow, Debug and
+  LocalVariable blocks). When you parse a graph yourself, call
+  `await normalizeNodeParticleGraph(parseNodeParticleSource(json))` before building if it might contain
+  those blocks.
+
+### Build a graph you wrote
+
+```ts
+import {
+    buildNodeParticleSet,
+    createTexture2DFromPixels,
+    parseNodeParticleSource,
+    registerNodeParticleSet,
+    type EngineContext,
+    type SceneContext,
+} from "@babylonjs/lite";
+
+export async function addSparks(engine: EngineContext, scene: SceneContext, graphJson: unknown): Promise<void> {
+    const graph = parseNodeParticleSource(graphJson);
+    const set = await buildNodeParticleSet(engine, scene, graph, { emitter: { x: 0, y: 0.5, z: 0 } });
+    const white = createTexture2DFromPixels(engine, new Uint8Array([255, 255, 255, 255]), 1, 1);
+    for (const system of set.systems) system.texture ??= white;
+    registerNodeParticleSet(scene, set);
+}
+```
+
+`buildNodeParticleSet` waits for every texture in the graph before it resolves. A texture that fails
+to load is swallowed and leaves `system.texture` as `null`; registration then throws `#785`
+("the particle system has no texture"). Assign a fallback texture, as above, or fail loudly.
+
+Graph options:
+
+- `emitter`: a static world position.
+- `emitterWorldMatrix`: a static world matrix, which takes precedence over `emitter`.
+- A moving emitter: use `buildNodeParticleSetWithEmitterProvider(engine, scene, graph, () =>
+  mesh.worldMatrix)`, or `withNodeParticleEmitterProvider(provider, options)` with any builder. The
+  provider is sampled before every simulation step. Its type is `() => Mat4`: return Lite's `Mat4`,
+  such as the `worldMatrix` of a `Mesh` or any other `SceneNode`, not an `ArrayLike<number>`.
+
+### Simulation time, rate and lifetime
+
+`registerNodeParticleSet` starts each system (unless `autoStart: false`) and, every frame, calls
+`animateParticleSystem(system, deltaMs / (1000 / 60))`, then uploads the live particles to a
+camera-facing billboard system.
+
+Graph values use the Babylon.js particle time unit, not seconds:
+
+- Each 60 Hz frame advances simulation time by `system.updateSpeed` (the `SystemBlock.updateSpeed`).
+- `emitRate` is particles per time unit. Real particles per second is roughly
+  `emitRate * updateSpeed * 60`.
+- `lifeTime`, directions (world units per time unit) and other per-particle values use the same unit.
+- Change `system.emitRate` or `system.updateSpeed` at runtime to change the rate or slow the whole
+  effect. Capacity is fixed at build time (`SystemBlock.capacity`, default 1000).
+
+### Start, stop and burst
+
+```ts no-check
+startParticleSystem(system); // resume emission; resets simulated time, keeps live particles
+stopParticleSystem(system); // stop emitting; live particles keep animating until they expire
+isParticleSystemStarted(system); // false once stopped, even while particles drain
+```
+
+- `SystemBlock.targetStopDuration` stops emission automatically after that much simulated time.
+- For a one-shot burst, register with `{ autoStart: false }`, then call `startParticleSystem` and stop
+  it a moment later, or build the graph with a short `targetStopDuration`.
+- There is no unregister function. To hide an effect, stop it and let it drain. `disposeScene` cleans
+  up registered systems.
+
+### Blend modes
+
+`SystemBlock.blendMode` uses the Babylon.js constants: `0` OneOne, `1` Standard (alpha), `2` Add
+(default), `3` Multiply, `4` MultiplyAdd.
+
+- `registerNodeParticleSet` renders `1` with alpha blending, `0` with one-one, and every other value
+  (including `3` and `4`) additively.
+- For exact Babylon.js blending, including Multiply and MultiplyAdd, build with
+  `buildNodeParticleSetWithBlendModes` or call `enableNodeParticleBlendModes(set)` before
+  `registerNodeParticleSet`.
+
+### Deterministic or manual stepping
+
+For screenshots, tests or frozen frames, drive the simulation yourself instead of registering:
+
+```ts no-check
+startParticleSystem(system);
+for (let i = 0; i < 120; i++) animateParticleSystem(system, 1); // 120 frames at 60 Hz
+const billboard = createParticleBillboard(system);
+syncParticleBillboard(system, billboard); // call again after every manual step
+addBillboardSystemToScene(scene, billboard);
+```
+
+Particle randomness uses `Math.random`. Seed it yourself when results must repeat. The simulation
+also runs on a null engine (see `lite-headless`) because building and stepping need no GPU.
+
+### Particles in a pure 2D renderer
+
+For a 2D game drawn with a `SpriteRenderer` (see `lite-ui-and-overlays`), register the set with the
+renderer instead of a scene:
+
+```ts no-check
+const binding = registerNodeParticleSet2D(spriteRenderer, set, {
+    pixelsPerUnit: 40, // sprite pixels per graph unit
+    originPx: [400, 300], // where the graph origin lands on screen
+});
+// ...
+disposeNodeParticleSet2DBinding(binding); // removes the layers; the systems stay yours
+```
+
+The bridge flips graph +Y (up) to screen +Y (down) unless `invertY: false`. Use
+`registerNodeParticleSet2DWithBlendModes` for exact blend modes. Each system still needs a texture.
+
+### Don't
+
+- Don't write `new ParticleSystem(...)`, `GPUParticleSystem`, `ParticleHelper` or set
+  `particleSystem.emitter = mesh`. Lite has none of them; use a graph and an emitter option.
+- Don't register a set whose systems have `texture === null`; it throws `#785`.
+- Don't treat `emitRate` as particles per second or `lifeTime` as seconds; both scale with
+  `updateSpeed`.
+- Don't expect Multiply/MultiplyAdd blending from plain `buildNodeParticleSet`; enable blend modes.
+- Don't call `animateParticleSystem` on a registered system as well; it would advance twice per frame.
+- Don't pass the snippet server response (`{ jsonPayload }`) as `json`; pass the `nodeParticle` graph.
+- Don't build a graph containing Teleport, Elbow, Debug or LocalVariable blocks without
+  `normalizeNodeParticleGraph`.
 
 ---
 
@@ -3317,6 +3647,202 @@ A complete procedural hierarchy with click selection is in [assets/main.ts](skil
 
 ---
 
+<!-- skills/lite-ui-and-overlays/SKILL.md -->
+
+# Skill: lite-ui-and-overlays
+
+> Add UI, text, labels, HUDs and editor overlays to Babylon Lite scenes - HTML/CSS overlays and DOM labels pinned to 3D positions, vector text in 3D or as a 2D layer, camera-facing billboard sprites and canvas-drawn labels, 2D sprite layers and pure 2D games, HUDs drawn over the scene, transform gizmos in a utility layer, and screen-reader support through the scene accessibility tree and HTML twin. Use when building menus, buttons, health bars, name tags, tooltips, score text, 2D sprite games, move/rotate/scale handles, or accessible descriptions for a Lite scene, or when porting Babylon.js GUI, SpriteManager or GizmoManager code.
+
+## UI, text, sprites, gizmos and accessibility in Babylon Lite
+
+Babylon Lite has **no GUI control library**: there is no `AdvancedDynamicTexture`, `Button`,
+`TextBlock`, `StackPanel` or 3D GUI. Use the platform for application UI and Lite's rendering
+primitives for what must live in the 3D frame.
+
+| Need | Use |
+|---|---|
+| Menus, buttons, forms, settings, dialogs, inventory | HTML/CSS over the canvas |
+| A DOM label or tooltip that follows a 3D object | HTML element moved with `projectWorldToScreenToRef` |
+| Name tags or icons in the 3D world (occluded, many of them) | Billboard sprites (`createFacingBillboardSystem`) |
+| Crisp vector text in 3D | `createTextRenderable` with a loaded font |
+| Score or HUD text over the scene | `createTextRenderer` layer with `clear: false` |
+| HUD bars, icons, crosshairs, 2D games | `Sprite2DLayer` in a `SpriteRenderer` |
+| Move/rotate/scale handles for an editor | Gizmos in a utility layer |
+| Screen readers | `setAccessibilityTag` + `createSceneHtmlTwin` |
+
+If a project needs Babylon.js GUI controls rendered inside WebGL/WebGPU (for example GUI on meshes
+in XR), that is Babylon.js territory; see `babylonjs-gui` and `choose-babylon-engine`. Don't mix the
+engines in one scene.
+
+[assets/main.ts](skills/lite-ui-and-overlays/assets/main.ts) combines billboard labels drawn from canvas text, a sprite HUD, a
+position gizmo on the picked mesh, an HTML status panel and the HTML twin, with procedural content
+only.
+
+### HTML/CSS overlays (default for app UI)
+
+Put a positioned container over the canvas. HTML gives you focus, keyboard input, text selection,
+IME, localization and screen readers for free. Keep `touch-action: none` on the canvas and
+`pointer-events: none` on overlay areas that shouldn't block camera input.
+
+To pin a DOM element to a 3D point, project it every frame:
+
+```ts
+import {
+    getEffectiveAspectRatio,
+    getViewMatrix,
+    getViewProjectionMatrix,
+    onBeforeRender,
+    projectWorldToScreenToRef,
+    resolveCameraViewport,
+    type Camera,
+    type SceneContext,
+    type ScreenProjectionResult,
+    type Vec3,
+} from "@babylonjs/lite";
+
+/** `element` must be absolutely positioned in a container aligned with the canvas's top-left corner. */
+export function pinToWorld(scene: SceneContext, camera: Camera, canvas: HTMLCanvasElement, point: Vec3, element: HTMLElement): void {
+    const result: ScreenProjectionResult = { x: 0, y: 0, z: 0, cssX: 0, cssY: 0, clipW: 0, behindCamera: false, clipped: false, offscreen: false };
+    onBeforeRender(scene, () => {
+        const width = canvas.width;
+        const height = canvas.height;
+        const viewProjection = getViewProjectionMatrix(camera, getEffectiveAspectRatio(camera, width, height));
+        projectWorldToScreenToRef(point, getViewMatrix(camera), viewProjection, {
+            viewport: resolveCameraViewport(camera, width, height),
+            backingWidth: width,
+            backingHeight: height,
+            cssWidth: canvas.clientWidth,
+            cssHeight: canvas.clientHeight,
+        }, result);
+        element.hidden = result.offscreen;
+        element.style.transform = `translate(${result.cssX}px, ${result.cssY}px)`;
+    });
+}
+```
+
+`x`/`y` are canvas backing-store pixels and `cssX`/`cssY` are CSS pixels relative to the canvas.
+Pass a world position; for a parented mesh, read the translation from `mesh.worldMatrix` (indices 12,
+13, 14). DOM labels are never occluded by geometry; use billboards when they should be.
+
+### Pixel units for 2D layers
+
+Sprite and text layers position in **canvas backing-store pixels** (`canvas.width` ×
+`canvas.height`), which is CSS pixels × the engine's device-pixel ratio. Convert pointer or layout
+coordinates with `canvas.width / canvas.clientWidth`, and re-place screen-anchored items when the
+canvas resizes. `y` grows downward.
+
+### Billboards and canvas-drawn labels
+
+```ts no-check
+const atlas = createSpriteAtlasFromFrames(engine, [{ pixels, width, height }], { sampling: "linear" });
+const tags = createFacingBillboardSystem(atlas, { capacity: 64 }); // or createAxisLockedBillboardSystem(atlas, [0, 1, 0])
+const tag = addBillboardSprite(tags, { position: [0, 2, 0], sizeWorld: [1.5, 0.4], frame: 0 });
+addBillboardSystemToScene(scene, tags);
+updateBillboardSprite(tag, { position: [x, y, z] }); // move it later
+```
+
+Draw label text with a 2D canvas (`ctx.fillText`, then `getImageData`) and pack the pixels as atlas
+frames; frames keep input order. Billboards are depth-tested against meshes. Details, blend modes,
+animation and picking are in [references/sprites.md](skills/lite-ui-and-overlays/references/sprites.md).
+
+### Vector text
+
+Lite renders font outlines on the GPU (no bitmap atlas). It needs a TTF or OTF font: `loadFont(url)`
+or `createFontFromBuffer(arrayBuffer)`. There is no built-in font.
+
+```ts
+import { addTextRenderableToScene, createDefaultTextData, createTextRenderable, loadFont, type SceneContext } from "@babylonjs/lite";
+
+export async function addSign(scene: SceneContext): Promise<void> {
+    const font = await loadFont("/fonts/Inter.ttf");
+    const data = createDefaultTextData(font, 64, "Welcome", [1, 0.9, 0.6, 1], { maxWidth: 800, align: "center" });
+    const scale = 0.01; // 100 layout pixels per world unit
+    const sign = createTextRenderable(data, { scaling: { x: scale, y: scale, z: scale } });
+    sign.position.set(-data.width * scale * 0.5, 2, 0);
+    addTextRenderableToScene(scene, sign);
+}
+```
+
+For HUD text, put the same data in `createTextLayer(data, { positionPx: { x, y } })`, then
+`createTextRenderer(engine, { layers: [layer], clear: false })` and `registerTextRenderer` after
+`registerScene`. Update text with `updateDefaultTextData(data, "New text")`. See
+[references/text.md](skills/lite-ui-and-overlays/references/text.md) for layout, coordinates and disposal.
+
+### HUD and 2D sprites
+
+```ts no-check
+const hud = createSprite2DLayer(atlas, { capacity: 32 });
+const icon = addSprite2D(hud, { positionPx: [48, 48], sizePx: [64, 64], frame: 0 });
+const hudRenderer = createSpriteRenderer(engine, { layers: [hud], clear: false });
+await registerScene(scene);
+registerSpriteRenderer(hudRenderer); // after the scene, so it draws on top
+onSceneDispose(scene, () => disposeSpriteRenderer(hudRenderer));
+```
+
+- Handles returned by `addSprite2D` are opaque. Change a sprite with `updateSprite2D(handle, {
+  positionPx, sizePx, color, frame })`, never by writing to the handle.
+- Rendering contexts draw in registration order. Register HUD renderers after `registerScene`, with
+  `clear: false`, or they clear the scene away.
+- A pure 2D game needs no scene: create layers, `createSpriteRenderer` (with the default clear), and
+  `registerSpriteRenderer`, then `startEngine`.
+- Particles can draw into a sprite renderer with `registerNodeParticleSet2D` (see
+  `lite-particles`).
+
+### Gizmos
+
+```ts no-check
+await registerScene(scene);
+const { rt, rst } = scene.defaultRenderTask!.config;
+const utility = createUtilityLayer(scene, { rt, rst });
+await registerUtilityLayer(utility);
+// On the first selection (a new gizmo is visible immediately, at the origin):
+const gizmo = createPositionGizmo(engine, utility); // createRotationGizmo, createScaleGizmo, createBoundingBoxGizmo
+attachPositionGizmoToNode(gizmo, pickedMesh);
+// On deselection: disposePositionGizmo(gizmo, utility); attaching null leaves the handles visible
+attachControl(camera, canvas, scene, {
+    shouldHandlePointerDown: () => !isGizmoInteracting(canvas),
+    isExternalDragActive: () => isGizmoDragging(canvas),
+    isExternalPickPending: () => isGizmoPickPending(canvas),
+});
+```
+
+The utility layer is an overlay scene that shares the main camera and clears its own depth, so gizmos
+draw on top. Gizmos handle their own pointer input on the engine's canvas; select meshes with
+`createGpuPicker` + `pickAsync` (see `lite-scene-composition`). `pickedMesh` is typed
+`Mesh | GaussianSplattingMesh | null`, so look it up in your own list of selectable meshes
+(`meshes.find((m) => m === info.pickedMesh)`) before attaching a gizmo. Without the three `attachControl`
+predicates, dragging a handle also orbits the camera. More in
+[references/gizmos-and-accessibility.md](skills/lite-ui-and-overlays/references/gizmos-and-accessibility.md).
+
+### Accessibility
+
+```ts no-check
+setAccessibilityTag(door, { name: "Front door", description: "Opens the house", role: "img" });
+const twin = createSceneHtmlTwin(scene, { label: "House viewer" });
+```
+
+`createSceneHtmlTwin` mounts a visually hidden `role="region"` next to the canvas (in the canvas's
+parent element unless you pass `parent`) and keeps it in sync with the scene's meshes, lights and
+camera, their names, visibility and parenting. It describes the scene to screen readers; it is not
+focusable and handles no clicks, so keep interactive controls in real HTML. Only tagged objects get a
+name: untagged meshes appear as empty structural nodes.
+
+### Don't
+
+- Don't use `AdvancedDynamicTexture`, `GUI.Button`, `TextBlock`, `SpriteManager`, `new Sprite`,
+  `GizmoManager` or `UtilityLayerRenderer` in Lite code; they are Babylon.js classes.
+- Don't build menus, forms or text input in WebGPU; use HTML.
+- Don't register a HUD sprite or text renderer before the scene, or with the default `clear: true`
+  over a 3D scene.
+- Don't feed CSS pixels to `positionPx` without the device-pixel-ratio conversion.
+- Don't import an `Engine` type; Lite's engine is an `EngineContext` from `createEngine`.
+- Don't expect text without a font file; `loadFont` or `createFontFromBuffer` is required.
+- Don't create a utility layer without the main scene's render targets
+  (`scene.defaultRenderTask!.config`), and don't forget `registerUtilityLayer`.
+- Don't rely on the HTML twin for interaction or keyboard focus.
+
+---
+
 <!-- skills/lite-wgsl-shaders/SKILL.md -->
 
 # Skill: lite-wgsl-shaders
@@ -3475,6 +4001,174 @@ Set render state in `createShaderMaterial`:
 - Don't mutate a uniform's returned backing array directly.
 - Don't attach plugins after registration without reconciling the material.
 - Don't fetch Node Material JSON when it is already available locally; pass it through `json`.
+
+---
+
+<!-- skills/lite-xr/SKILL.md -->
+
+# Skill: lite-xr
+
+> Build immersive WebXR (VR and AR) experiences with Babylon Lite - XR support detection, the XR-compatible GPU adapter, entering and exiting sessions from a user gesture, per-frame input, controller pointer selection, controller models, hand tracking, teleportation and snap turn, gamepad buttons and thumbsticks, and cleanup. Use when adding "Enter VR" or "Enter AR" to a Lite scene, handling headset controllers or hands, teleporting the user, or deciding whether Lite or Babylon.js should drive a WebXR app.
+
+## WebXR in Babylon Lite
+
+Babylon Lite renders immersive sessions through the **draft WebXR/WebGPU binding**
+(`XRGPUBinding`). As of Lite 1.43, Lite itself notes that no browser ships this binding yet, so
+`isWebGpuXrSupported()` returns `false` in shipping browsers and `enterXr` rejects. Write Lite XR code
+so it degrades cleanly, and say so to the user:
+
+- If the app must run in headsets **today**, use Babylon.js WebXR
+  (`WebXRDefaultExperience.CreateAsync` from `@babylonjs/core/XR/webXRDefaultExperience`, on WebGL).
+  That is a valid reason to choose Babylon.js; see `choose-babylon-engine`.
+- If the app is Lite-first and XR is optional, gate the XR button on `isXrSessionSupported` and keep
+  the normal canvas experience working.
+
+[assets/xr-app.ts](skills/lite-xr/assets/xr-app.ts) is a complete VR app (compile-checked; it needs a headset and a
+browser with the binding to run). Lite XR has no default-experience UI: you create the button.
+
+### Setup order
+
+1. Call `enableXrCompatibleAdapter()` **before** `createEngine`. It only affects devices created
+   afterwards; WebGPU can't make an existing device XR-compatible, and `enterXr` then rejects.
+2. Build the scene and `await registerScene(scene)`. `enterXr` needs a registered scene.
+3. `startEngine(engine)` for the normal canvas view.
+4. Check support once with `await isXrSessionSupported("immersive-vr")` (or `"immersive-ar"`). It
+   never throws; it is `false` when WebXR, the binding or the mode is missing. `isWebXrPresent()` and
+   `isWebGpuXrSupported()` tell you which part is missing.
+5. Enable an "Enter VR" button. In its click handler, call `enterXr` directly. Browsers only grant an
+   immersive session during a user gesture, so don't put other `await`s before it.
+
+```ts
+import {
+    addToScene,
+    createArcRotateCamera,
+    createEngine,
+    createHemisphericLight,
+    createSceneContext,
+    enableXrCompatibleAdapter,
+    enterXr,
+    exitXr,
+    isXrSessionSupported,
+    registerScene,
+    startEngine,
+    type XrSessionContext,
+} from "@babylonjs/lite";
+
+async function main(): Promise<void> {
+    const canvas = document.getElementById("renderCanvas") as HTMLCanvasElement;
+    const button = document.getElementById("enterVr") as HTMLButtonElement;
+
+    enableXrCompatibleAdapter();
+    const engine = await createEngine(canvas);
+    const scene = createSceneContext(engine);
+    addToScene(scene, createArcRotateCamera(-Math.PI / 2, 1.2, 3, { x: 0, y: 1.2, z: 0 }));
+    addToScene(scene, createHemisphericLight([0, 1, 0], 1));
+    await registerScene(scene);
+    await startEngine(engine);
+
+    button.disabled = !(await isXrSessionSupported("immersive-vr"));
+    let session: XrSessionContext | null = null;
+    button.addEventListener("click", () => {
+        if (session) {
+            void exitXr(session);
+            return;
+        }
+        enterXr(scene, { mode: "immersive-vr", onEnd: () => (session = null) })
+            .then((ctx) => (session = ctx))
+            .catch(console.error);
+    });
+}
+
+main().catch(console.error);
+```
+
+### What happens during a session
+
+- Lite stops the canvas render loop (`stopEngine`) and renders each `XRView` with its own per-eye
+  camera into the headset's projection layer. When the session ends (from `exitXr`, the headset UI,
+  or the device), it disposes the session's features and resumes the canvas loop.
+- `onBeforeRender` callbacks and animations still run once per XR frame.
+- Tasks you added to the scene's frame graph, such as post-processing, are not run for the headset
+  eyes; only the scene itself is drawn.
+- The reference space defaults to `"local-floor"` (falling back to `"local"`): the origin is on the
+  floor under the user, units are meters, `+Y` is up, and in Lite's default left-handed world the
+  user starts facing `+Z`. Place content at about 1–1.5 m height and positive Z.
+- `"immersive-ar"` forces `scene.clearColor.a` to `0` for passthrough and restores it afterwards.
+- `depthNear` defaults to `0.02` m. Add native WebXR features with `requiredFeatures` and
+  `optionalFeatures`; `"webgpu"` is always required.
+- `ctx.cameras` holds the per-eye `XrCamera`s once the first frame has rendered. `scene.camera` is
+  unused while in XR.
+
+### Input
+
+Input tracking is on by default. Pass callbacks through `input`, and read per-frame state in
+`onFrame`, which runs after poses update and before rendering:
+
+```ts no-check
+const ctx = await enterXr(scene, {
+    input: {
+        onSelect: (input) => console.log(input.handedness, "trigger"),
+        onSqueeze: (input) => console.log(input.handedness, "grip"),
+        onInputSourcesChange: (added, removed) => console.log(added.length, removed.length),
+    },
+    onFrame: (ctx, frame) => {
+        for (const input of ctx.input?.inputSources ?? []) {
+            if (input.gripTracked) {
+                const [x, y, z] = [input.gripMatrix[12], input.gripMatrix[13], input.gripMatrix[14]];
+            }
+            const pad = readXrController(input); // null for hands and gaze
+            if (pad?.thumbstickAxes) console.log(pad.thumbstickAxes);
+        }
+    },
+});
+```
+
+- `targetRayMatrix` and `gripMatrix` are column-major 4×4 world matrices in Lite's world (already
+  converted from WebXR's right-handed space). Read them only when `targetRayTracked` /
+  `gripTracked` is true.
+- `selecting` and `squeezing` are true between the start and end events.
+- `readXrController` decodes the `xr-standard` gamepad into `trigger`, `squeeze`, `thumbstick`,
+  `buttonA`, `buttonB`, `touchpad` (each `{ pressed, touched, value }` or `null`) and
+  `thumbstickAxes` / `touchpadAxes`. It returns a fresh snapshot, so diff it against the previous
+  frame to detect presses.
+- `input: false` disables tracking. Every built-in feature below needs input tracking and throws if
+  it is disabled.
+
+### Built-in features
+
+Pass feature specs in `features`. The session creates them, updates them every frame and disposes
+them when it ends:
+
+| Feature | Use |
+|---|---|
+| `pointerSelection(options)` | Laser and cursor per controller; `onHoverStart`, `onHoverEnd`, `onSelect(mesh, pickInfo, input)`; `predicate` filters pickable meshes. |
+| `teleportation({ floorMeshes })` | Thumbstick forward to aim a parabolic arc, release to teleport; sideways to snap-turn. Use `pickBlockerMeshes` or `blockAllPickableMeshes` for walls. |
+| `controllerModels(options)` | Handle-box controllers; `profiles: true` loads real WebXR Input Profiles models from a CDN. |
+| `handTracking(options)` | Requests the `hand-tracking` feature; draws a rigged hand from Babylon's CDN, or joint spheres with `handMeshes: false`. |
+
+- `controllerModels({ profiles: true })` and `handTracking()` with default hand meshes fetch assets
+  from the network. Set `handMeshBaseUrl` or use `handMeshes: false` for offline apps.
+- `attachXrFeature(ctx, spec)` adds a feature to a running session, but it can't request native
+  session features after the session started. Pass `handTracking()` to `enterXr` up front.
+- The `createXrPointer`/`updateXrPointer`/`disposeXrPointer` family (and the matching hand,
+  controller-model and teleportation functions) exists for custom frame loops. Prefer the feature
+  specs: only `teleportation()` can apply the teleported reference space to the session.
+- Write your own feature as `{ sessionFeatures?: string[], create(ctx) { return { update(frame,
+  time) {}, dispose() {} }; } }`.
+
+### Don't
+
+- Don't call `enableXrCompatibleAdapter` after `createEngine`; the binding throws
+  `InvalidStateError` for a non-XR-compatible device.
+- Don't call `enterXr` before `registerScene` or outside a user gesture.
+- Don't promise users that Lite XR works in current browsers; check `isXrSessionSupported` and fall
+  back, or use Babylon.js WebXR when headset support is required now.
+- Don't use Babylon.js names (`createDefaultXRExperienceAsync`, `WebXRFeatureName`,
+  `xr.baseExperience`) in Lite code.
+- Don't call `startEngine` or `stopEngine` yourself during a session; Lite hands the loop back when the
+  session ends.
+- Don't pass `input: false` together with pointer, teleportation, controller-model or hand features.
+- Don't place content at negative Z expecting it in front of the user in the default left-handed world.
 
 ---
 

@@ -1,0 +1,43 @@
+skill: lite-ui-and-overlays
+cases:
+  - id: hud-over-scene
+    prompt: >
+      Draw a 2D health bar and a few icon sprites in the top-left corner on top of my Babylon Lite 3D
+      scene, without hiding the scene behind them, and keep them crisp on high-DPI screens.
+    expect:
+      engine: lite
+      uses: [createSprite2DLayer, createSpriteRenderer, registerSpriteRenderer]
+  - id: move-handles
+    prompt: >
+      In my Babylon Lite level editor, when I click a mesh show arrow handles so I can drag it along
+      the X, Y and Z axes, without the orbit camera rotating while I drag.
+    expect:
+      engine: lite
+      uses: [createUtilityLayer, createPositionGizmo, attachPositionGizmoToNode]
+      usesAny:
+        - [isGizmoInteracting, isGizmoDragging]
+  - id: name-tags
+    prompt: >
+      Show floating name tags above each character in a Babylon Lite scene. They should always face
+      the camera and be hidden when a wall is in front of them.
+    expect:
+      engine: lite
+      usesAny:
+        - [createFacingBillboardSystem, createAxisLockedBillboardSystem]
+      avoids: [projectWorldToScreenToRef]
+  - id: screen-reader
+    prompt: >
+      Make the objects in my Babylon Lite product viewer understandable to screen-reader users, with a
+      name and a short description for each part of the model.
+    expect:
+      engine: lite
+      uses: [setAccessibilityTag]
+      usesAny:
+        - [createSceneHtmlTwin, createSceneAccessibility]
+  - id: vector-sign-text
+    prompt: >
+      Put sharp, scalable 3D text reading "Welcome" above the entrance in my Babylon Lite scene using
+      the TTF font shipped with my app.
+    expect:
+      engine: lite
+      uses: [loadFont, createDefaultTextData, createTextRenderable, addTextRenderableToScene]

@@ -1,0 +1,35 @@
+skill: lite-audio
+cases:
+  - id: click-sound-after-gesture
+    prompt: >
+      Play a short click sound file in my Babylon Lite app whenever the user presses a button.
+      Browsers block audio until the user interacts, so handle that correctly.
+    expect:
+      engine: lite
+      uses: [createAudioEngineAsync, createSoundAsync, playSound]
+      usesAny:
+        - [unlockAudioEngineAsync, createUnmuteUI]
+  - id: positional-engine-hum
+    prompt: >
+      In a Babylon Lite scene a car mesh drives around. Make its looping engine sound come from the car
+      so it gets louder and pans as the camera moves relative to it.
+    expect:
+      engine: lite
+      uses: [createAudioEngineAsync, createSoundAsync, enableSpatial]
+      usesAny:
+        - [attachSpatialTarget, setSpatialListener]
+        - [updateSpatialAudio, setSpatialAutoUpdate]
+  - id: music-and-sfx-volumes
+    prompt: >
+      My Babylon Lite game needs separate volume sliders for background music and sound effects, and
+      the music should fade down smoothly during cutscenes. The music track is several minutes long.
+    expect:
+      engine: lite
+      uses: [createAudioBusAsync, setBusVolume, createStreamingSoundAsync]
+  - id: audio-reactive
+    prompt: >
+      Scale a Babylon Lite mesh every frame based on how loud the bass of the currently playing song is.
+    expect:
+      engine: lite
+      usesAny:
+        - [getByteFrequencyData, getFloatFrequencyData]

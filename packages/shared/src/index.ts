@@ -6,3 +6,4 @@ export * from "./snippets.ts";
 export * from "./api-index.ts";
 export * from "./features.ts";
 export * from "./project.ts";
+export * from "./update.ts";

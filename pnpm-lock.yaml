@@ -23,6 +23,9 @@ importers:
       '@types/pngjs':
         specifier: ^6.0.5
         version: 6.0.5
+      '@types/semver':
+        specifier: ^7.8.0
+        version: 7.8.0
       '@webgpu/types':
         specifier: ^0.1.74
         version: 0.1.74
@@ -32,6 +35,9 @@ importers:
       pngjs:
         specifier: ^7.0.0
         version: 7.0.0
+      semver:
+        specifier: ^7.8.6
+        version: 7.8.6
       tsx:
         specifier: ^4.23.15
         version: 4.23.15

@@ -1,0 +1,19 @@
+version: 2
+updates:
+  # Tooling only. Engines (@babylonjs/*) are updated by the engine-update workflow, which also
+  # re-verifies skills.
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    ignore:
+      - dependency-name: "@babylonjs/*"
+    groups:
+      tooling:
+        patterns: ["*"]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly

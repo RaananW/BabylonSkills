@@ -50,6 +50,10 @@ Agents copy what skills show them, so every example is checked:
   Babylon.js idioms in Lite code (`pnpm lint:skills`).
 - **Version ranges.** Each skill declares the engine versions it was verified against. Bumping a
   pinned engine fails the lint until affected skills are re-verified.
+- **Automatic updates.** A daily workflow pins the newest engine releases, regenerates the API
+  reference and opens a PR. It re-verifies unaffected skills automatically and flags the rest, with
+  reasons taken from the API diff, type errors and the changelog. See
+  [Keeping skills up to date](CONTRIBUTING.md#keeping-skills-up-to-date).
 - **Spec compliance and size budgets.** Frontmatter follows the Agent Skills spec. `SKILL.md` stays
   under 500 lines and about 5,000 tokens, and links can't point outside their own skill.
 
@@ -62,6 +66,7 @@ pnpm install
 pnpm check            # typecheck, unit tests, lint, snippet type-check, generated-file drift
 pnpm smoke            # render every skill example with assets/index.html in WebGPU Chrome (needs a GPU)
 pnpm gen:api-index    # regenerate Lite API reference + feature status after bumping @babylonjs/lite
+pnpm update:engines   # bump engines to the latest releases, re-verify skills, write .cache/engine-update-report.md
 pnpm build:adapters   # regenerate plugin manifests, GEMINI.md, llms*.txt and the table above
 ```
 

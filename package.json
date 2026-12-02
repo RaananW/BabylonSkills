@@ -16,7 +16,8 @@
     "test": "vitest run",
     "check": "pnpm typecheck && pnpm test && pnpm lint:skills && pnpm check:snippets && pnpm check:api-index && pnpm check:adapters",
     "check:api-index": "tsx tools/gen-api-index.ts --check",
-    "smoke": "tsx tools/smoke-assets.ts"
+    "smoke": "tsx tools/smoke-assets.ts",
+    "update:engines": "tsx tools/update-engines.ts"
   },
   "devDependencies": {
     "@babylon-skills/shared": "workspace:*",
@@ -24,9 +25,11 @@
     "@babylonjs/lite": "1.43.0",
     "@types/node": "^26.6.11",
     "@types/pngjs": "^6.0.5",
+    "@types/semver": "^7.8.0",
     "@webgpu/types": "^0.1.74",
     "playwright": "^1.65.2",
     "pngjs": "^7.0.0",
+    "semver": "^7.8.6",
     "tsx": "^4.23.15",
     "typescript": "~6.0.3",
     "vite": "^8.4.0",

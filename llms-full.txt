@@ -188,8 +188,9 @@ names you remember from Babylon.js are often wrong in Lite.
 
 ### Version
 
-Generated from `@babylonjs/lite` 1.43.0. The reference files are regenerated whenever the pinned
-version changes, so don't edit them by hand.
+The reference files are generated from the `@babylonjs/lite` version named at the top of
+[references/index.md](skills/lite-api-reference/references/index.md). They are regenerated whenever that version changes, so
+don't edit them by hand.
 
 ---
 

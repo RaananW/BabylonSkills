@@ -5,6 +5,7 @@ license: Apache-2.0
 metadata:
   engine: lite
   babylon-lite: ">=1.43.0 <1.44.0"
+  range-policy: "pinned"
   last-verified: "2026-12-02"
 ---
 
@@ -45,5 +46,6 @@ names you remember from Babylon.js are often wrong in Lite.
 
 ## Version
 
-Generated from `@babylonjs/lite` 1.43.0. The reference files are regenerated whenever the pinned
-version changes, so don't edit them by hand.
+The reference files are generated from the `@babylonjs/lite` version named at the top of
+[references/index.md](references/index.md). They are regenerated whenever that version changes, so
+don't edit them by hand.

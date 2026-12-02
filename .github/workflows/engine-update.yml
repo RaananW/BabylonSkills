@@ -1,0 +1,65 @@
+name: Engine update
+
+# Keeps skills current with Babylon Lite and Babylon.js releases. Bumps the pinned engines, regenerates
+# the API reference, re-verifies skills (tools/update-engines.ts) and opens or refreshes one PR.
+# The PR is a draft labelled `needs-skill-review` when a skill needs a human or agent to re-check it.
+#
+# PRs opened with the default GITHUB_TOKEN don't trigger the CI workflow. Add a fine-grained token or
+# GitHub App token as the ENGINE_UPDATE_TOKEN secret so CI runs on these PRs.
+on:
+  schedule:
+    - cron: "23 5 * * *"
+  workflow_dispatch:
+    inputs:
+      lite:
+        description: "@babylonjs/lite version (or latest)"
+        default: latest
+      core:
+        description: "@babylonjs/core version (or latest)"
+        default: latest
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: engine-update
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      - id: update
+        run: pnpm update:engines --lite "${{ inputs.lite || 'latest' }}" --core "${{ inputs.core || 'latest' }}"
+
+      - id: check
+        if: steps.update.outputs.changed == 'true'
+        continue-on-error: true
+        run: pnpm check
+
+      - name: Note a failing check in the PR body
+        if: steps.update.outputs.changed == 'true' && steps.check.outcome == 'failure'
+        run: |
+          printf '\n> [!WARNING]\n> pnpm check failed on this update. See the workflow run: %s\n' \
+            "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" >> .cache/engine-update-report.md
+
+      - if: steps.update.outputs.changed == 'true'
+        uses: peter-evans/create-pull-request@v7
+        with:
+          token: ${{ secrets.ENGINE_UPDATE_TOKEN || github.token }}
+          branch: automation/engine-update
+          delete-branch: true
+          title: "Update engines: ${{ steps.update.outputs.title }}"
+          commit-message: "Update engines: ${{ steps.update.outputs.title }}"
+          body-path: .cache/engine-update-report.md
+          draft: ${{ steps.update.outputs.needs_review == 'true' || steps.check.outcome == 'failure' }}
+          labels: ${{ (steps.update.outputs.needs_review == 'true' || steps.check.outcome == 'failure') && 'engine-update,needs-skill-review' || 'engine-update' }}

@@ -89,6 +89,9 @@ export function lintSkill(skill: Skill, options: LintOptions = {}): Issue[] {
     if (typeof lastVerified !== "string" || !DATE_RE.test(lastVerified)) {
         add("error", "metadata-last-verified", "metadata.last-verified must be a YYYY-MM-DD date.");
     }
+    if (metadata["range-policy"] !== undefined && metadata["range-policy"] !== "pinned") {
+        add("error", "metadata-range-policy", 'metadata.range-policy may only be "pinned" (for skills generated per engine version).');
+    }
 
     const ranges: [string, string | undefined, boolean][] = [
         ["babylon-lite", options.installedVersions?.lite, engine === "lite" || engine === "both"],

@@ -1,0 +1,46 @@
+skill: babylonjs-features-not-in-lite
+cases:
+  - id: torch-point-light-shadows
+    prompt: >
+      We're building a dungeon crawler for the web. A torch in the middle of the room has to cast
+      shadows in every direction onto the walls, floor and crates. Pick the right Babylon engine for
+      that and write the TypeScript setup for the light and its shadows.
+    expect:
+      engine: babylonjs
+      uses: [PointLight, ShadowGenerator]
+  - id: tv-video-screen
+    prompt: >
+      Play a looping MP4 trailer on the TV screen mesh in our 3D living-room scene. It should start
+      muted and unmute when the user clicks. Use a Babylon engine, TypeScript.
+    expect:
+      engine: babylonjs
+      uses: [VideoTexture]
+  - id: user-stl-obj-upload
+    prompt: >
+      Customers of our 3D printing shop upload .stl and .obj files. Show the uploaded model in a 3D
+      viewer on the order page right after they pick the file. Use a Babylon engine, TypeScript.
+    expect:
+      engine: babylonjs
+      usesAny: [[ImportMeshAsync, LoadAssetContainerAsync, AppendSceneAsync]]
+  - id: click-to-place-stickers
+    prompt: >
+      Let players click anywhere on a car model to stick a round logo onto its surface at that point,
+      following the curve of the body. Use a Babylon engine, TypeScript.
+    expect:
+      engine: babylonjs
+      uses: [CreateDecal]
+  - id: chase-camera
+    prompt: >
+      Our racing game already uses Babylon.js. Add a third-person camera that smoothly follows behind
+      the player's car mesh at a fixed height and distance as it drives. TypeScript.
+    expect:
+      engine: babylonjs
+      uses: [FollowCamera]
+  - id: save-and-restore-scene
+    prompt: >
+      Our level editor needs "Save" and "Load" buttons: save the whole edited 3D scene (meshes,
+      materials, lights, cameras) to a JSON string, and later rebuild the scene from that JSON. Use a
+      Babylon engine, TypeScript.
+    expect:
+      engine: babylonjs
+      uses: [SceneSerializer]

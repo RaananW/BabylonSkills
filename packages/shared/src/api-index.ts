@@ -75,6 +75,50 @@ export function indexDeclarations(source: string, fileName = "index.d.ts"): ApiE
     return entries;
 }
 
+/**
+ * Names a single declaration file exports: `export` declarations, `export { a as b }` lists (with or
+ * without `from`) and `export * as ns`. Module augmentations (`declare module "..."`) add members, not exports.
+ */
+export function exportedDeclarationNames(source: string, fileName = "module.d.ts"): string[] {
+    const sf = ts.createSourceFile(fileName, source, ts.ScriptTarget.Latest, false, ts.ScriptKind.TS);
+    const names: string[] = [];
+    for (const statement of sf.statements) {
+        if (ts.isExportDeclaration(statement)) {
+            const clause = statement.exportClause;
+            if (clause && ts.isNamedExports(clause)) names.push(...clause.elements.map((e) => e.name.text));
+            else if (clause && ts.isNamespaceExport(clause)) names.push(clause.name.text);
+            continue;
+        }
+        if (!hasExportModifier(statement)) continue;
+        if (ts.isVariableStatement(statement)) {
+            for (const decl of statement.declarationList.declarations) if (ts.isIdentifier(decl.name)) names.push(decl.name.text);
+        } else if (ts.isModuleDeclaration(statement)) {
+            if (ts.isIdentifier(statement.name)) names.push(statement.name.text);
+        } else {
+            const name = declarationName(statement);
+            if (name) names.push(name);
+        }
+    }
+    return names;
+}
+
+/** Every name exported by any `.d.ts` file of an installed package that is consumed through deep imports, such as `@babylonjs/core`. */
+export function collectPackageExportNames(packageDir: string): Set<string> {
+    const names = new Set<string>();
+    const walk = (dir: string): void => {
+        for (const entry of readdirSync(dir, { withFileTypes: true })) {
+            const full = join(dir, entry.name);
+            if (entry.isDirectory()) {
+                if (entry.name !== "node_modules") walk(full);
+            } else if (entry.name.endsWith(".d.ts")) {
+                for (const name of exportedDeclarationNames(readFileSync(full, "utf8"), full)) names.add(name);
+            }
+        }
+    };
+    walk(packageDir);
+    return names;
+}
+
 function declarationName(node: ts.Statement): string | undefined {
     if (ts.isFunctionDeclaration(node) || ts.isClassDeclaration(node) || ts.isInterfaceDeclaration(node) || ts.isTypeAliasDeclaration(node) || ts.isEnumDeclaration(node)) {
         return node.name?.text;

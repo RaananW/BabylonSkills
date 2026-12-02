@@ -5,7 +5,7 @@
  *             [--skills lite-materials,lite-compute] [--per-skill 1] [--concurrency 4] [--timeout 600]
  *   pnpm eval --regrade .cache/evals/<run>    re-grade stored answers with the current grader (no model calls)
  *
- * Conditions (each run gets a fresh temp project with @babylonjs/lite installed and an isolated COPILOT_HOME,
+ * Conditions (each run gets a fresh temp project with the Babylon packages installed and an isolated COPILOT_HOME,
  * so personal skills, instructions and plugins never leak in):
  *   none        no skills, no MCP: the agent only has the installed package.
  *   skills      skills/ copied to .github/skills/.
@@ -117,9 +117,10 @@ async function runJob(job: Job): Promise<Result> {
     const home = join(work, "home");
     mkdirSync(join(project, "node_modules", "@babylonjs"), { recursive: true });
     mkdirSync(home);
-    for (const pkg of ["lite", "core", "havok"]) symlinkSync(join(repoRoot, "node_modules", "@babylonjs", pkg), join(project, "node_modules", "@babylonjs", pkg));
+    const packages = ["lite", "core", "gui", "loaders", "materials", "havok"];
+    for (const pkg of packages) symlinkSync(join(repoRoot, "node_modules", "@babylonjs", pkg), join(project, "node_modules", "@babylonjs", pkg));
     symlinkSync(join(repoRoot, "node_modules", "@webgpu"), join(project, "node_modules", "@webgpu"));
-    writeFileSync(join(project, "package.json"), JSON.stringify({ name: "app", private: true, type: "module", dependencies: { "@babylonjs/lite": "*", "@babylonjs/core": "*", "@babylonjs/havok": "*" } }, null, 2));
+    writeFileSync(join(project, "package.json"), JSON.stringify({ name: "app", private: true, type: "module", dependencies: Object.fromEntries(packages.map((pkg) => [`@babylonjs/${pkg}`, "*"])) }, null, 2));
     execFileSync("git", ["init", "-q"], { cwd: project });
     if (job.condition === "skills" || job.condition === "skills+mcp") cpSync(join(repoRoot, "skills"), join(project, ".github", "skills"), { recursive: true });
 

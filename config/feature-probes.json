@@ -8,7 +8,7 @@
         { "feature": "OpenUSD (.usd/.usda/.usdc/.usdz) loading", "lite": ["loadUsd"], "babylonjs": "USD loader in `@babylonjs/loaders`" },
         { "feature": "Gaussian splats", "lite": ["loadSplat", "loadGaussianSplatStream", "enableGaussianPointSplatting"], "babylonjs": "`GaussianSplattingMesh`" },
         { "feature": ".babylon scene files", "lite": ["loadBabylon"], "babylonjs": "`ImportMeshAsync` / `LoadSceneAsync`" },
-        { "feature": "OBJ / STL / FBX loading", "lite": ["loadObj", "loadStl", "loadFbx"], "babylonjs": "`@babylonjs/loaders` (OBJ, STL)" },
+        { "feature": "OBJ / STL / FBX loading", "lite": ["loadObj", "loadStl", "loadFbx"], "babylonjs": "`@babylonjs/loaders` (OBJ, STL, FBX)" },
         { "feature": "PBR materials", "lite": ["createPbrMaterial"], "babylonjs": "`PBRMaterial`" },
         { "feature": "Node Material (NME snippets)", "lite": ["parseNodeMaterialFromSnippet"], "babylonjs": "`NodeMaterial`" },
         { "feature": "Custom WGSL shader material", "lite": ["createShaderMaterial"], "babylonjs": "`ShaderMaterial` with `shaderLanguage: ShaderLanguage.WGSL`" },

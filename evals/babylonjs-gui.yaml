@@ -1,0 +1,25 @@
+skill: babylonjs-gui
+cases:
+  - id: hud-score-and-pause
+    prompt: >
+      In our Babylon.js game, show a score counter in the top-left corner and a pause button that
+      toggles a paused flag. Draw the UI with Babylon's own UI system so it appears in canvas
+      recordings. TypeScript.
+    expect:
+      engine: babylonjs
+      uses: [AdvancedDynamicTexture, TextBlock, Button]
+  - id: npc-name-tags
+    prompt: >
+      Each NPC mesh in our Babylon.js scene needs a floating name tag that stays above it while the
+      camera moves. Render the tags with the engine's UI layer, not HTML. TypeScript.
+    expect:
+      engine: babylonjs
+      uses: [AdvancedDynamicTexture, TextBlock]
+  - id: vr-panel-on-plane
+    prompt: >
+      For our Babylon.js VR showroom, put a clickable "Change color" button on a flat panel standing in
+      the 3D world (HTML isn't visible in the headset). Clicking it should give the car mesh a random
+      color. TypeScript.
+    expect:
+      engine: babylonjs
+      uses: [AdvancedDynamicTexture, Button]

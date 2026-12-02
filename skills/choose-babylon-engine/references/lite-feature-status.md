@@ -13,7 +13,7 @@ Checked against the public exports of `@babylonjs/lite@1.43.0`. "Available" mean
 | OpenUSD (.usd/.usda/.usdc/.usdz) loading | Available | `loadUsd` | USD loader in `@babylonjs/loaders` |
 | Gaussian splats | Available | `loadSplat`, `loadGaussianSplatStream`, `enableGaussianPointSplatting` | `GaussianSplattingMesh` |
 | .babylon scene files | Available | `loadBabylon` | `ImportMeshAsync` / `LoadSceneAsync` |
-| OBJ / STL / FBX loading | No Lite API found | — | `@babylonjs/loaders` (OBJ, STL) |
+| OBJ / STL / FBX loading | No Lite API found | — | `@babylonjs/loaders` (OBJ, STL, FBX) |
 | PBR materials | Available | `createPbrMaterial` | `PBRMaterial` |
 | Node Material (NME snippets) | Available | `parseNodeMaterialFromSnippet` | `NodeMaterial` |
 | Custom WGSL shader material | Available | `createShaderMaterial` | `ShaderMaterial` with `shaderLanguage: ShaderLanguage.WGSL` |

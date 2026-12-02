@@ -87,3 +87,4 @@ Lite apps always follow create → add → register → start:
 - `choose-babylon-engine`: decide between Lite and Babylon.js for a feature list.
 - `lite-getting-started`: first Lite scene, project setup, render loop and teardown.
 - `lite-api-reference`: exact Lite signatures.
+- `babylonjs-getting-started`: Babylon.js setup when Lite can't do the job.

@@ -67,16 +67,18 @@ defaults its tile size to `32` and expected layers per tile to `1` when those ar
 
 ## 2. Query Recast safely
 
-- Use `findClosestPointWithin(position, halfExtents)` when snapping can fail. It returns `null`.
-- Use `computePath` for a snapped path. It returns an empty array when path computation fails.
-- Use `raycast` for Babylon.js Addons parity: `hit` is true only for a wall strictly between the
-  endpoints.
-- Use `navRayBlocked` when movement must fail closed. It returns true for an unresolved start,
-  a wall at the origin, or any result that does not prove the whole segment is clear.
-- Use `findRandomPoint` or `findRandomPointAroundCircle`. Call `setNavigationRandomSeed` when the
-  random sequence must be reproducible.
+Every query takes the navigation plugin first; positions are `Vec3` objects (`{ x, y, z }`).
 
-`getClosestPoint` uses a fixed one-unit search box and does not expose query failure. Prefer
+- `findClosestPointWithin(nav, position, halfExtents)` snaps a point and returns `null` when it can't.
+- `computePath(nav, start, end)` returns a snapped path, or an empty array when path computation fails.
+- `raycast(nav, start, end)` matches Babylon.js Addons: `hit` is true only for a wall strictly
+  between the endpoints.
+- `navRayBlocked(nav, start, end)` fails closed. It returns true for an unresolved start, a wall at
+  the origin, or any result that does not prove the whole segment is clear.
+- `findRandomPoint(nav)` and `findRandomPointAroundCircle(nav, position, radius)` pick random
+  points. Call `setNavigationRandomSeed(nav, seed)` first when the sequence must be reproducible.
+
+`getClosestPoint(nav, position)` uses a fixed one-unit search box and does not expose query failure. Prefer
 `findClosestPointWithin` when the input may be far from the navmesh.
 
 ## 3. Crowds and obstacles

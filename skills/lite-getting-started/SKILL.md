@@ -102,6 +102,9 @@ teardown function.
   `mesh.position.set(0, 1, 0)`, `mesh.rotation.y = 1`, `mesh.scaling.x = 2`.
 - **The scene is the only owner.** Objects don't know about the scene. Anything not passed to
   `addToScene` doesn't render. `removeFromScene` takes it out again.
+- **Two vector shapes.** Camera positions and targets are `Vec3` objects (`{ x: 0, y: 1, z: 0 }`),
+  while light directions and positions and all colors are tuples (`[0, 1, 0]`). Check the signature
+  before passing either.
 - **Meshes need a material.** `createBox`, `createSphere` and the other mesh factories return
   meshes without a usable material. Assign `createPbrMaterial(...)` or `createStandardMaterial()`.
 - **Add before you register.** `registerScene` builds pipelines in one batch. Meshes added later are
@@ -181,4 +184,6 @@ the setting applies to the whole bundle.
 - Don't call `canvas.getContext("webgpu")` or `navigator.gpu.requestAdapter()`. `createEngine` does
   that.
 - Don't add objects after `registerScene` and expect it to batch them. Add them before.
+- Don't pass an array where a `Vec3` object is expected (camera targets), or an object where a
+  tuple is expected (light directions, colors).
 - Don't guess option names. Check the `lite-api-reference` skill.

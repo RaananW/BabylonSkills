@@ -67,6 +67,12 @@ export const FORBIDDEN_RULES: readonly ForbiddenRule[] = [
         engines: ["lite"],
     },
     {
+        id: "lite-no-mesh-name-arg",
+        pattern: /\bcreate(?:Box|Capsule|Cylinder|Disc|Ground|GroundFromHeightMap|Plane|Polyhedron|Ribbon|Sphere|Torus|TorusKnot|Tube|Lines|LineSystem|DashedLines|ExtrudeShape)\(\s*["'`]/,
+        message: "Lite mesh factories take the engine first and have no name argument: `createBox(engine, { size: 1 })`.",
+        engines: ["lite"],
+    },
+    {
         id: "lite-no-instanced-mesh",
         pattern: /\bInstancedMesh\b|\.createInstance\s*\(/,
         message: "Lite does not implement InstancedMesh; use thin instances (`setThinInstances`).",

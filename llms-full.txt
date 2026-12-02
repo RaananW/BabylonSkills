@@ -40,6 +40,16 @@ All GPU and 3D work on the web in this project goes through a Babylon engine.
   `new Scene()` or `runRenderLoop`. Confirm every Lite symbol in the `lite-api-reference` skill or in
   `node_modules/@babylonjs/lite/index.d.ts`.
 
+Lite habits that differ from Babylon.js and trip agents most often:
+
+- Mesh factories take the engine and an options object, with no name: `createBox(engine, { size: 1 })`.
+- Camera positions and targets are `Vec3` objects (`{ x: 0, y: 0, z: 0 }`). Light directions,
+  positions and material colors are tuples (`[0, 1, 0]`). `scene.clearColor` is a WebGPU color
+  object (`{ r, g, b, a }`).
+- Material fields aren't glTF or Babylon.js names. For example, set PBR emissive color with
+  `setPbrEmissive(material, [r, g, b])`, not an `emissiveFactor` option.
+- Functions that operate on a system take it first, such as the navigation plugin or physics world.
+
 ### 3. Imports
 
 - Lite: `import { createEngine, createSceneContext } from "@babylonjs/lite";` This is the only entry
@@ -981,6 +991,9 @@ teardown function.
   `mesh.position.set(0, 1, 0)`, `mesh.rotation.y = 1`, `mesh.scaling.x = 2`.
 - **The scene is the only owner.** Objects don't know about the scene. Anything not passed to
   `addToScene` doesn't render. `removeFromScene` takes it out again.
+- **Two vector shapes.** Camera positions and targets are `Vec3` objects (`{ x: 0, y: 1, z: 0 }`),
+  while light directions and positions and all colors are tuples (`[0, 1, 0]`). Check the signature
+  before passing either.
 - **Meshes need a material.** `createBox`, `createSphere` and the other mesh factories return
   meshes without a usable material. Assign `createPbrMaterial(...)` or `createStandardMaterial()`.
 - **Add before you register.** `registerScene` builds pipelines in one batch. Meshes added later are
@@ -1060,6 +1073,8 @@ the setting applies to the whole bundle.
 - Don't call `canvas.getContext("webgpu")` or `navigator.gpu.requestAdapter()`. `createEngine` does
   that.
 - Don't add objects after `registerScene` and expect it to batch them. Add them before.
+- Don't pass an array where a `Vec3` object is expected (camera targets), or an object where a
+  tuple is expected (light directions, colors).
 - Don't guess option names. Check the `lite-api-reference` skill.
 
 ---
@@ -1573,6 +1588,8 @@ For plugin WGSL and node materials, use `lite-wgsl-shaders`.
 ### Don't
 
 - Don't use `new PBRMaterial`, `new StandardMaterial`, `Texture`, `Color3` or the `BABYLON` global.
+- Don't pass glTF or Babylon.js field names such as `emissiveFactor` or `emissiveColor` to
+  `createPbrMaterial`. Set the PBR emissive color with `setPbrEmissive(material, [r, g, b])`.
 - Don't assign an ORM or normal map with `srgb: true`.
 - Don't set PBR extension internals such as `_clearCoat` or `_subsurface`; use the public setters.
 - Don't call an extension setter after registration without rebuilding the affected material.
@@ -1648,16 +1665,18 @@ defaults its tile size to `32` and expected layers per tile to `1` when those ar
 
 ### 2. Query Recast safely
 
-- Use `findClosestPointWithin(position, halfExtents)` when snapping can fail. It returns `null`.
-- Use `computePath` for a snapped path. It returns an empty array when path computation fails.
-- Use `raycast` for Babylon.js Addons parity: `hit` is true only for a wall strictly between the
-  endpoints.
-- Use `navRayBlocked` when movement must fail closed. It returns true for an unresolved start,
-  a wall at the origin, or any result that does not prove the whole segment is clear.
-- Use `findRandomPoint` or `findRandomPointAroundCircle`. Call `setNavigationRandomSeed` when the
-  random sequence must be reproducible.
+Every query takes the navigation plugin first; positions are `Vec3` objects (`{ x, y, z }`).
 
-`getClosestPoint` uses a fixed one-unit search box and does not expose query failure. Prefer
+- `findClosestPointWithin(nav, position, halfExtents)` snaps a point and returns `null` when it can't.
+- `computePath(nav, start, end)` returns a snapped path, or an empty array when path computation fails.
+- `raycast(nav, start, end)` matches Babylon.js Addons: `hit` is true only for a wall strictly
+  between the endpoints.
+- `navRayBlocked(nav, start, end)` fails closed. It returns true for an unresolved start, a wall at
+  the origin, or any result that does not prove the whole segment is clear.
+- `findRandomPoint(nav)` and `findRandomPointAroundCircle(nav, position, radius)` pick random
+  points. Call `setNavigationRandomSeed(nav, seed)` first when the sequence must be reproducible.
+
+`getClosestPoint(nav, position)` uses a fixed one-unit search box and does not expose query failure. Prefer
 `findClosestPointWithin` when the input may be far from the navmesh.
 
 ### 3. Crowds and obstacles

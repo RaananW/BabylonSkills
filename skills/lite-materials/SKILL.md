@@ -204,6 +204,8 @@ For plugin WGSL and node materials, use `lite-wgsl-shaders`.
 ## Don't
 
 - Don't use `new PBRMaterial`, `new StandardMaterial`, `Texture`, `Color3` or the `BABYLON` global.
+- Don't pass glTF or Babylon.js field names such as `emissiveFactor` or `emissiveColor` to
+  `createPbrMaterial`. Set the PBR emissive color with `setPbrEmissive(material, [r, g, b])`.
 - Don't assign an ORM or normal map with `srgb: true`.
 - Don't set PBR extension internals such as `_clearCoat` or `_subsurface`; use the public setters.
 - Don't call an extension setter after registration without rebuilding the affected material.

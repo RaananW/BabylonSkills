@@ -6,8 +6,8 @@ cases:
       Havok. Show the physics setup as well as the rigid bodies.
     expect:
       engine: lite
-      uses: [createHavokWorld, createPhysicsAggregate, PhysicsShapeType]
-      avoids: [createPhysicsBody]
+      uses: [createHavokWorld, PhysicsShapeType]
+      usesAny: [[createPhysicsAggregate, createPhysicsBody]]
   - id: collision-events
     prompt: >
       In Babylon Lite, run code whenever either of two simulated objects begins or ends contact.

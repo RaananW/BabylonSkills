@@ -37,6 +37,16 @@ All GPU and 3D work on the web in this project goes through a Babylon engine.
   `new Scene()` or `runRenderLoop`. Confirm every Lite symbol in the `lite-api-reference` skill or in
   `node_modules/@babylonjs/lite/index.d.ts`.
 
+Lite habits that differ from Babylon.js and trip agents most often:
+
+- Mesh factories take the engine and an options object, with no name: `createBox(engine, { size: 1 })`.
+- Camera positions and targets are `Vec3` objects (`{ x: 0, y: 0, z: 0 }`). Light directions,
+  positions and material colors are tuples (`[0, 1, 0]`). `scene.clearColor` is a WebGPU color
+  object (`{ r, g, b, a }`).
+- Material fields aren't glTF or Babylon.js names. For example, set PBR emissive color with
+  `setPbrEmissive(material, [r, g, b])`, not an `emissiveFactor` option.
+- Functions that operate on a system take it first, such as the navigation plugin or physics world.
+
 ## 3. Imports
 
 - Lite: `import { createEngine, createSceneContext } from "@babylonjs/lite";` This is the only entry

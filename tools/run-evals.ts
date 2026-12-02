@@ -3,6 +3,7 @@
  *
  *   pnpm eval [--model gpt-5.6-luna,claude-sonnet-5.5] [--conditions none,skills,skills+mcp]
  *             [--skills lite-materials,lite-compute] [--per-skill 1] [--concurrency 4] [--timeout 600]
+ *   pnpm eval --regrade .cache/evals/<run>    re-grade stored answers with the current grader (no model calls)
  *
  * Conditions (each run gets a fresh temp project with @babylonjs/lite installed and an isolated COPILOT_HOME,
  * so personal skills, instructions and plugins never leak in):
@@ -17,7 +18,7 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, 
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
-import { gradeAnswer, parseEvalFile, typecheckUnits, type EvalCase, type EvalGrade } from "@babylon-skills/shared";
+import { gradeAnswer, parseEvalFile, SNIPPET_COMPILER_OPTIONS, typecheckUnits, type CheckUnit, type EvalCase, type EvalGrade } from "@babylon-skills/shared";
 import { relPath, repoRoot } from "./lib/output.ts";
 
 const CONDITIONS = ["none", "skills", "mcp", "skills+mcp"] as const;
@@ -32,10 +33,11 @@ const { values } = parseArgs({
         concurrency: { type: "string", default: "4" },
         timeout: { type: "string", default: "600" },
         copilot: { type: "string" },
+        regrade: { type: "string" },
     },
 });
-const models = values.model!.split(",").map((m) => m.trim()).filter(Boolean);
-const conditions = values.conditions!.split(",").map((c) => c.trim()) as Condition[];
+let models = values.model!.split(",").map((m) => m.trim()).filter(Boolean);
+let conditions = values.conditions!.split(",").map((c) => c.trim()) as Condition[];
 for (const c of conditions) if (!CONDITIONS.includes(c)) throw new Error(`Unknown condition "${c}" (use ${CONDITIONS.join(", ")})`);
 const onlySkills = values.skills?.split(",").map((s) => s.trim());
 const perSkill = values["per-skill"] ? Number(values["per-skill"]) : Infinity;
@@ -59,6 +61,26 @@ interface Result extends Job {
     error?: string;
 }
 
+let runId = new Date().toISOString().replace(/[:.]/g, "-");
+
+// Grade like a real Vite + WebGPU project would compile.
+const GRADE_OPTIONS = { ...SNIPPET_COMPILER_OPTIONS, types: ["@webgpu/types", "vite/client"] };
+const grade = (answer: string, evalCase: EvalCase): EvalGrade =>
+    gradeAnswer(answer, evalCase.expect, (units: CheckUnit[]) => typecheckUnits(units, join(repoRoot, ".cache", "eval-snippets"), GRADE_OPTIONS));
+
+if (values.regrade) {
+    const dir = values.regrade;
+    const stored = readFileSync(join(dir, "results.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l) as Result);
+    const regraded = stored.map((r) => ({ ...r, grade: grade(r.answer, r.evalCase) }));
+    models = [...new Set(regraded.map((r) => r.model))];
+    conditions = [...new Set(regraded.map((r) => r.condition))].sort((a, b) => CONDITIONS.indexOf(a) - CONDITIONS.indexOf(b));
+    runId = `${dir.split("/").filter(Boolean).at(-1)} (re-graded)`;
+    writeFileSync(join(dir, "results-regraded.jsonl"), regraded.map((r) => JSON.stringify(r)).join("\n") + "\n");
+    writeFileSync(join(dir, "report-regraded.md"), renderReport(regraded));
+    console.log(`${renderSummaryTable(regraded)}\nReport: ${join(dir, "report-regraded.md")}`);
+    process.exit(0);
+}
+
 const jobs: Job[] = [];
 for (const file of readdirSync(join(repoRoot, "evals")).filter((f) => f.endsWith(".yaml")).sort()) {
     if (onlySkills && !onlySkills.includes(file.slice(0, -".yaml".length))) continue;
@@ -67,7 +89,6 @@ for (const file of readdirSync(join(repoRoot, "evals")).filter((f) => f.endsWith
     for (const evalCase of evals.cases.slice(0, perSkill)) for (const model of models) for (const condition of conditions) jobs.push({ skill: evals.skill, evalCase, condition, model });
 }
 
-const runId = new Date().toISOString().replace(/[:.]/g, "-");
 const outDir = join(repoRoot, ".cache", "evals", runId);
 mkdirSync(outDir, { recursive: true });
 console.log(`Running ${jobs.length} job(s) (${models.join(", ")} × ${conditions.join(", ")}) with concurrency ${concurrency}. Output: ${relPath(outDir)}`);
@@ -96,9 +117,9 @@ async function runJob(job: Job): Promise<Result> {
     const home = join(work, "home");
     mkdirSync(join(project, "node_modules", "@babylonjs"), { recursive: true });
     mkdirSync(home);
-    for (const pkg of ["lite", "core"]) symlinkSync(join(repoRoot, "node_modules", "@babylonjs", pkg), join(project, "node_modules", "@babylonjs", pkg));
+    for (const pkg of ["lite", "core", "havok"]) symlinkSync(join(repoRoot, "node_modules", "@babylonjs", pkg), join(project, "node_modules", "@babylonjs", pkg));
     symlinkSync(join(repoRoot, "node_modules", "@webgpu"), join(project, "node_modules", "@webgpu"));
-    writeFileSync(join(project, "package.json"), JSON.stringify({ name: "app", private: true, type: "module", dependencies: { "@babylonjs/lite": "*", "@babylonjs/core": "*" } }, null, 2));
+    writeFileSync(join(project, "package.json"), JSON.stringify({ name: "app", private: true, type: "module", dependencies: { "@babylonjs/lite": "*", "@babylonjs/core": "*", "@babylonjs/havok": "*" } }, null, 2));
     execFileSync("git", ["init", "-q"], { cwd: project });
     if (job.condition === "skills" || job.condition === "skills+mcp") cpSync(join(repoRoot, "skills"), join(project, ".github", "skills"), { recursive: true });
 
@@ -128,10 +149,10 @@ async function runJob(job: Job): Promise<Result> {
     const toolStarts = events.filter((e) => e.type === "tool.execution_start").map((e) => e.data as { toolName: string; arguments?: { skill?: string } });
     const skillsInvoked = toolStarts.filter((t) => t.toolName === "skill").map((t) => t.arguments?.skill ?? "?");
     const mcpCalls = toolStarts.map((t) => t.toolName).filter((n) => /babylon_lite_api|validate_babylon_code|recommend_babylon_engine/.test(n));
-    const grade = gradeAnswer(answer, job.evalCase.expect, (units) => typecheckUnits(units, join(repoRoot, ".cache", "eval-snippets")));
+    const result = grade(answer, job.evalCase);
     writeFileSync(join(outDir, `${job.model}--${job.condition}--${job.skill}--${job.evalCase.id}.md`), `# ${job.skill}/${job.evalCase.id} (${job.condition}, ${job.model})\n\n${job.evalCase.prompt}\n\n---\n\n${answer}\n`);
     rmSync(work, { recursive: true, force: true });
-    return { ...job, answer, grade, skillsInvoked, mcpCalls, durationMs: Date.now() - started, error };
+    return { ...job, answer, grade: result, skillsInvoked, mcpCalls, durationMs: Date.now() - started, error };
 }
 
 function run(command: string, args: string[], cwd: string, env: NodeJS.ProcessEnv): Promise<string> {

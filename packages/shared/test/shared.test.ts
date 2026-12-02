@@ -48,6 +48,11 @@ describe("forbidden APIs", () => {
         expect(ids(code, "babylonjs")).toEqual([]);
     });
 
+    it("rejects Babylon.js-style name arguments to Lite mesh factories", () => {
+        expect(ids('const box = createBox("box", { size: 1 });', "lite")).toEqual(["lite-no-mesh-name-arg"]);
+        expect(ids("const box = createBox(engine, { size: 1 });", "lite")).toEqual([]);
+    });
+
     it("allows @babylonjs/havok in Lite code and ignores line comments", () => {
         expect(ids('import HavokPhysics from "@babylonjs/havok";\n// not MeshBuilder.CreateBox', "lite")).toEqual([]);
     });

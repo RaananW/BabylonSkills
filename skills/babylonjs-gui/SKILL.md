@@ -13,7 +13,8 @@ metadata:
 This skill is for cases Babylon Lite can't handle. Lite has no GUI system, and `@babylonjs/gui`
 only works with Babylon.js scenes. Read "HTML/CSS or Babylon.js GUI?" first: for many apps,
 especially Lite apps, HTML over the canvas is the better choice. Set up the Babylon.js engine and
-imports with the `babylonjs-getting-started` skill.
+imports with the `babylonjs-getting-started` skill (note that `WebGPUEngine.IsSupportedAsync` is a
+getter you `await`, not a function, and a `WebGPUEngine` needs `await engine.initAsync()`).
 
 ## HTML/CSS or Babylon.js GUI?
 
@@ -130,13 +131,16 @@ tag.height = "30px";
 tag.background = "rgba(0, 0, 0, 0.6)";
 hud.addControl(tag);     // first: only root-level controls can be linked
 tag.linkWithMesh(mesh);  // then link
-tag.linkOffsetY = -70;   // pixels above the mesh's origin
+tag.linkOffsetY = -70;   // pixels above the center of the mesh's bounding sphere
 tag.addControl(new TextBlock("tagText", "Crate"));
 ```
 
-`linkWithMesh` on a control that isn't directly in the texture's root logs "Cannot link a control to
-a mesh if the control is not at root level" and does nothing. Linked controls stay in screen space,
-on top of the scene; hide them (`isVisible = false`) when the mesh is hidden or far away.
+- `linkWithMesh` on a control that isn't directly in the texture's root logs "Cannot link a control
+  to a mesh if the control is not at root level" and does nothing.
+- The GUI hides a linked control by itself while its mesh is behind the camera or past the far
+  plane, and unlinks it when the mesh is disposed. Don't write your own frustum test for that.
+- Linked controls stay in screen space on top of the scene, so walls don't hide them. Set
+  `isVisible = false` yourself when the mesh is hidden, occluded or too far away to label.
 
 ## GUI on a mesh
 

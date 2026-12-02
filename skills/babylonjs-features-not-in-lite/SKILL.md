@@ -252,7 +252,9 @@ export async function loadScene(engine: AbstractEngine, json: string): Promise<S
   registers the class it imports. Parsing any material also needs `imageProcessingConfiguration`,
   ground meshes need `Meshes/groundMesh`, and instances need `Meshes/instancedMesh`.
 - During development, `CheckMissingImports()` from `@babylonjs/core/Misc/checkMissingImports` lists
-  the classes that aren't registered yet. Check the reloaded scene's content in tests.
+  the known side-effect modules that aren't registered yet (such as `ColorCurves` and `GroundMesh`).
+  It doesn't read your file, so also import the module of every class you save, and check the
+  reloaded scene's content in tests.
 - Textures loaded from ordinary URLs are saved as those URLs, so keep the files reachable. Textures
   from `data:` and `blob:` URLs are embedded as base64.
 

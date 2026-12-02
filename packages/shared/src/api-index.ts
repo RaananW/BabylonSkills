@@ -77,7 +77,7 @@ export function indexDeclarations(source: string, fileName = "index.d.ts"): ApiE
 
 /**
  * Names a single declaration file exports: `export` declarations, `export { a as b }` lists (with or
- * without `from`) and `export * as ns`. Module augmentations (`declare module "..."`) add members, not exports.
+ * without `from`) and `export * as ns`. Default exports and module augmentations (`declare module "..."`) are skipped.
  */
 export function exportedDeclarationNames(source: string, fileName = "module.d.ts"): string[] {
     const sf = ts.createSourceFile(fileName, source, ts.ScriptTarget.Latest, false, ts.ScriptKind.TS);
@@ -90,6 +90,8 @@ export function exportedDeclarationNames(source: string, fileName = "module.d.ts
             continue;
         }
         if (!hasExportModifier(statement)) continue;
+        // `export default class Foo` can't be imported as `{ Foo }`.
+        if (ts.getModifiers(statement as ts.HasModifiers)?.some((m) => m.kind === ts.SyntaxKind.DefaultKeyword)) continue;
         if (ts.isVariableStatement(statement)) {
             for (const decl of statement.declarationList.declarations) if (ts.isIdentifier(decl.name)) names.push(decl.name.text);
         } else if (ts.isModuleDeclaration(statement)) {

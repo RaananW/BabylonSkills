@@ -152,7 +152,7 @@ describe("API index", () => {
         expect(category("hideThing")).toBe("scene");
     });
 
-    it("lists the names a deep-import declaration file exports, but not module augmentations", () => {
+    it("lists the names a deep-import declaration file exports, but not default exports or module augmentations", () => {
         const source = [
             "export declare class Engine {}",
             "export declare function CreateBox(name: string): void;",
@@ -167,6 +167,7 @@ describe("API index", () => {
             'export { Reexported } from "./other";',
             'export * as Everything from "./all";',
             'export * from "./star";',
+            "export default class DefaultOnly {}",
         ].join("\n");
         expect(exportedDeclarationNames(source).sort()).toEqual(["A", "B", "CreateBox", "Engine", "Everything", "Mode", "Options", "Reexported", "Source", "Tools", "Visible"]);
     });

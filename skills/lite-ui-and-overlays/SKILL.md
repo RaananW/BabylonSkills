@@ -134,6 +134,8 @@ registerSpriteRenderer(hudRenderer); // after the scene, so it draws on top
 onSceneDispose(scene, () => disposeSpriteRenderer(hudRenderer));
 ```
 
+- Handles returned by `addSprite2D` are opaque. Change a sprite with `updateSprite2D(handle, {
+  positionPx, sizePx, color, frame })`, never by writing to the handle.
 - Rendering contexts draw in registration order. Register HUD renderers after `registerScene`, with
   `clear: false`, or they clear the scene away.
 - A pure 2D game needs no scene: create layers, `createSpriteRenderer` (with the default clear), and
@@ -161,7 +163,9 @@ attachControl(camera, canvas, scene, {
 
 The utility layer is an overlay scene that shares the main camera and clears its own depth, so gizmos
 draw on top. Gizmos handle their own pointer input on the engine's canvas; select meshes with
-`createGpuPicker` + `pickAsync` (see `lite-scene-composition`). Without the three `attachControl`
+`createGpuPicker` + `pickAsync` (see `lite-scene-composition`). `pickedMesh` is typed
+`Mesh | GaussianSplattingMesh | null`, so look it up in your own list of selectable meshes
+(`meshes.find((m) => m === info.pickedMesh)`) before attaching a gizmo. Without the three `attachControl`
 predicates, dragging a handle also orbits the camera. More in
 [references/gizmos-and-accessibility.md](references/gizmos-and-accessibility.md).
 
@@ -186,6 +190,7 @@ name: untagged meshes appear as empty structural nodes.
 - Don't register a HUD sprite or text renderer before the scene, or with the default `clear: true`
   over a 3D scene.
 - Don't feed CSS pixels to `positionPx` without the device-pixel-ratio conversion.
+- Don't import an `Engine` type; Lite's engine is an `EngineContext` from `createEngine`.
 - Don't expect text without a font file; `loadFont` or `createFontFromBuffer` is required.
 - Don't create a utility layer without the main scene's render targets
   (`scene.defaultRenderTask!.config`), and don't forget `registerUtilityLayer`.

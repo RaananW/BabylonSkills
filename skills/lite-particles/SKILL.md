@@ -104,7 +104,8 @@ Graph options:
 - `emitterWorldMatrix`: a static world matrix, which takes precedence over `emitter`.
 - A moving emitter: use `buildNodeParticleSetWithEmitterProvider(engine, scene, graph, () =>
   mesh.worldMatrix)`, or `withNodeParticleEmitterProvider(provider, options)` with any builder. The
-  provider is sampled before every simulation step and must return a finite 16-element matrix.
+  provider is sampled before every simulation step. Its type is `() => Mat4`: return Lite's `Mat4`,
+  such as the `worldMatrix` of a `Mesh` or any other `SceneNode`, not an `ArrayLike<number>`.
 
 ## Simulation time, rate and lifetime
 

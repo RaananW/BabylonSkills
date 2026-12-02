@@ -1,0 +1,30 @@
+skill: lite-xr
+cases:
+  - id: enter-vr-button
+    prompt: >
+      Add an "Enter VR" button to my Babylon Lite WebGPU scene. Only enable it when the browser can
+      actually start an immersive VR session, and let the user leave VR with the same button.
+    expect:
+      engine: lite
+      uses: [enableXrCompatibleAdapter, isXrSessionSupported, enterXr, exitXr]
+  - id: laser-select
+    prompt: >
+      In Babylon Lite VR, show a laser from each headset controller and highlight the box the user is
+      pointing at; pulling the trigger on it should log which box was chosen.
+    expect:
+      engine: lite
+      uses: [enterXr, pointerSelection]
+  - id: teleport-floor
+    prompt: >
+      Let users move around my Babylon Lite VR room by aiming the thumbstick at the floor and
+      releasing, but they must not be able to land on the walls.
+    expect:
+      engine: lite
+      uses: [enterXr, teleportation]
+  - id: thumbstick-readout
+    prompt: >
+      While in a Babylon Lite immersive session, read each controller's thumbstick and the A/X button
+      every frame so I can drive a menu with them.
+    expect:
+      engine: lite
+      uses: [enterXr, readXrController]

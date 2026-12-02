@@ -32,13 +32,16 @@ Checked against the public exports of `@babylonjs/lite@1.43.0`. "Available" mean
 | Physics (Havok) | Available | `createHavokWorld` | `HavokPlugin` (Physics V2) |
 | Navigation mesh and crowds | Available | `createNavigationPluginAsync`, `createNavcatManager` | `RecastJSPlugin` |
 | Particles | Available | `startParticleSystem`, `buildNodeParticleSet` | `ParticleSystem`, `GPUParticleSystem`, Node Particle Editor |
-| WebXR (VR/AR) | Available | `enterXr`, `createXrCamera` | `WebXRDefaultExperience` |
+| WebXR (VR/AR) | Available | `enterXr`, `createXrCamera` | `WebXRDefaultExperience` (WebGL). Lite XR needs the draft `XRGPUBinding`, which browsers don't ship yet; use Babylon.js when headsets must work today (see `lite-xr`) |
 | GPU picking | Available | `createGpuPicker`, `pickAsync` | `GPUPicker`, `scene.pick` |
 | Skeletal / glTF animation groups | Available | `createAnimationGroups` | `AnimationGroup` |
 | Spatial audio | Available | `createAudioEngineAsync` | `CreateAudioEngineAsync` (Audio V2) |
 | CSG (constructive solid geometry) | Available | `createCsgFromMesh`, `initializeCsg2Async` | `CSG2` |
 | Dynamic (canvas) textures | Available | `createDynamicTexture` | `DynamicTexture` |
 | Video textures | No Lite API found | — | `VideoTexture` |
+| Vector text rendering | Available | `createTextRenderable`, `createTextRenderer` | `@babylonjs/gui` `TextBlock`, or a `DynamicTexture` |
+| 2D sprites and billboards | Available | `createSprite2DLayer`, `createFacingBillboardSystem` | `SpriteManager`, `Sprite` |
+| Transform gizmos | Available | `createPositionGizmo`, `createUtilityLayer` | `GizmoManager`, `UtilityLayerRenderer` |
 | 2D / 3D GUI controls | No Lite API found | — | `@babylonjs/gui` |
 | Decals | No Lite API found | — | `CreateDecal`, `DecalMapConfiguration` |
 | Follow / Universal cameras | No Lite API found | — | `FollowCamera`, `UniversalCamera` (Lite has `createFreeCamera` and `createArcRotateCamera`) |

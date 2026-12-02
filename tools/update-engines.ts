@@ -70,7 +70,10 @@ if (bumped.length === 0) {
 }
 
 const oldLite = buildApiIndex(liteDir);
-execFileSync("pnpm", ["add", "-Dw", "--save-exact", ...bumped.map((e) => `${e.pkg}@${target[e.key]}`)], { cwd: repoRoot, stdio: "inherit" });
+// Babylon.js add-on packages release in lockstep with @babylonjs/core and must stay on the same version.
+const COMPANIONS: Record<string, string[]> = { babylonjs: ["@babylonjs/gui", "@babylonjs/loaders", "@babylonjs/materials"] };
+const specs = bumped.flatMap((e) => [e.pkg, ...(COMPANIONS[e.key] ?? []).filter((p) => readInstalledVersion(repoRoot, p))].map((p) => `${p}@${target[e.key]}`));
+execFileSync("pnpm", ["add", "-Dw", "--save-exact", ...specs], { cwd: repoRoot, stdio: "inherit" });
 const newLite = buildApiIndex(liteDir);
 const liteDiff = diffApiIndexes(oldLite, newLite);
 const liteChangelog = changelogEntries(readFileSync(join(liteDir, "CHANGELOG.md"), "utf8"), oldLite.version, newLite.version);

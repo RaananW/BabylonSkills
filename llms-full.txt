@@ -90,6 +90,7 @@ Lite apps always follow create → add → register → start:
 - `choose-babylon-engine`: decide between Lite and Babylon.js for a feature list.
 - `lite-getting-started`: first Lite scene, project setup, render loop and teardown.
 - `lite-api-reference`: exact Lite signatures.
+- `babylonjs-getting-started`: Babylon.js setup when Lite can't do the job.
 
 ---
 
@@ -115,10 +116,9 @@ Work through these in order. Stop at the first step that decides.
      when bundle size or frame time matters and every feature passes step 3.
    - Another engine (three.js, PlayCanvas, ...) → don't add Babylon next to it. Ask the user.
 2. **Must it run without WebGPU?** Lite is WebGPU-only and will never fall back to WebGL. If users
-   need WebGL (older Safari or Firefox, some in-app webviews, blocklisted GPUs), use Babylon.js. Use
-   [assets/babylonjs-webgpu-with-webgl-fallback.ts](skills/choose-babylon-engine/assets/babylonjs-webgpu-with-webgl-fallback.ts),
-   which uses WebGPU where available and WebGL2 otherwise. If showing an "unsupported browser"
-   message is acceptable instead, stay on Lite.
+   need WebGL (older Safari or Firefox, some in-app webviews, blocklisted GPUs), use Babylon.js with
+   the `babylonjs-getting-started` skill, which uses WebGPU where available and WebGL2 otherwise. If
+   showing an "unsupported browser" message is acceptable instead, stay on Lite.
 3. **Does Lite have every required feature?** List the features the project needs, then check each one:
    1. Look it up in [references/lite-feature-status.md](skills/choose-babylon-engine/references/lite-feature-status.md). This table
       is generated from the exports of the pinned `@babylonjs/lite` version.
@@ -2633,3 +2633,677 @@ Set render state in `createShaderMaterial`:
 - Don't mutate a uniform's returned backing array directly.
 - Don't attach plugins after registration without reconciling the material.
 - Don't fetch Node Material JSON when it is already available locally; pass it through `json`.
+
+---
+
+<!-- skills/babylonjs-features-not-in-lite/SKILL.md -->
+
+# Skill: babylonjs-features-not-in-lite
+
+> How to build the features Babylon Lite has no API for, in Babylon.js (@babylonjs/core) with exact tree-shakable imports - WebGL fallback, OBJ/STL/FBX loading, point-light shadows, video textures, GUI, decals, follow and universal (FPS) cameras, and scene serialization to JSON. Use when a project needs one of these features, when the Lite feature table says "No Lite API found", or when a Babylon.js version of one of them renders nothing, can't find a loader, or reloads an empty scene.
+
+## Babylon.js features that Babylon Lite doesn't have
+
+This skill is for cases Lite can't handle. Before using it:
+
+1. **Re-check Lite.** Look the feature up in the `choose-babylon-engine` skill's feature table, which
+   is generated from the installed `@babylonjs/lite`, and search the `lite-api-reference` skill for
+   related names. Lite adds features quickly, and its names differ from Babylon.js names.
+2. **Consider keeping Lite.** Each section below says how to stay on Lite when that's reasonable.
+3. **Otherwise move the whole scene to Babylon.js.** The engines can't share a scene. Set it up with
+   the `babylonjs-getting-started` skill; its side-effect import table applies to everything here.
+
+### WebGL fallback (no WebGPU)
+
+Lite is WebGPU-only by design. Create a `WebGPUEngine` when `await WebGPUEngine.IsSupportedAsync` is
+true and an `Engine` (WebGL2) otherwise; the full function is in `babylonjs-getting-started`. Stay on
+Lite if an "unsupported browser" message is acceptable.
+
+### OBJ, STL and FBX models
+
+Stay on Lite by converting the files to glTF/GLB ahead of time when the models are known in advance.
+For user-supplied files, register the loaders and use the scene loader functions:
+
+```ts
+import { LoadAssetContainerAsync } from "@babylonjs/core/Loading/sceneLoader";
+import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
+import type { Scene } from "@babylonjs/core/scene";
+import { registerBuiltInLoaders } from "@babylonjs/loaders/dynamic";
+
+registerBuiltInLoaders(); // .obj, .stl, .fbx, .gltf/.glb, ...; each loader downloads on first use
+
+/** Loads a model the user picked with <input type="file"> or dropped on the page. */
+export async function addUserModel(scene: Scene, file: File): Promise<void> {
+    const container = await LoadAssetContainerAsync(file, scene);
+    const fallback = new StandardMaterial("modelMaterial", scene);
+    for (const mesh of container.meshes) {
+        mesh.material ??= fallback; // STL has no materials
+    }
+    container.addAllToScene();
+}
+```
+
+- From a URL: `LoadAssetContainerAsync("/models/part.stl", scene)`. A `File` or URL tells the loader
+  the format by its extension; otherwise pass `{ pluginExtension: ".obj" }`.
+- The OBJ and STL loaders don't accept raw byte arrays (`Uint8Array`); pass a URL or a `File`.
+- To bundle only some loaders, import them for their side effects instead of
+  `registerBuiltInLoaders`: `import "@babylonjs/loaders/OBJ/objFileLoader";`,
+  `"@babylonjs/loaders/STL/stlFileLoader"`, `"@babylonjs/loaders/FBX/fbxFileLoader"`.
+- An OBJ file loads its `.mtl` file and textures by path relative to the OBJ's URL, so serve them
+  next to it.
+
+### Point-light shadows
+
+Lite shadows directional and spot lights only. If one spot light can cover the area, stay on Lite.
+
+```ts
+import { PointLight } from "@babylonjs/core/Lights/pointLight";
+import { ShadowGenerator } from "@babylonjs/core/Lights/Shadows/shadowGenerator";
+import { Vector3 } from "@babylonjs/core/Maths/math.vector";
+import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
+import type { Scene } from "@babylonjs/core/scene";
+
+export function addLantern(scene: Scene, casters: AbstractMesh[], receivers: AbstractMesh[]): ShadowGenerator {
+    const lantern = new PointLight("lantern", new Vector3(0, 2.5, 0), scene);
+    lantern.intensity = 2;
+    lantern.shadowMinZ = 0.1;
+    lantern.shadowMaxZ = 20; // a tight range keeps depth precision
+
+    const shadows = new ShadowGenerator(1024, lantern);
+    shadows.usePoissonSampling = true;
+    for (const mesh of casters) shadows.addShadowCaster(mesh);
+    for (const mesh of receivers) mesh.receiveShadows = true;
+    return shadows;
+}
+```
+
+- A point light renders a cube shadow map (six passes per frame). Keep the map size and caster
+  count small, and prefer one shadowed point light.
+- Cube maps can't use every filter. PCF and PCSS fall back to Poisson sampling, and blurred
+  exponential maps fall back to unblurred `useExponentialShadowMap`.
+- Giving the point light a `direction` turns its shadow into a single spot-like map.
+- `receiveShadows` is set on each receiving mesh; casting is opt-in through `addShadowCaster`.
+
+### Video textures
+
+```ts
+import "@babylonjs/core/Engines/Extensions/engine.dynamicTexture";
+import "@babylonjs/core/Engines/Extensions/engine.videoTexture";
+import "@babylonjs/core/Engines/WebGPU/Extensions/engine.videoTexture";
+import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
+import { VideoTexture } from "@babylonjs/core/Materials/Textures/videoTexture";
+import { Color3 } from "@babylonjs/core/Maths/math.color";
+import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
+import type { Scene } from "@babylonjs/core/scene";
+
+export function playOnScreen(scene: Scene, screen: AbstractMesh, url: string): VideoTexture {
+    const video = new VideoTexture("tv", url, scene, false, false, VideoTexture.TRILINEAR_SAMPLINGMODE, {
+        autoPlay: true,
+        muted: true, // browsers only autoplay muted video
+        loop: true,
+    });
+    const material = new StandardMaterial("tvMaterial", scene);
+    material.diffuseColor = Color3.Black();
+    material.emissiveTexture = video; // shows the video unlit
+    material.disableLighting = true;
+    screen.material = material;
+    return video;
+}
+```
+
+- The three engine-extension imports are required with deep imports: neither engine module
+  registers video upload. Without them rendering fails with "createDynamicTexture is not a
+  function" (WebGL) or "updateVideoTexture is not a function" (WebGPU).
+- To play sound, start playback from a user gesture: `video.video.muted = false; await video.video.play();`.
+- `VideoTexture.CreateFromWebCamAsync(scene, constraints)` uses a camera stream instead of a URL.
+- The video must be same-origin or served with CORS headers. Call `video.dispose()` to stop it.
+
+### GUI
+
+Use HTML/CSS over the canvas when it's enough; that keeps Lite. For in-world or WebXR UI, use
+`@babylonjs/gui` as described in the `babylonjs-gui` skill.
+
+### Decals
+
+```ts
+import "@babylonjs/core/Culling/ray"; // required for scene.pick
+import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
+import { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTexture";
+import { Vector3 } from "@babylonjs/core/Maths/math.vector";
+import { CreateDecal } from "@babylonjs/core/Meshes/Builders/decalBuilder";
+import type { Scene } from "@babylonjs/core/scene";
+
+export function enableStickers(scene: Scene): void {
+    const sticker = new DynamicTexture("sticker", 128, scene, false);
+    const ctx = sticker.getContext();
+    ctx.fillStyle = "#e53935";
+    ctx.beginPath();
+    ctx.arc(64, 64, 56, 0, Math.PI * 2);
+    ctx.fill();
+    sticker.hasAlpha = true;
+    sticker.update();
+
+    const material = new StandardMaterial("stickerMaterial", scene);
+    material.diffuseTexture = sticker;
+    material.zOffset = -2; // draw on top of the surface without z-fighting
+
+    scene.onPointerDown = () => {
+        const hit = scene.pick(scene.pointerX, scene.pointerY);
+        if (!hit.hit || !hit.pickedMesh || !hit.pickedPoint) return;
+        const decal = CreateDecal("decal", hit.pickedMesh, {
+            position: hit.pickedPoint,
+            normal: hit.getNormal(true) ?? Vector3.Up(),
+            size: new Vector3(0.3, 0.3, 0.3),
+            localMode: true, // parent to the mesh so the decal moves with it
+        });
+        decal.material = material;
+    };
+}
+```
+
+- Each decal is a new mesh cut from the target's triangles, so it costs a draw call. For many marks
+  on one mesh, Babylon.js can paint into a texture instead (`MeshUVSpaceRenderer`, `mesh.decalMap`).
+- Picking needs a material on the target mesh; without one only its bounding box is hit and
+  `pickedPoint` is `null`.
+
+### Follow and first-person cameras
+
+Lite has free and arc-rotate cameras. A chase camera can stay on Lite: move a free camera toward a
+point behind the target each frame in `onBeforeRender`.
+
+```ts
+import "@babylonjs/core/Collisions/collisionCoordinator"; // required for checkCollisions
+import { FollowCamera } from "@babylonjs/core/Cameras/followCamera";
+import { UniversalCamera } from "@babylonjs/core/Cameras/universalCamera";
+import { Vector3 } from "@babylonjs/core/Maths/math.vector";
+import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
+import type { Scene } from "@babylonjs/core/scene";
+
+export function addChaseCamera(scene: Scene, car: AbstractMesh): FollowCamera {
+    const camera = new FollowCamera("chase", new Vector3(0, 5, -10), scene, car);
+    camera.radius = 8; // distance from the target
+    camera.heightOffset = 3; // height above the target
+    camera.rotationOffset = 180; // degrees around the target; 180 is behind a target facing +Z
+    camera.cameraAcceleration = 0.05;
+    camera.maxCameraSpeed = 10;
+    scene.activeCamera = camera;
+    return camera;
+}
+
+export function addWalkCamera(scene: Scene, canvas: HTMLCanvasElement, walls: AbstractMesh[]): UniversalCamera {
+    const camera = new UniversalCamera("player", new Vector3(0, 1.8, -5), scene);
+    camera.setTarget(new Vector3(0, 1.8, 0));
+    camera.attachControl(canvas, true);
+    camera.keysUp = [87]; // W (keyCode values)
+    camera.keysDown = [83]; // S
+    camera.keysLeft = [65]; // A
+    camera.keysRight = [68]; // D
+    camera.speed = 0.3;
+
+    scene.gravity = new Vector3(0, -0.15, 0);
+    scene.collisionsEnabled = true;
+    camera.applyGravity = true;
+    camera.checkCollisions = true;
+    camera.ellipsoid = new Vector3(0.4, 0.9, 0.4); // body half-size
+    for (const wall of walls) wall.checkCollisions = true;
+    scene.activeCamera = camera;
+    return camera;
+}
+```
+
+- `UniversalCamera` is a free camera with keyboard, mouse, touch and gamepad input.
+- Without the `collisionCoordinator` import, the first collision check throws.
+- Key lists hold `KeyboardEvent.keyCode` numbers, not `key` strings.
+
+### Scene serialization
+
+Lite has no scene serializer. To stay on Lite, save your own app state (object ids, transforms,
+colors) as JSON and rebuild the scene from it.
+
+```ts
+import "@babylonjs/core/Loading/Plugins/babylonFileLoader"; // .babylon loader
+import "@babylonjs/core/Materials/imageProcessingConfiguration"; // needed to parse any material
+import "@babylonjs/core/Meshes/groundMesh"; // needed to parse CreateGround meshes
+import type { AbstractEngine } from "@babylonjs/core/Engines/abstractEngine";
+import { LoadSceneAsync } from "@babylonjs/core/Loading/sceneLoader";
+import { SceneSerializer } from "@babylonjs/core/Misc/sceneSerializer";
+import type { Scene } from "@babylonjs/core/scene";
+
+export function saveScene(scene: Scene): string {
+    return JSON.stringify(SceneSerializer.Serialize(scene));
+}
+
+export async function loadScene(engine: AbstractEngine, json: string): Promise<Scene> {
+    return LoadSceneAsync("data:" + json, engine, { pluginExtension: ".babylon" });
+}
+```
+
+- `SceneSerializer.SerializeMesh(mesh)` saves one mesh (and its material). Load it into an existing
+  scene with `AppendSceneAsync("data:" + json, scene, { pluginExtension: ".babylon" })`.
+- Every class in the file must be registered before loading. Loading stops at the first class that
+  isn't, yet the promise still resolves, so you get a partial scene (often no meshes or cameras) and
+  no error. The `.babylon` loader registers the common cameras, lights and materials; a deep import
+  registers the class it imports. Parsing any material also needs `imageProcessingConfiguration`,
+  ground meshes need `Meshes/groundMesh`, and instances need `Meshes/instancedMesh`.
+- During development, `CheckMissingImports()` from `@babylonjs/core/Misc/checkMissingImports` lists
+  the known side-effect modules that aren't registered yet (such as `ColorCurves` and `GroundMesh`).
+  It doesn't read your file, so also import the module of every class you save, and check the
+  reloaded scene's content in tests.
+- Textures loaded from ordinary URLs are saved as those URLs, so keep the files reachable. Textures
+  from `data:` and `blob:` URLs are embedded as base64.
+
+### Don't
+
+- Don't use these Babylon.js APIs in a Lite scene, or mix objects from the two engines.
+- Don't skip the side-effect imports shown in each example; most failures are silent.
+- Don't add Babylon.js for a feature before re-checking the Lite feature table.
+
+---
+
+<!-- skills/babylonjs-getting-started/SKILL.md -->
+
+# Skill: babylonjs-getting-started
+
+> Set up a Babylon.js (@babylonjs/core) app for the cases Babylon Lite can't handle - tree-shakable deep imports and the side-effect imports Babylon.js 9 needs, a WebGPU engine with WebGL2 fallback, scene, camera, light, mesh and material, glTF loading through @babylonjs/loaders, the render loop, resizing and disposal. Use when an app must run without WebGPU, needs a feature that has no Babylon Lite API, or already uses Babylon.js, and when a Babylon.js scene renders nothing, meshes are invisible, picking or animations silently do nothing, or a loader can't find a plugin.
+
+## Getting started with Babylon.js
+
+This skill is for the cases Babylon Lite can't handle. Use Babylon.js only when:
+
+- the app must run where WebGPU is unavailable (Babylon.js falls back to WebGL2);
+- a required feature has no Lite API (check the `choose-babylon-engine` skill first; Lite adds
+  features quickly);
+- the project already uses Babylon.js.
+
+Otherwise use Babylon Lite and the `lite-getting-started` skill. For features Lite lacks, see
+`babylonjs-features-not-in-lite`; for 2D or in-world UI, see `babylonjs-gui`.
+
+### 1. Install
+
+```bash
+npm install --save-exact @babylonjs/core @babylonjs/loaders
+# only if needed: @babylonjs/gui @babylonjs/materials
+```
+
+- Keep every `@babylonjs/*` package (except `@babylonjs/havok`) on the same exact version.
+- Use an ESM bundler (Vite, Rollup, webpack, esbuild). Never use the `BABYLON` global or the legacy
+  UMD `babylonjs` packages.
+
+### 2. Imports: deep paths plus side-effect imports
+
+Import each class from the file that defines it, not from the package root.
+`import { Scene } from "@babylonjs/core"` pulls in the whole engine (several MB).
+
+```ts no-check
+import { Scene } from "@babylonjs/core/scene";
+import { ArcRotateCamera } from "@babylonjs/core/Cameras/arcRotateCamera";
+import { CreateSphere } from "@babylonjs/core/Meshes/Builders/sphereBuilder";
+```
+
+In Babylon.js 9, optional features attach themselves to `Scene`, `Engine` and other classes only
+when their module is imported. A deep import of a class registers that class. Features you reach
+through another object need their own import. When the import is missing, the feature fails, often
+silently:
+
+| You use | Add this import once | Without it |
+|---|---|---|
+| A mesh with no material | `import "@babylonjs/core/Materials/standardMaterial";` (or assign a material) | The mesh is silently not drawn |
+| `scene.pick`, pointer picking, mesh GUI clicks, decal placement | `import "@babylonjs/core/Culling/ray";` | Logs "Ray needs to be imported" and nothing is hit |
+| `scene.beginAnimation` and the other `scene` animation methods | `import "@babylonjs/core/Animations/animatable";` | Silently return `undefined`; nothing moves |
+| `scene.createDefaultCameraOrLight`, `createDefaultEnvironment` | `import "@babylonjs/core/Helpers/sceneHelpers";` | Silently does nothing (pulls in extra helper code) |
+| Camera or mesh collisions (`checkCollisions`) | `import "@babylonjs/core/Collisions/collisionCoordinator";` | Throws on the first collision check |
+| glTF, OBJ, STL, FBX, splat files | `registerBuiltInLoaders()` from `@babylonjs/loaders/dynamic` | "Unable to find a plugin to load .glb files" |
+| `.babylon` files | `import "@babylonjs/core/Loading/Plugins/babylonFileLoader";` plus the classes in the file (see `babylonjs-features-not-in-lite`) | "No plugin or fallback for .babylon", or a silently partial scene |
+
+- TypeScript helps: a method that a side-effect module adds (such as `createDefaultCameraOrLight`)
+  is a type error until its module is imported. Add the import; don't cast to `any`.
+- `AnimationGroup` (including glTF animations) registers animation support itself.
+- To find a missing registration during development, call
+  `SetMissingSideEffectWarningsEnabled(true)` from `@babylonjs/core/Misc/devTools` at startup. Each
+  silent stub then logs once. Remove it for production.
+- Babylon.js 9 also offers a side-effect-free barrel, `@babylonjs/core/pure`, where every feature,
+  including engine extensions, is turned on with an explicit `RegisterXxx()` call. Pick one style
+  per project. This skill uses the deep-path style.
+
+### 3. Give the canvas a real size
+
+Size the canvas with CSS and set `touch-action: none` so camera controls receive touch input. A
+complete page is in [assets/index.html](skills/babylonjs-getting-started/assets/index.html).
+
+```html
+<canvas id="renderCanvas" style="display: block; width: 100%; height: 100%; touch-action: none"></canvas>
+```
+
+Babylon.js does not follow the canvas size by itself. Call `engine.resize()` when it changes; a
+`ResizeObserver` on the canvas also covers layout changes that don't resize the window.
+
+### 4. Engine with WebGPU and a WebGL2 fallback
+
+```ts
+import type { AbstractEngine } from "@babylonjs/core/Engines/abstractEngine";
+import { Engine } from "@babylonjs/core/Engines/engine";
+import { WebGPUEngine } from "@babylonjs/core/Engines/webgpuEngine";
+
+export async function createBabylonEngine(canvas: HTMLCanvasElement): Promise<AbstractEngine> {
+    if (await WebGPUEngine.IsSupportedAsync) {
+        const engine = new WebGPUEngine(canvas, { antialias: true, adaptToDeviceRatio: true });
+        await engine.initAsync(); // required before creating a scene
+        return engine;
+    }
+    return new Engine(canvas, true, { adaptToDeviceRatio: true }); // WebGL2
+}
+```
+
+- `WebGPUEngine.IsSupportedAsync` is a static getter that returns a promise. Don't call it, and
+  don't use `WebGPUEngine.IsSupported`, which always returns `false`.
+- Import the engines from `Engines/engine` and `Engines/webgpuEngine`. Those modules register the
+  engine extensions (textures, alpha blending, render targets). `EngineFactory.CreateAsync` imports
+  the side-effect-free engine modules instead, so on its own it skips them.
+- `adaptToDeviceRatio: true` renders at the device pixel ratio. On high-DPI screens, cap the cost
+  with `engine.setHardwareScalingLevel(...)` (values above 1 render fewer pixels).
+- Write custom shaders in WGSL for the WebGPU engine. A GLSL `ShaderMaterial` on WebGPU makes the
+  engine download the glslang and twgsl converters from the Babylon.js CDN at runtime. The WebGL2
+  fallback still needs GLSL, so a custom shader needs both versions. Built-in materials handle this
+  for you.
+
+### 5. The first scene
+
+[assets/main.ts](skills/babylonjs-getting-started/assets/main.ts) is the complete, runnable version, with a resize observer and a
+teardown function.
+
+```ts
+import { ArcRotateCamera } from "@babylonjs/core/Cameras/arcRotateCamera";
+import { Engine } from "@babylonjs/core/Engines/engine";
+import { HemisphericLight } from "@babylonjs/core/Lights/hemisphericLight";
+import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
+import { Color3 } from "@babylonjs/core/Maths/math.color";
+import { Vector3 } from "@babylonjs/core/Maths/math.vector";
+import { CreateSphere } from "@babylonjs/core/Meshes/Builders/sphereBuilder";
+import { Scene } from "@babylonjs/core/scene";
+
+function main(): void {
+    const canvas = document.getElementById("renderCanvas") as HTMLCanvasElement;
+    const engine = new Engine(canvas, true, { adaptToDeviceRatio: true });
+    const scene = new Scene(engine);
+
+    const camera = new ArcRotateCamera("camera", -Math.PI / 2, Math.PI / 2.5, 5, Vector3.Zero(), scene);
+    camera.attachControl(canvas, true);
+    new HemisphericLight("light", new Vector3(0, 1, 0), scene);
+
+    const sphere = CreateSphere("sphere", { diameter: 2, segments: 32 }, scene);
+    const material = new StandardMaterial("red", scene);
+    material.diffuseColor = new Color3(0.9, 0.1, 0.1);
+    sphere.material = material;
+
+    scene.onBeforeRenderObservable.add(() => {
+        sphere.rotation.y += engine.getDeltaTime() * 0.001; // milliseconds since the last frame
+    });
+
+    engine.runRenderLoop(() => scene.render());
+    window.addEventListener("resize", () => engine.resize());
+}
+
+main();
+```
+
+- Babylon.js API shape: classes with a name first and the scene last
+  (`new HemisphericLight("light", direction, scene)`), and mesh builder functions
+  (`CreateBox`, `CreateSphere`, `CreateGround`, one module each under `Meshes/Builders/`).
+- Vectors and colors are classes: `new Vector3(x, y, z)`, `new Color3(r, g, b)`,
+  `new Color4(r, g, b, a)` for `scene.clearColor`.
+- Objects join the scene they're constructed with. There's no separate "add" step.
+- Use `engine.getDeltaTime()` in per-frame code so motion doesn't depend on frame rate.
+
+### 6. Load a glTF model
+
+```ts
+import { ArcRotateCamera } from "@babylonjs/core/Cameras/arcRotateCamera";
+import { HemisphericLight } from "@babylonjs/core/Lights/hemisphericLight";
+import { LoadAssetContainerAsync } from "@babylonjs/core/Loading/sceneLoader";
+import { Vector3 } from "@babylonjs/core/Maths/math.vector";
+import type { Scene } from "@babylonjs/core/scene";
+import { registerBuiltInLoaders } from "@babylonjs/loaders/dynamic";
+
+registerBuiltInLoaders(); // once, at startup; each loader is downloaded on first use
+
+export async function addModel(scene: Scene, url: string): Promise<void> {
+    new HemisphericLight("light", new Vector3(0, 1, 0), scene);
+    const container = await LoadAssetContainerAsync(url, scene);
+    container.addAllToScene();
+
+    const camera = new ArcRotateCamera("camera", -Math.PI / 2, Math.PI / 2.5, 5, Vector3.Zero(), scene);
+    camera.attachControl(true);
+    camera.zoomOn(container.meshes); // frame the model
+}
+```
+
+- `ImportMeshAsync(source, scene)` adds the meshes directly and returns them with their animation
+  groups and skeletons. `LoadAssetContainerAsync` loads without adding, so you can add, remove or
+  instantiate the content later. `AppendSceneAsync` adds everything to the scene.
+- The source can be a URL, a `File` (from an `<input>` or drag-and-drop) or a `data:` string. With a
+  `File` or bytes, pass `{ pluginExtension: ".glb" }` when the name doesn't reveal the format.
+- These module-level functions replace the deprecated `SceneLoader` class.
+- glTF materials are `PBRMaterial`. They look flat with lights only; for reflections add an
+  environment (`scene.environmentTexture`), for example a prefiltered `.env` file you host loaded
+  with `CubeTexture.CreateFromPrefilteredData` from `@babylonjs/core/Materials/Textures/cubeTexture`.
+
+### 7. Teardown (single-page apps, hot reload, tests)
+
+```ts no-check
+resizeObserver.disconnect(); // and remove any window listeners you added
+engine.dispose();            // stops the render loop, disposes every scene, releases the context
+```
+
+Call `scene.dispose()` alone to drop one scene and keep the engine.
+
+### Don't
+
+- Don't import from `@babylonjs/core` (the root) or `@babylonjs/core/Legacy/legacy`. Use deep paths.
+- Don't use Babylon Lite APIs here (`createEngine`, `createSceneContext`, `addToScene`,
+  `registerScene`). The engines don't share objects; never mix them in one scene.
+- Don't leave meshes without a material unless `Materials/standardMaterial` is imported; they
+  render nothing and pick only by bounding box.
+- Don't silence "Property ... does not exist on type 'Scene'" with a cast. Import the module that
+  adds the method (see the table in section 2).
+- Don't use `WebGPUEngine` without awaiting `initAsync()`, or `IsSupportedAsync` without `await`.
+- Don't use `SceneLoader.ImportMesh` or `SceneLoader.Append` in new code; use `ImportMeshAsync`,
+  `LoadAssetContainerAsync` or `AppendSceneAsync`.
+- Don't write `canvas.getContext("webgl2")` or `navigator.gpu.requestAdapter()` yourself. The
+  engine owns the canvas.
+
+---
+
+<!-- skills/babylonjs-gui/SKILL.md -->
+
+# Skill: babylonjs-gui
+
+> Build 2D user interfaces in Babylon.js with @babylonjs/gui - fullscreen HUDs, buttons, sliders, text, stack panels, labels that follow meshes, GUI textured onto meshes, 3D buttons, scaling, and loading GUI Editor designs - and decide when plain HTML/CSS over the canvas is the better choice, including for Babylon Lite apps. Use when adding menus, HUDs, health bars, name tags, in-world screens or VR-friendly controls to a Babylon.js scene, when GUI clicks or mesh labels don't work, or when a Babylon Lite app needs UI.
+
+## Babylon.js GUI
+
+This skill is for cases Babylon Lite can't handle. Lite has no GUI system, and `@babylonjs/gui`
+only works with Babylon.js scenes. Read "HTML/CSS or Babylon.js GUI?" first: for many apps,
+especially Lite apps, HTML over the canvas is the better choice. Set up the Babylon.js engine and
+imports with the `babylonjs-getting-started` skill (note that `WebGPUEngine.IsSupportedAsync` is a
+getter you `await`, not a function, and a `WebGPUEngine` needs `await engine.initAsync()`).
+
+### HTML/CSS or Babylon.js GUI?
+
+Prefer HTML/CSS elements positioned over the canvas when:
+
+- the app uses Babylon Lite (don't add Babylon.js just for UI);
+- the UI is screen-space: menus, forms, settings, HUD text, dialogs;
+- you need accessibility (screen readers, keyboard focus), text input with IME, rich text or CSS
+  layout, or the smallest bundle.
+
+In Lite, put an absolutely positioned element over the canvas. To make it follow a mesh, project the
+mesh position every frame in `onBeforeRender` with `projectWorldToScreenToRef`, which returns `cssX`,
+`cssY` and `behindCamera`. Look up its options in the `lite-api-reference` skill.
+
+Use `@babylonjs/gui` (with Babylon.js) when:
+
+- the UI lives in the 3D world: screens, panels or buttons on meshes, depth-tested like other
+  geometry;
+- the app runs in immersive WebXR, where page HTML isn't drawn;
+- the UI must appear in rendered output (screenshots, video capture of the canvas);
+- the project already uses Babylon.js and wants one rendering path.
+
+### Install and imports
+
+```bash
+npm install --save-exact @babylonjs/gui   # same version as @babylonjs/core
+```
+
+Import each control from its own module so unused controls are tree-shaken:
+
+```ts no-check
+import { AdvancedDynamicTexture } from "@babylonjs/gui/2D/advancedDynamicTexture";
+import { Button } from "@babylonjs/gui/2D/controls/button";
+import { Control } from "@babylonjs/gui/2D/controls/control";
+import { Slider } from "@babylonjs/gui/2D/controls/sliders/slider";
+import { StackPanel } from "@babylonjs/gui/2D/controls/stackPanel";
+import { TextBlock } from "@babylonjs/gui/2D/controls/textBlock";
+```
+
+Other 2D controls live next to these: `rectangle`, `ellipse`, `image`, `checkbox`, `radioButton`,
+`inputText`, `grid`, `scrollViewers/scrollViewer`, `toggleButton`, `colorpicker`.
+
+GUI depends on two Babylon.js side-effect imports:
+
+- `import "@babylonjs/core/Culling/ray";` for clicks on GUI textured onto meshes, and for 3D GUI.
+  Without it, picking misses and those controls never receive pointer events.
+- `import "@babylonjs/core/Materials/standardMaterial";` for `AdvancedDynamicTexture.CreateForMesh`,
+  which creates a `StandardMaterial` and throws "StandardMaterial needs to be imported" otherwise.
+
+### Fullscreen UI (HUD)
+
+[assets/main.ts](skills/babylonjs-gui/assets/main.ts) is a runnable scene with a HUD, a label that follows a mesh and a
+clickable panel on a plane.
+
+```ts
+import type { Scene } from "@babylonjs/core/scene";
+import { AdvancedDynamicTexture } from "@babylonjs/gui/2D/advancedDynamicTexture";
+import { Button } from "@babylonjs/gui/2D/controls/button";
+import { Control } from "@babylonjs/gui/2D/controls/control";
+import { StackPanel } from "@babylonjs/gui/2D/controls/stackPanel";
+import { TextBlock } from "@babylonjs/gui/2D/controls/textBlock";
+
+export function createHud(scene: Scene, onPause: () => void): { setScore(score: number): void; dispose(): void } {
+    const hud = AdvancedDynamicTexture.CreateFullscreenUI("hud", true, scene);
+    hud.idealWidth = 1280; // design at 1280 px wide; the UI scales with the canvas
+
+    const panel = new StackPanel("topLeft");
+    panel.width = "220px";
+    panel.horizontalAlignment = Control.HORIZONTAL_ALIGNMENT_LEFT;
+    panel.verticalAlignment = Control.VERTICAL_ALIGNMENT_TOP;
+    hud.addControl(panel);
+
+    const score = new TextBlock("score", "Score: 0");
+    score.height = "40px";
+    score.color = "white";
+    score.fontSize = 24;
+    panel.addControl(score);
+
+    const pause = Button.CreateSimpleButton("pause", "Pause");
+    pause.height = "40px";
+    pause.color = "white";
+    pause.background = "#1565c0";
+    pause.onPointerUpObservable.add(onPause);
+    panel.addControl(pause);
+
+    return {
+        setScore: (value) => {
+            score.text = `Score: ${value}`;
+        },
+        dispose: () => hud.dispose(),
+    };
+}
+```
+
+- `CreateFullscreenUI(name, foreground, scene)` covers the whole canvas. `foreground: false` draws
+  it behind the scene.
+- Sizes accept `"120px"`, `"50%"` or a bare number. A bare number keeps the property's default
+  unit: a fraction of the parent for `width` and `height` (`0.5` is 50%), pixels for `fontSize`.
+- Align with `horizontalAlignment` / `verticalAlignment` and the `Control.*_ALIGNMENT_*`
+  constants, then offset with `left`, `top` and the `padding*` properties.
+- Events are observables: `onPointerUpObservable`, `onPointerClickObservable`,
+  `onPointerEnterObservable`, and `onValueChangedObservable` on sliders, checkboxes and inputs.
+- Buttons and inputs block pointer events from reaching the scene (the camera doesn't move while
+  you drag a slider). Set `isPointerBlocker = true` on other controls, such as a panel background,
+  to do the same; set `isHitTestVisible = false` to let clicks pass through.
+- Update text and values directly (`score.text = ...`). Don't recreate controls every frame.
+
+### Labels that follow a mesh
+
+```ts no-check
+const tag = new Rectangle("tag");
+tag.width = "90px";
+tag.height = "30px";
+tag.background = "rgba(0, 0, 0, 0.6)";
+hud.addControl(tag);     // first: only root-level controls can be linked
+tag.linkWithMesh(mesh);  // then link
+tag.linkOffsetY = -70;   // pixels above the center of the mesh's bounding sphere
+tag.addControl(new TextBlock("tagText", "Crate"));
+```
+
+- `linkWithMesh` on a control that isn't directly in the texture's root logs "Cannot link a control
+  to a mesh if the control is not at root level" and does nothing.
+- The GUI hides a linked control by itself while its mesh is behind the camera or past the far
+  plane, and unlinks it when the mesh is disposed. Don't write your own frustum test for that.
+- Linked controls stay in screen space on top of the scene, so walls don't hide them. Set
+  `isVisible = false` yourself when the mesh is hidden, occluded or too far away to label.
+
+### GUI on a mesh
+
+```ts no-check
+import "@babylonjs/core/Culling/ray";
+import "@babylonjs/core/Materials/standardMaterial";
+
+const screen = CreatePlane("screen", { width: 2, height: 1 }, scene);
+const screenUi = AdvancedDynamicTexture.CreateForMesh(screen, 1024, 512); // texture size; match the plane's aspect
+const button = Button.CreateSimpleButton("recolor", "Recolor");
+button.fontSize = 72; // pixels of the 1024 x 512 texture, not of the screen
+screenUi.addControl(button);
+```
+
+- `CreateForMesh` replaces the mesh's material with an emissive, double-sided `StandardMaterial`
+  showing the GUI. To keep your own material, use `CreateForMeshTexture(mesh, width, height)` and
+  assign the returned texture to your material yourself.
+- Pointer events reach it through scene picking, so the Ray import above is required.
+
+### 3D controls
+
+For VR-style buttons and panels made of meshes, use `GUI3DManager` from `@babylonjs/gui/3D/gui3DManager`
+with controls under `@babylonjs/gui/3D/controls/` (`Button3D`, `HolographicButton`, `StackPanel3D`,
+...). Add a control to the manager before configuring it, because the manager creates its mesh:
+
+```ts no-check
+const manager = new GUI3DManager(scene);
+const button = new Button3D("start");
+manager.addControl(button);       // creates the button mesh in the manager's utility layer
+button.linkToTransformNode(anchor);
+const label = new TextBlock("label", "Start");
+label.color = "white";
+label.fontSize = 48;
+button.content = label;
+button.onPointerUpObservable.add(start);
+```
+
+### GUI Editor designs
+
+`hud.parseFromURLAsync(url)` and `hud.parseFromSnippetAsync(id)` load JSON made with the Babylon.js
+GUI Editor. Every control class in the design must be registered first: import each control's
+module (as above), or `import "@babylonjs/gui/2D";` to register all 2D controls at a bundle-size
+cost. Find controls afterwards with `hud.getControlByName(name)`. Snippets load from the Babylon.js
+snippet server; host the JSON yourself for production.
+
+### Don't
+
+- Don't add Babylon.js to a Babylon Lite app only to get GUI. Use HTML/CSS overlays.
+- Don't use `@babylonjs/gui` controls with Lite objects; GUI needs a Babylon.js `Scene`.
+- Don't import from `@babylonjs/gui` (the root) in production code; it registers every 2D and 3D
+  control. Import the modules you use.
+- Don't call `linkWithMesh` before the control is added to the texture's root.
+- Don't forget the `Culling/ray` import for mesh-attached or 3D GUI; clicks silently do nothing.
+- Don't create one fullscreen texture per widget. Use one, and group controls in containers.
+- Don't use the `BABYLON.GUI` global namespace.

@@ -25,10 +25,9 @@ Work through these in order. Stop at the first step that decides.
      when bundle size or frame time matters and every feature passes step 3.
    - Another engine (three.js, PlayCanvas, ...) → don't add Babylon next to it. Ask the user.
 2. **Must it run without WebGPU?** Lite is WebGPU-only and will never fall back to WebGL. If users
-   need WebGL (older Safari or Firefox, some in-app webviews, blocklisted GPUs), use Babylon.js. Use
-   [assets/babylonjs-webgpu-with-webgl-fallback.ts](assets/babylonjs-webgpu-with-webgl-fallback.ts),
-   which uses WebGPU where available and WebGL2 otherwise. If showing an "unsupported browser"
-   message is acceptable instead, stay on Lite.
+   need WebGL (older Safari or Firefox, some in-app webviews, blocklisted GPUs), use Babylon.js with
+   the `babylonjs-getting-started` skill, which uses WebGPU where available and WebGL2 otherwise. If
+   showing an "unsupported browser" message is acceptable instead, stay on Lite.
 3. **Does Lite have every required feature?** List the features the project needs, then check each one:
    1. Look it up in [references/lite-feature-status.md](references/lite-feature-status.md). This table
       is generated from the exports of the pinned `@babylonjs/lite` version.

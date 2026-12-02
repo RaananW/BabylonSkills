@@ -1,0 +1,27 @@
+skill: babylonjs-getting-started
+cases:
+  - id: webgpu-with-webgl-fallback
+    prompt: >
+      Our 3D product configurator must also work on older tablets that don't have WebGPU. Set up a
+      Babylon.js scene in TypeScript with an orbit camera, a light and a colored sphere, using WebGPU
+      when the browser supports it and WebGL otherwise. Keep the bundle tree-shakable.
+    expect:
+      engine: babylonjs
+      uses: [WebGPUEngine, Engine, Scene, ArcRotateCamera]
+  - id: load-glb-existing-project
+    prompt: >
+      This project already uses Babylon.js (@babylonjs/core). Load
+      https://playground.babylonjs.com/scenes/BoomBox.glb into the scene and point the camera at it so
+      the model fills the view. TypeScript with ES module imports.
+    expect:
+      engine: babylonjs
+      usesAny: [[ImportMeshAsync, LoadAssetContainerAsync, AppendSceneAsync]]
+      avoids: [SceneLoader]
+  - id: spa-mount-and-cleanup
+    prompt: >
+      Our Vue component mounts a Babylon.js scene; we need WebGL support for older browsers. Write a
+      mount function that starts the engine and render loop, keeps the canvas resolution in sync with
+      its size, and returns a cleanup function that releases everything when the component unmounts.
+    expect:
+      engine: babylonjs
+      uses: [Engine, Scene]

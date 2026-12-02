@@ -1,13 +1,21 @@
-/** Validate evals/: one file per skill, at least 3 cases, and every expected Lite symbol must be a real export. */
+/**
+ * Validate evals/: one file per skill, at least 3 cases, and every expected symbol must be a real export of the
+ * case's engine (`@babylonjs/lite`, or one of the Babylon.js packages below for `engine: babylonjs`).
+ */
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { buildApiIndex, expectedSymbols, loadSkills, parseEvalFile } from "@babylon-skills/shared";
+import { buildApiIndex, collectPackageExportNames, expectedSymbols, loadSkills, parseEvalFile } from "@babylon-skills/shared";
 import { repoRoot } from "./lib/output.ts";
 
 const MIN_CASES = 3;
 const evalsDir = join(repoRoot, "evals");
 const { skills } = loadSkills(join(repoRoot, "skills"));
 const liteExports = new Set(buildApiIndex(join(repoRoot, "node_modules", "@babylonjs", "lite")).entries.map((e) => e.name));
+const BABYLONJS_PACKAGES = ["core", "gui", "loaders", "materials"];
+let babylonjsExports: Set<string> | undefined;
+/** Scanning every Babylon.js declaration file takes a moment, so do it only when a case needs it. */
+const getBabylonjsExports = (): Set<string> =>
+    (babylonjsExports ??= new Set(BABYLONJS_PACKAGES.flatMap((pkg) => [...collectPackageExportNames(join(repoRoot, "node_modules", "@babylonjs", pkg))])));
 const problems: string[] = [];
 let caseCount = 0;
 
@@ -23,9 +31,11 @@ for (const skill of skills) {
         if (evals.cases.length < MIN_CASES) problems.push(`evals/${skill.dirName}.yaml: has ${evals.cases.length} case(s), needs ${MIN_CASES}`);
         caseCount += evals.cases.length;
         for (const c of evals.cases) {
-            if (c.expect.engine !== "lite") continue;
-            const unknown = expectedSymbols(c.expect).filter((s) => !liteExports.has(s));
-            if (unknown.length) problems.push(`evals/${skill.dirName}.yaml ${c.id}: not @babylonjs/lite exports: ${unknown.join(", ")}`);
+            const lite = c.expect.engine === "lite";
+            const exports = lite ? liteExports : getBabylonjsExports();
+            const unknown = expectedSymbols(c.expect).filter((s) => !exports.has(s));
+            const source = lite ? "@babylonjs/lite" : `@babylonjs/{${BABYLONJS_PACKAGES.join(",")}}`;
+            if (unknown.length) problems.push(`evals/${skill.dirName}.yaml ${c.id}: not ${source} exports: ${unknown.join(", ")}`);
         }
     } catch (error) {
         problems.push((error as Error).message);

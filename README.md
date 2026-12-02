@@ -33,6 +33,9 @@ entry points below are generated from the same source.
 | [`lite-postprocess`](skills/lite-postprocess/SKILL.md) | Babylon Lite | Rendering a scene through an offscreen target, chaining image effects, adding antialiasing or ambient occlusion, or drawing a procedural fullscreen WGSL effect without scene geometry. |
 | [`lite-scene-composition`](skills/lite-scene-composition/SKILL.md) | Babylon Lite | Arranging a scene graph, creating geometry, switching camera projection, selecting meshes from pointer input, or replacing Babylon.js MeshBuilder, TransformNode, camera, visibility, or Scene.pick idioms. |
 | [`lite-wgsl-shaders`](skills/lite-wgsl-shaders/SKILL.md) | Babylon Lite | Writing a custom vertex/fragment shader, animating shader parameters, extending PBR or Standard shading without replacing it, or loading a Babylon Node Material in a WebGPU-only Lite scene. |
+| [`babylonjs-features-not-in-lite`](skills/babylonjs-features-not-in-lite/SKILL.md) | Babylon.js | A project needs one of these features, when the Lite feature table says "No Lite API found", or when a Babylon.js version of one of them renders nothing, can't find a loader, or reloads an empty scene. |
+| [`babylonjs-getting-started`](skills/babylonjs-getting-started/SKILL.md) | Babylon.js | An app must run without WebGPU, needs a feature that has no Babylon Lite API, or already uses Babylon.js, and when a Babylon.js scene renders nothing, meshes are invisible, picking or animations silently do nothing, or a loader can't find a plugin. |
+| [`babylonjs-gui`](skills/babylonjs-gui/SKILL.md) | Babylon.js | Adding menus, HUDs, health bars, name tags, in-world screens or VR-friendly controls to a Babylon.js scene, when GUI clicks or mesh labels don't work, or when a Babylon Lite app needs UI. |
 <!-- skills:end -->
 
 ## Install

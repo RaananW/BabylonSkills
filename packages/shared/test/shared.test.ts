@@ -6,7 +6,7 @@ import { extractCodeBlocks, extractLinks, parseSkillFile } from "../src/markdown
 import { findForbidden, resolveBlockEngine } from "../src/forbidden.ts";
 import { lintSkill } from "../src/lint.ts";
 import { loadSkills } from "../src/skills.ts";
-import { assignCategories, indexDeclarations } from "../src/api-index.ts";
+import { assignCategories, collectPackageExportNames, exportedDeclarationNames, indexDeclarations } from "../src/api-index.ts";
 
 describe("markdown", () => {
     it("splits frontmatter and reports the body start line", () => {
@@ -150,5 +150,36 @@ describe("API index", () => {
         expect(category("Thing")).toBe("mesh");
         expect(category("ThingOptions")).toBe("mesh");
         expect(category("hideThing")).toBe("scene");
+    });
+
+    it("lists the names a deep-import declaration file exports, but not default exports or module augmentations", () => {
+        const source = [
+            "export declare class Engine {}",
+            "export declare function CreateBox(name: string): void;",
+            "export declare const A: number, B: string;",
+            "export interface Options {}",
+            "export type Source = string;",
+            "export declare enum Mode { On }",
+            "export declare namespace Tools {}",
+            'declare module "../scene" { interface Scene { pick(): void } }',
+            "declare class Hidden {}",
+            "export { Hidden as Visible };",
+            'export { Reexported } from "./other";',
+            'export * as Everything from "./all";',
+            'export * from "./star";',
+            "export default class DefaultOnly {}",
+        ].join("\n");
+        expect(exportedDeclarationNames(source).sort()).toEqual(["A", "B", "CreateBox", "Engine", "Everything", "Mode", "Options", "Reexported", "Source", "Tools", "Visible"]);
+    });
+
+    it("collects exports from every declaration file in a package, skipping nested node_modules", () => {
+        const dir = mkdtempSync(join(tmpdir(), "pkg-exports-"));
+        mkdirSync(join(dir, "Meshes"));
+        mkdirSync(join(dir, "node_modules", "dep"), { recursive: true });
+        writeFileSync(join(dir, "scene.d.ts"), "export declare class Scene {}");
+        writeFileSync(join(dir, "Meshes", "boxBuilder.d.ts"), "export declare function CreateBox(): void;");
+        writeFileSync(join(dir, "Meshes", "boxBuilder.js"), "export function NotTyped() {}");
+        writeFileSync(join(dir, "node_modules", "dep", "index.d.ts"), "export declare class Dependency {}");
+        expect([...collectPackageExportNames(dir)].sort()).toEqual(["CreateBox", "Scene"]);
     });
 });

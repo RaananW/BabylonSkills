@@ -1,0 +1,34 @@
+skill: lite-physics
+cases:
+  - id: falling-ball
+    prompt: >
+      Build a Babylon Lite scene where a visible sphere falls onto a static floor and bounces using
+      Havok. Show the physics setup as well as the rigid bodies.
+    expect:
+      engine: lite
+      uses: [createHavokWorld, createPhysicsAggregate, PhysicsShapeType]
+      avoids: [createPhysicsBody]
+  - id: collision-events
+    prompt: >
+      In Babylon Lite, run code whenever either of two simulated objects begins or ends contact.
+      Include every opt-in needed for the event stream to work.
+    expect:
+      engine: lite
+      uses: [setPhysicsBodyCollisionEventsEnabled, onPhysicsCollision]
+      avoids: [onPhysicsTrigger]
+  - id: physics-ray-query
+    prompt: >
+      Cast a segment through a Babylon Lite Havok world after simulation has started and report the
+      first rigid body hit, without using render picking.
+    expect:
+      engine: lite
+      uses: [physicsRaycast]
+      avoids: [pickAsync]
+  - id: cleanup-world
+    prompt: >
+      Tear down a Babylon Lite Havok simulation without leaking native bodies, constraints, shapes,
+      or the world when a route unmounts.
+    expect:
+      engine: lite
+      usesAny:
+        - [disposePhysics, removePhysicsBody]

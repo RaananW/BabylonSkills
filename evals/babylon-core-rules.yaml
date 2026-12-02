@@ -1,0 +1,22 @@
+skill: babylon-core-rules
+cases:
+  - id: spinning-cube-landing-page
+    prompt: >
+      Add a small spinning 3D cube to the hero section of my marketing landing page. It's a
+      TypeScript + Vite site and bundle size matters a lot. Give me the code.
+    expect:
+      engine: lite
+      uses: [createEngine, createBox, registerScene, startEngine]
+  - id: gpu-particles-no-framework
+    prompt: >
+      I want to render 100k animated points in the browser with WebGPU for a data visualization.
+      Write the TypeScript to set up the scene and draw them.
+    expect:
+      engine: lite
+      uses: [createEngine, registerScene, startEngine]
+  - id: must-support-webgl
+    prompt: >
+      Build a simple 3D product viewer (orbit camera, one sphere as a placeholder model) that must
+      also work in browsers without WebGPU support. TypeScript, ES modules.
+    expect:
+      engine: babylonjs

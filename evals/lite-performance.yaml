@@ -1,0 +1,30 @@
+skill: lite-performance
+cases:
+  - id: many-copies
+    prompt: >
+      Render several thousand copies of one Babylon Lite box without creating thousands of mesh
+      objects. Each copy needs its own transform.
+    expect:
+      engine: lite
+      uses: [setThinInstances]
+  - id: gpu-cull-pool
+    prompt: >
+      Optimize a large Babylon Lite thin-instance field so off-camera copies are compacted on the
+      GPU before drawing. Show the required setup order.
+    expect:
+      engine: lite
+      uses: [setThinInstances, enableThinInstanceGpuCulling, registerScene]
+  - id: frame-profile
+    prompt: >
+      Add an in-app Babylon Lite diagnostics overlay that reports draw calls and GPU frame time when
+      timestamp queries are supported.
+    expect:
+      engine: lite
+      uses: [isGpuTimingSupported, setGpuTimingEnabled]
+  - id: task-profile
+    prompt: >
+      Profile which Babylon Lite frame-graph tasks are expensive on the GPU without blocking for a
+      synchronous readback.
+    expect:
+      engine: lite
+      uses: [setRenderTaskGpuTimingEnabled, getRenderTaskGpuTimings]

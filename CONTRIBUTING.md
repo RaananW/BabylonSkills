@@ -22,7 +22,18 @@
    commands. Refer to other skills by name in backticks, not by link.
 4. Verify every API against `node_modules/@babylonjs/lite/index.d.ts` or `@babylonjs/core`. Don't
    rely on docs or memory, because both lag behind the packages.
-5. Run `pnpm check`.
+5. Add `evals/<name>.yaml` with at least three realistic prompts that don't name the exact function,
+   plus the Lite exports a correct answer must use (`uses`, `usesAny`) or avoid (`avoids`).
+   `pnpm check:evals` validates them, and `pnpm eval --skills <name>` runs them through a real agent.
+6. Run `pnpm check`.
+
+## Evals
+
+`pnpm eval` runs each prompt through the Copilot CLI in a fresh temporary project (with the engines
+installed and an isolated `COPILOT_HOME`) under the conditions `none`, `skills`, `mcp` and
+`skills+mcp`. It grades the answer's code: does it import the right engine, compile against the pinned
+packages, avoid forbidden patterns and use the expected APIs? Results and per-answer files go to
+`.cache/evals/<run>/`. Runs use AI credits, so filter with `--skills`, `--per-skill` and `--model`.
 
 ## Code blocks
 

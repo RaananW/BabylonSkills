@@ -1,0 +1,30 @@
+skill: lite-postprocess
+cases:
+  - id: bloom-scene-output
+    prompt: >
+      Render a Babylon Lite scene into an offscreen color target and present it through a bloom
+      chain, with the source render occurring before the fullscreen passes.
+    expect:
+      engine: lite
+      uses: [createRenderTarget, createRenderTask, createBloomPostProcessTask, addTaskAtStart, addTask]
+  - id: procedural-fullscreen-effect
+    prompt: >
+      Draw an animated procedural WGSL background directly to a Babylon Lite canvas without creating
+      a scene or any meshes, and update a time uniform every frame.
+    expect:
+      engine: lite
+      uses: [createEffectWrapper, createEffectRenderer, setEffectUniforms, registerEffectRenderer]
+  - id: temporal-antialiasing
+    prompt: >
+      Add temporal antialiasing to a Babylon Lite offscreen scene render, using that render task for
+      camera jitter and presenting the accumulated result to the canvas.
+    expect:
+      engine: lite
+      uses: [createRenderTask, createTaaPostProcessTask, addTask]
+  - id: custom-color-pass
+    prompt: >
+      Add a custom Babylon Lite fullscreen color pass that receives the source color and UV,
+      applies a vignette, and exposes a live strength parameter.
+    expect:
+      engine: lite
+      uses: [createCustomPostProcessTask]

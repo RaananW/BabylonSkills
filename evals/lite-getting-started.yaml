@@ -1,0 +1,23 @@
+skill: lite-getting-started
+cases:
+  - id: first-scene
+    prompt: >
+      Create a Babylon Lite app in TypeScript that shows a red PBR sphere lit by a hemispheric light,
+      with an orbit camera the user can drag.
+    expect:
+      engine: lite
+      uses: [createEngine, createSceneContext, createSphere, createPbrMaterial, attachControl, registerScene, startEngine]
+  - id: load-gltf-and-frame
+    prompt: >
+      Using Babylon Lite, load https://playground.babylonjs.com/scenes/BoomBox.glb and frame the camera
+      on it automatically. TypeScript please.
+    expect:
+      engine: lite
+      uses: [loadGltf, addToScene, createDefaultCamera, registerScene, startEngine]
+  - id: teardown-spa
+    prompt: >
+      My React route mounts a Babylon Lite scene. Write a start function that returns a cleanup
+      function which fully tears down the scene and engine when the route unmounts.
+    expect:
+      engine: lite
+      uses: [stopEngine, disposeScene, disposeEngine]

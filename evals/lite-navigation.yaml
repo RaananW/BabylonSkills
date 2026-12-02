@@ -1,0 +1,34 @@
+skill: lite-navigation
+cases:
+  - id: procedural-route
+    prompt: >
+      Given CPU vertex and index arrays for a walkable floor, build navigation in Babylon Lite and
+      compute a route between two points without creating hidden render meshes.
+    expect:
+      engine: lite
+      uses: [createNavigationPluginAsync, createNavMeshFromSources, computePath]
+      avoids: [createNavMesh]
+  - id: deterministic-crowd
+    prompt: >
+      Add several pathfinding agents in Babylon Lite, send one toward a destination, and advance the
+      crowd deterministically from a fixed-step update.
+    expect:
+      engine: lite
+      uses: [createNavCrowd, addAgent, agentGoto, updateNavCrowd]
+      avoids: [createNavcatManager]
+  - id: dynamic-obstacle
+    prompt: >
+      Make a runtime box temporarily block paths in Babylon Lite, including the navmesh build option
+      required before dynamic obstacles can be used and the cleanup call.
+    expect:
+      engine: lite
+      uses: [createNavMesh, addBoxObstacle, removeObstacle]
+      avoids: [createNavcatManager]
+  - id: baked-navcat
+    prompt: >
+      Load a prebuilt Babylon Lite navigation JSON asset, find a route, reject partial routes, and
+      release the query backend when finished.
+    expect:
+      engine: lite
+      uses: [createNavcatManager, findNavcatPath, disposeNavcatManager]
+      avoids: [createNavigationPluginAsync]

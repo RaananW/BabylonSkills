@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { extname, join, resolve } from "node:path";
 import ts from "typescript";
 import { extractCodeBlocks } from "./markdown.ts";
@@ -66,10 +66,18 @@ export const SNIPPET_COMPILER_OPTIONS: ts.CompilerOptions = {
  * Type-check units against the engine packages installed under `repoRoot/node_modules`.
  * Markdown snippets are written to `cacheDir` (inside the repo so module resolution finds the engines).
  */
-export function typecheckUnits(units: readonly CheckUnit[], cacheDir: string): SnippetDiagnostic[] {
-    const root = resolve(cacheDir);
-    rmSync(root, { recursive: true, force: true });
-    mkdirSync(root, { recursive: true });
+export function typecheckUnits(units: readonly CheckUnit[], cacheDir: string, options: ts.CompilerOptions = SNIPPET_COMPILER_OPTIONS): SnippetDiagnostic[] {
+    // A fresh directory per call, so concurrent checks never overwrite each other's snippets.
+    mkdirSync(resolve(cacheDir), { recursive: true });
+    const root = mkdtempSync(join(resolve(cacheDir), "run-"));
+    try {
+        return typecheckInto(units, root, options);
+    } finally {
+        rmSync(root, { recursive: true, force: true });
+    }
+}
+
+function typecheckInto(units: readonly CheckUnit[], root: string, options: ts.CompilerOptions): SnippetDiagnostic[] {
 
     const fileToUnit = new Map<string, CheckUnit>();
     units.forEach((unit, index) => {
@@ -81,7 +89,7 @@ export function typecheckUnits(units: readonly CheckUnit[], cacheDir: string): S
         fileToUnit.set(ts.sys.useCaseSensitiveFileNames ? file : file.toLowerCase(), unit);
     });
 
-    const program = ts.createProgram({ rootNames: [...fileToUnit.keys()], options: SNIPPET_COMPILER_OPTIONS });
+    const program = ts.createProgram({ rootNames: [...fileToUnit.keys()], options });
     const diagnostics: SnippetDiagnostic[] = [];
     for (const diagnostic of ts.getPreEmitDiagnostics(program)) {
         const message = ts.flattenDiagnosticMessageText(diagnostic.messageText, "\n");

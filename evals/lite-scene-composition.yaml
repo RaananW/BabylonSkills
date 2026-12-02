@@ -1,0 +1,34 @@
+skill: lite-scene-composition
+cases:
+  - id: parented-carousel
+    prompt: >
+      Build a Babylon Lite scene with one non-rendering root that rotates four colored boxes arranged
+      around it. The child meshes should inherit the root transform without being added twice.
+    expect:
+      engine: lite
+      uses: [createTransformNode, createBox, addToScene, onBeforeRender]
+      avoids: [setParent]
+  - id: free-orthographic-camera
+    prompt: >
+      Add a keyboard-and-mouse fly camera to my Babylon Lite scene, switch it to an aspect-correct
+      orthographic projection, and show how to change the zoom later.
+    expect:
+      engine: lite
+      uses: [createFreeCamera, attachFreeControl, enableOrthographicCamera]
+      avoids: [createArcRotateCamera]
+  - id: click-select-mesh
+    prompt: >
+      In Babylon Lite, select only meshes from my selectable array when the user clicks the canvas.
+      Coordinates come from PointerEvent clientX/clientY and the picker will be reused for many clicks.
+    expect:
+      engine: lite
+      uses: [createGpuPicker, pickAsync, disposePicker]
+      avoids: [pickWithRay]
+  - id: raw-indexed-geometry
+    prompt: >
+      Create a custom indexed triangle mesh from typed position, normal, and index arrays in Babylon
+      Lite, give it a material, and add it to an existing scene.
+    expect:
+      engine: lite
+      uses: [createMeshFromData, createPbrMaterial, addToScene]
+      avoids: [createBox]

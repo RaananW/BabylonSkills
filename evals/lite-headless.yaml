@@ -1,0 +1,26 @@
+skill: lite-headless
+cases:
+  - id: deterministic-ci
+    prompt: >
+      Write a Babylon Lite unit-test helper that advances scene update logic for exactly 120 fixed
+      frames in Node without creating a canvas or requesting WebGPU.
+    expect:
+      engine: lite
+      uses: [createNullEngine, createSceneContext, runHeadlessSteps]
+      avoids: [createEngine, startEngine]
+  - id: single-step
+    prompt: >
+      Advance one Babylon Lite simulation frame manually in a worker and run the same per-frame
+      callbacks used by a browser scene, but submit no rendering work.
+    expect:
+      engine: lite
+      uses: [createNullEngine, stepScene, onBeforeRender]
+      avoids: [renderFrame]
+  - id: headless-physics
+    prompt: >
+      Run a primitive Havok rigid-body simulation with Babylon Lite in a server process for sixty
+      fixed steps, then release the native physics world.
+    expect:
+      engine: lite
+      uses: [createNullEngine, createHavokWorld, createPhysicsBody, createPhysicsShape, setPhysicsBodyShape, runHeadlessSteps, disposePhysics]
+      avoids: [disposeEngine]

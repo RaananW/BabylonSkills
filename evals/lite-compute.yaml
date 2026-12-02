@@ -1,0 +1,23 @@
+skill: lite-compute
+cases:
+  - id: compute-buffer-readback
+    prompt: >
+      In Babylon Lite, multiply an array of floats on the GPU once and read the completed values
+      back to TypeScript after the submitted work finishes.
+    expect:
+      engine: lite
+      uses: [createStorageBuffer, createComputeShader, computeStorageBufferBinding, createComputeBindingSet, createComputeDispatch, createComputeTask, createComputeOneShot, readStorageBuffer]
+  - id: gpu-generated-mesh
+    prompt: >
+      Generate triangle vertices in a Babylon Lite compute pass and render directly from that GPU
+      allocation without copying the positions back through the CPU.
+    expect:
+      engine: lite
+      uses: [createStorageBuffer, createComputeShader, createMeshFromStorageBuffer, setShaderAttributeFormats]
+  - id: compute-texture
+    prompt: >
+      Create a Babylon Lite compute shader that writes a sampled two-dimensional RGBA texture and
+      make the result available to a material in the same application.
+    expect:
+      engine: lite
+      uses: [createComputeStorageTexture2D, computeStorageTextureBinding, createComputeShader]

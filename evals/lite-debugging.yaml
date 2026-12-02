@@ -1,0 +1,34 @@
+skill: lite-debugging
+cases:
+  - id: decode-production-error
+    prompt: >
+      My Babylon Lite production build catches an error whose message is only a number prefixed by
+      #. Show how to log the full message without eagerly adding the error table to startup code.
+    expect:
+      engine: lite
+      uses: [decodeError]
+      avoids: [enableErrorDecoding]
+  - id: silent-validation
+    prompt: >
+      A Babylon Lite custom pipeline draws nothing and the surrounding JavaScript does not throw.
+      Add diagnostics for WebGPU validation and internal errors.
+    expect:
+      engine: lite
+      uses: [onEngineGpuError]
+      avoids: [forceWebGpuDeviceLossForTesting]
+  - id: device-recovery
+    prompt: >
+      Make a Babylon Lite scene report GPU device loss, try to rebuild after a recoverable loss, and
+      surface both successful and failed recovery outcomes.
+    expect:
+      engine: lite
+      uses: [onEngineDeviceLost, enableDeviceLostSceneRecovery]
+      avoids: [forceWebGpuDeviceLossForTesting]
+  - id: physics-visualization
+    prompt: >
+      Show the collision shapes for selected Babylon Lite Havok bodies while debugging and clean up
+      the visualization afterward.
+    expect:
+      engine: lite
+      uses: [createPhysicsViewer, showPhysicsBody, disposePhysicsViewer]
+      avoids: [PhysicsViewer]

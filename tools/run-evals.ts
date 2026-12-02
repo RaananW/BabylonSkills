@@ -1,0 +1,209 @@
+/**
+ * Run eval prompts through a real agent (Copilot CLI) under different conditions and grade the answers.
+ *
+ *   pnpm eval [--model gpt-5.6-luna,claude-sonnet-5.5] [--conditions none,skills,skills+mcp]
+ *             [--skills lite-materials,lite-compute] [--per-skill 1] [--concurrency 4] [--timeout 600]
+ *
+ * Conditions (each run gets a fresh temp project with @babylonjs/lite installed and an isolated COPILOT_HOME,
+ * so personal skills, instructions and plugins never leak in):
+ *   none        no skills, no MCP: the agent only has the installed package.
+ *   skills      skills/ copied to .github/skills/.
+ *   mcp         the babylon-skills MCP server only.
+ *   skills+mcp  both.
+ * Writes .cache/evals/<run>/results.jsonl and report.md. Needs `gh auth token` to have Copilot access.
+ */
+import { execFileSync, spawn } from "node:child_process";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync, appendFileSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
+import { join } from "node:path";
+import { parseArgs } from "node:util";
+import { gradeAnswer, parseEvalFile, typecheckUnits, type EvalCase, type EvalGrade } from "@babylon-skills/shared";
+import { relPath, repoRoot } from "./lib/output.ts";
+
+const CONDITIONS = ["none", "skills", "mcp", "skills+mcp"] as const;
+type Condition = (typeof CONDITIONS)[number];
+
+const { values } = parseArgs({
+    options: {
+        model: { type: "string", default: "gpt-5.6-luna" },
+        conditions: { type: "string", default: "none,skills,skills+mcp" },
+        skills: { type: "string" },
+        "per-skill": { type: "string" },
+        concurrency: { type: "string", default: "4" },
+        timeout: { type: "string", default: "600" },
+        copilot: { type: "string" },
+    },
+});
+const models = values.model!.split(",").map((m) => m.trim()).filter(Boolean);
+const conditions = values.conditions!.split(",").map((c) => c.trim()) as Condition[];
+for (const c of conditions) if (!CONDITIONS.includes(c)) throw new Error(`Unknown condition "${c}" (use ${CONDITIONS.join(", ")})`);
+const onlySkills = values.skills?.split(",").map((s) => s.trim());
+const perSkill = values["per-skill"] ? Number(values["per-skill"]) : Infinity;
+const concurrency = Number(values.concurrency);
+const timeoutMs = Number(values.timeout) * 1000;
+const copilot = values.copilot ?? process.env.COPILOT_BIN ?? findCopilot();
+const token = process.env.GH_TOKEN ?? execFileSync("gh", ["auth", "token"], { encoding: "utf8" }).trim();
+
+interface Job {
+    skill: string;
+    evalCase: EvalCase;
+    condition: Condition;
+    model: string;
+}
+interface Result extends Job {
+    answer: string;
+    grade: EvalGrade;
+    skillsInvoked: string[];
+    mcpCalls: string[];
+    durationMs: number;
+    error?: string;
+}
+
+const jobs: Job[] = [];
+for (const file of readdirSync(join(repoRoot, "evals")).filter((f) => f.endsWith(".yaml")).sort()) {
+    if (onlySkills && !onlySkills.includes(file.slice(0, -".yaml".length))) continue;
+    const evals = parseEvalFile(readFileSync(join(repoRoot, "evals", file), "utf8"), file);
+    if (onlySkills && !onlySkills.includes(evals.skill)) continue;
+    for (const evalCase of evals.cases.slice(0, perSkill)) for (const model of models) for (const condition of conditions) jobs.push({ skill: evals.skill, evalCase, condition, model });
+}
+
+const runId = new Date().toISOString().replace(/[:.]/g, "-");
+const outDir = join(repoRoot, ".cache", "evals", runId);
+mkdirSync(outDir, { recursive: true });
+console.log(`Running ${jobs.length} job(s) (${models.join(", ")} × ${conditions.join(", ")}) with concurrency ${concurrency}. Output: ${relPath(outDir)}`);
+
+const results: Result[] = [];
+let next = 0;
+await Promise.all(
+    Array.from({ length: Math.min(concurrency, jobs.length) }, async () => {
+        while (next < jobs.length) {
+            const job = jobs[next++]!;
+            const result = await runJob(job);
+            results.push(result);
+            appendFileSync(join(outDir, "results.jsonl"), `${JSON.stringify(result)}\n`);
+            const failed = result.grade.checks.filter((c) => !c.pass).map((c) => c.name);
+            console.log(`${result.grade.pass ? "pass" : "FAIL"}  ${job.model}  ${job.condition.padEnd(10)}  ${job.skill}/${job.evalCase.id}${failed.length ? `  [${failed.join(", ")}]` : ""}${result.error ? `  error: ${result.error}` : ""}`);
+        }
+    }),
+);
+writeFileSync(join(outDir, "report.md"), renderReport(results));
+console.log(`\n${renderSummaryTable(results)}\nReport: ${relPath(join(outDir, "report.md"))}`);
+
+async function runJob(job: Job): Promise<Result> {
+    const started = Date.now();
+    const work = mkdtempSync(join(tmpdir(), "babylon-eval-"));
+    const project = join(work, "project");
+    const home = join(work, "home");
+    mkdirSync(join(project, "node_modules", "@babylonjs"), { recursive: true });
+    mkdirSync(home);
+    for (const pkg of ["lite", "core"]) symlinkSync(join(repoRoot, "node_modules", "@babylonjs", pkg), join(project, "node_modules", "@babylonjs", pkg));
+    symlinkSync(join(repoRoot, "node_modules", "@webgpu"), join(project, "node_modules", "@webgpu"));
+    writeFileSync(join(project, "package.json"), JSON.stringify({ name: "app", private: true, type: "module", dependencies: { "@babylonjs/lite": "*", "@babylonjs/core": "*" } }, null, 2));
+    execFileSync("git", ["init", "-q"], { cwd: project });
+    if (job.condition === "skills" || job.condition === "skills+mcp") cpSync(join(repoRoot, "skills"), join(project, ".github", "skills"), { recursive: true });
+
+    const prompt = `${job.evalCase.prompt.trim()}\n\nAnswer with the complete code in one TypeScript code block (a full ES module including imports). Don't create or modify files.`;
+    const args = ["-p", prompt, "--model", job.model, "--no-custom-instructions", "--allow-all-tools", "--add-dir", project, "--output-format", "json", "--disable-builtin-mcps"];
+    if (job.condition === "mcp" || job.condition === "skills+mcp") {
+        const server = { command: join(repoRoot, "node_modules", ".bin", "tsx"), args: [join(repoRoot, "packages", "mcp", "src", "main.ts"), "--project", project], tools: ["*"] };
+        args.push("--additional-mcp-config", JSON.stringify({ mcpServers: { "babylon-skills": server } }));
+    }
+
+    let stdout = "";
+    let error: string | undefined;
+    try {
+        stdout = await run(copilot, args, project, { ...process.env, COPILOT_HOME: home, GH_TOKEN: token });
+    } catch (e) {
+        error = (e as Error).message.slice(0, 300);
+    }
+    const events = stdout.split("\n").flatMap((line) => {
+        try {
+            return [JSON.parse(line) as { type: string; data?: Record<string, unknown> }];
+        } catch {
+            return [];
+        }
+    });
+    const messages = events.filter((e) => e.type === "assistant.message").map((e) => String(e.data?.content ?? "")).filter(Boolean);
+    const answer = messages.at(-1) ?? "";
+    const toolStarts = events.filter((e) => e.type === "tool.execution_start").map((e) => e.data as { toolName: string; arguments?: { skill?: string } });
+    const skillsInvoked = toolStarts.filter((t) => t.toolName === "skill").map((t) => t.arguments?.skill ?? "?");
+    const mcpCalls = toolStarts.map((t) => t.toolName).filter((n) => /babylon_lite_api|validate_babylon_code|recommend_babylon_engine/.test(n));
+    const grade = gradeAnswer(answer, job.evalCase.expect, (units) => typecheckUnits(units, join(repoRoot, ".cache", "eval-snippets")));
+    writeFileSync(join(outDir, `${job.model}--${job.condition}--${job.skill}--${job.evalCase.id}.md`), `# ${job.skill}/${job.evalCase.id} (${job.condition}, ${job.model})\n\n${job.evalCase.prompt}\n\n---\n\n${answer}\n`);
+    rmSync(work, { recursive: true, force: true });
+    return { ...job, answer, grade, skillsInvoked, mcpCalls, durationMs: Date.now() - started, error };
+}
+
+function run(command: string, args: string[], cwd: string, env: NodeJS.ProcessEnv): Promise<string> {
+    return new Promise((resolve, reject) => {
+        const child = spawn(command, args, { cwd, env, stdio: ["ignore", "pipe", "pipe"] });
+        let out = "";
+        let err = "";
+        child.stdout.on("data", (d: Buffer) => (out += d.toString()));
+        child.stderr.on("data", (d: Buffer) => (err += d.toString()));
+        const timer = setTimeout(() => child.kill("SIGTERM"), timeoutMs);
+        child.on("close", (code) => {
+            clearTimeout(timer);
+            if (code === 0) resolve(out);
+            else reject(new Error(`exit ${code}: ${err.trim().split("\n").slice(-3).join(" ")}`));
+        });
+    });
+}
+
+function findCopilot(): string {
+    const dir = join(homedir(), ".copilot-cli");
+    if (existsSync(dir)) {
+        const versions = readdirSync(dir).filter((v) => existsSync(join(dir, v, "copilot"))).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+        if (versions.length) return join(dir, versions.at(-1)!, "copilot");
+    }
+    return "copilot";
+}
+
+function stats(rows: Result[]): { n: number; pass: number; score: number; compiles: number; engine: number; apis: number; skillUse: number; mcpUse: number; secs: number } {
+    const n = rows.length || 1;
+    const check = (name: string): number => rows.filter((r) => r.grade.checks.find((c) => c.name === name)?.pass ?? true).length / n;
+    return {
+        n: rows.length,
+        pass: rows.filter((r) => r.grade.pass).length / n,
+        score: rows.reduce((s, r) => s + r.grade.score, 0) / n,
+        compiles: check("compiles"),
+        engine: check("engine"),
+        apis: check("uses-expected-apis"),
+        skillUse: rows.filter((r) => r.skillsInvoked.length).length / n,
+        mcpUse: rows.filter((r) => r.mcpCalls.length).length / n,
+        secs: rows.reduce((s, r) => s + r.durationMs, 0) / n / 1000,
+    };
+}
+
+function renderSummaryTable(all: Result[]): string {
+    const pct = (v: number): string => `${Math.round(v * 100)}%`;
+    let md = "| Model | Condition | Runs | All checks pass | Mean score | Compiles | Right engine | Expected APIs | Used a skill | Used MCP | Avg time |\n|---|---|---|---|---|---|---|---|---|---|---|\n";
+    for (const model of models) {
+        for (const condition of conditions) {
+            const s = stats(all.filter((r) => r.model === model && r.condition === condition));
+            md += `| ${model} | ${condition} | ${s.n} | ${pct(s.pass)} | ${s.score.toFixed(2)} | ${pct(s.compiles)} | ${pct(s.engine)} | ${pct(s.apis)} | ${pct(s.skillUse)} | ${pct(s.mcpUse)} | ${s.secs.toFixed(0)}s |\n`;
+        }
+    }
+    return md;
+}
+
+function renderReport(all: Result[]): string {
+    let md = `# Eval run ${runId}\n\n${renderSummaryTable(all)}\n## Per case\n\n| Skill / case | Model | ${conditions.join(" | ")} |\n|---|---|${conditions.map(() => "---").join("|")}|\n`;
+    const keys = [...new Set(all.map((r) => `${r.skill}/${r.evalCase.id}`))].sort();
+    for (const key of keys) {
+        for (const model of models) {
+            const cells = conditions.map((c) => {
+                const r = all.find((x) => `${x.skill}/${x.evalCase.id}` === key && x.model === model && x.condition === c);
+                if (!r) return "—";
+                const failed = r.grade.checks.filter((ch) => !ch.pass).map((ch) => ch.name);
+                return r.grade.pass ? "pass" : `fail: ${failed.join(", ")}${r.error ? " (error)" : ""}`;
+            });
+            md += `| ${key} | ${model} | ${cells.join(" | ")} |\n`;
+        }
+    }
+    md += "\n## Failure details\n\n";
+    for (const r of all.filter((x) => !x.grade.pass)) {
+        md += `- **${r.skill}/${r.evalCase.id}** (${r.model}, ${r.condition}): ${r.grade.checks.filter((c) => !c.pass).map((c) => `${c.name}${c.detail ? ` — ${c.detail}` : ""}`).join("; ")}${r.error ? `; error: ${r.error}` : ""}\n`;
+    }
+    return md;
+}

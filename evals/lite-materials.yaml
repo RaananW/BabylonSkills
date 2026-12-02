@@ -1,0 +1,31 @@
+skill: lite-materials
+cases:
+  - id: textured-metal
+    prompt: >
+      Make a Babylon Lite mesh look like painted metal using a color image, a packed
+      occlusion-roughness-metallic image, and a normal map with physically based lighting.
+    expect:
+      engine: lite
+      uses: [createPbrMaterial, loadTexture2D]
+  - id: clear-coated-surface
+    prompt: >
+      In Babylon Lite, create a metallic-roughness material for glossy lacquered paint with a
+      separate smooth clear top layer. Configure it before scene registration.
+    expect:
+      engine: lite
+      uses: [createPbrMaterial, setPbrClearCoat]
+  - id: alpha-cutout
+    prompt: >
+      I have a leaf texture whose alpha should discard pixels instead of blending them. Show the
+      Babylon Lite material setup for crisp cutout edges.
+    expect:
+      engine: lite
+      uses: [createPbrMaterial, setPbrAlphaCutoff]
+  - id: standard-opacity-map
+    prompt: >
+      Build a Babylon Lite Standard-style diffuse and specular material that gets transparency
+      from a separate opacity image.
+    expect:
+      engine: lite
+      uses: [createStandardMaterial, loadTexture2D, setStandardOpacityTexture]
+

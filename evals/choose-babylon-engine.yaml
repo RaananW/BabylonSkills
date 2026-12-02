@@ -1,0 +1,23 @@
+skill: choose-babylon-engine
+cases:
+  - id: new-viewer-modern-browsers
+    prompt: >
+      We're starting a glTF model viewer for our e-commerce site. Only modern Chrome, Edge and Safari
+      matter, and page weight is a KPI. Which Babylon engine should we use? Show the minimal setup code.
+    expect:
+      engine: lite
+      uses: [createEngine, loadGltf]
+  - id: webgl-fallback-required
+    prompt: >
+      Our 3D configurator must keep working on older iPads that don't have WebGPU. Pick the engine and
+      show how to create it so it uses WebGPU when available and WebGL otherwise.
+    expect:
+      engine: babylonjs
+  - id: physics-and-xr-check
+    prompt: >
+      I need Havok physics and WebXR in a new WebGPU-only project and want the smallest bundle. Can I
+      use Babylon Lite? Show how you'd start the engine and enter XR.
+    expect:
+      engine: lite
+      uses: [createEngine]
+      usesAny: [[enterXr, createXrCamera]]

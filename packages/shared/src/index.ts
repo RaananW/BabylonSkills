@@ -7,3 +7,4 @@ export * from "./api-index.ts";
 export * from "./features.ts";
 export * from "./project.ts";
 export * from "./update.ts";
+export * from "./evals.ts";

@@ -1,0 +1,42 @@
+skill: lite-animation
+cases:
+  - id: play-imported-clips
+    prompt: >
+      Load a Babylon Lite character, start its walk clip, pause its idle clip, and seek the walk to
+      an exact frame. Keep the imported clip groups connected to normal scene playback.
+    expect:
+      engine: lite
+      uses: [loadGltf, addToScene, playAnimation, pauseAnimation, goToFrame]
+      avoids: [startAnimationManager]
+  - id: animate-property
+    prompt: >
+      Animate a Babylon Lite mesh up and down by its position.y property with timed keyframes. Drive
+      the animation from the scene frame delta instead of starting a second browser animation loop.
+    expect:
+      engine: lite
+      uses: [createAnimationManager, createPropertyAnimationClip, createPropertyAnimationGroup, updateAnimationManager, onBeforeRender]
+      avoids: [startAnimationManager]
+  - id: cross-fade-character
+    prompt: >
+      Cross-fade two imported Babylon Lite character clips over 300 milliseconds with real weighted
+      skeletal blending, while one animation manager owns and advances both groups.
+    expect:
+      engine: lite
+      uses: [createAnimationManager, addAnimationGroups, enableAnimationBlending, crossFadeAnimationGroups, updateAnimationManager]
+      avoids: [enablePropertyAnimationBlending]
+  - id: hide-rig-subtree
+    prompt: >
+      Before loading a skinned Babylon Lite GLB, enable bone access, find a named arm joint, and hide
+      that joint subtree in a way that remains hidden while animation clips continue playing.
+    expect:
+      engine: lite
+      uses: [enableBoneControl, loadGltf, getBoneByName, setBoneVisible]
+      avoids: [setBoneScaling]
+  - id: facial-morph-weight
+    prompt: >
+      Set one facial shape-key weight on an already loaded Babylon Lite mesh without allocating a
+      replacement weights array, and handle the case where the mesh has no morph data.
+    expect:
+      engine: lite
+      uses: [setMorphTargetWeight]
+      avoids: [setMorphTargetWeights]

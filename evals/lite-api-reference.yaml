@@ -1,0 +1,24 @@
+skill: lite-api-reference
+cases:
+  - id: hide-mesh-and-children
+    prompt: >
+      In Babylon Lite, how do I hide a mesh together with all of its children without disposing it?
+      Show a short TypeScript example.
+    expect:
+      engine: lite
+      usesAny: [[setMeshVisible, setSubtreeVisible]]
+      avoids: [removeFromScene]
+  - id: screenshot-canvas
+    prompt: >
+      Using @babylonjs/lite, capture a screenshot of what my engine's canvas is currently showing.
+      Give me the TypeScript.
+    expect:
+      engine: lite
+      uses: [captureScreenshot]
+  - id: export-glb
+    prompt: >
+      I built a scene with Babylon Lite and want to let users download it as a .glb file. Which
+      function does that? Show the code.
+    expect:
+      engine: lite
+      uses: [exportSceneAsGlb]

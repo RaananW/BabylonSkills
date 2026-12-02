@@ -18,8 +18,21 @@ entry points below are generated from the same source.
 |---|---|---|
 | [`babylon-core-rules`](skills/babylon-core-rules/SKILL.md) | Lite + Babylon.js | Writing, reviewing, porting or planning browser 3D graphics, games, visualizations, model viewers, GPU particles, custom shaders or compute shaders, even if the user does not mention Babylon. |
 | [`choose-babylon-engine`](skills/choose-babylon-engine/SKILL.md) | Lite + Babylon.js | Starting a new 3D/WebGPU project, when a requested feature might be missing in Babylon Lite, when WebGL or older-browser support comes up, or when asked whether to migrate between Babylon.js and Babylon Lite. |
+| [`lite-animation`](skills/lite-animation/SKILL.md) | Babylon Lite | Playing imported clips, animating object properties, synchronizing animation to the scene loop, blending character motion, posing bones, or driving facial and shape-key morphs. |
 | [`lite-api-reference`](skills/lite-api-reference/SKILL.md) | Babylon Lite | You need to confirm that a Babylon Lite function or option exists, look up its parameters, find the Lite equivalent of a Babylon.js API, or check what a module (camera, material, compute, physics, xr, ...) provides before writing Lite code. |
+| [`lite-asset-loading`](skills/lite-asset-loading/SKILL.md) | Babylon Lite | Importing models, drag-and-drop files, configuring Draco or meshopt, adding an environment, streaming splats, disposing USD resources, or downloading a Lite scene as GLB. |
+| [`lite-compute`](skills/lite-compute/SKILL.md) | Babylon Lite | Transforming data on the GPU, generating geometry, writing textures, reading results to the CPU, or connecting compute output directly to rendering. |
+| [`lite-debugging`](skills/lite-debugging/SKILL.md) | Babylon Lite | A Lite scene renders nothing, throws a |
 | [`lite-getting-started`](skills/lite-getting-started/SKILL.md) | Babylon Lite | Creating a new Babylon Lite project or scene, adding Lite to an existing web app, debugging a Lite scene that renders nothing, or converting a Babylon.js "hello world" to Lite. |
+| [`lite-headless`](skills/lite-headless/SKILL.md) | Babylon Lite | Simulating in Node, Deno, workers or CI, testing scene logic deterministically, or running physics without rendering. |
+| [`lite-lights-shadows`](skills/lite-lights-shadows/SKILL.md) | Babylon Lite | Choosing a light type, limiting light influence, preparing area lights, configuring shadow maps, fixing missing shadows, or replacing Babylon.js Light and ShadowGenerator patterns. |
+| [`lite-materials`](skills/lite-materials/SKILL.md) | Babylon Lite | Styling Lite meshes, loading or generating textures, matching glTF materials, adding glass or coated surfaces, or changing material state at runtime. |
+| [`lite-navigation`](skills/lite-navigation/SKILL.md) | Babylon Lite | Adding AI pathfinding, walkable surfaces, crowd agents, obstacle avoidance, server-side route queries, or baked navigation assets. |
+| [`lite-performance`](skills/lite-performance/SKILL.md) | Babylon Lite | Rendering many copies, reducing draw calls, diagnosing frame cost, avoiding bundle invalidation, tuning culling, or shrinking a Lite production bundle. |
+| [`lite-physics`](skills/lite-physics/SKILL.md) | Babylon Lite | Adding gravity, falling or bouncing objects, collision queries, trigger volumes, physical characters, joints, or deterministic physics to a Babylon Lite scene. |
+| [`lite-postprocess`](skills/lite-postprocess/SKILL.md) | Babylon Lite | Rendering a scene through an offscreen target, chaining image effects, adding antialiasing or ambient occlusion, or drawing a procedural fullscreen WGSL effect without scene geometry. |
+| [`lite-scene-composition`](skills/lite-scene-composition/SKILL.md) | Babylon Lite | Arranging a scene graph, creating geometry, switching camera projection, selecting meshes from pointer input, or replacing Babylon.js MeshBuilder, TransformNode, camera, visibility, or Scene.pick idioms. |
+| [`lite-wgsl-shaders`](skills/lite-wgsl-shaders/SKILL.md) | Babylon Lite | Writing a custom vertex/fragment shader, animating shader parameters, extending PBR or Standard shading without replacing it, or loading a Babylon Node Material in a WebGPU-only Lite scene. |
 <!-- skills:end -->
 
 ## Install
@@ -33,6 +46,19 @@ entry points below are generated from the same source.
 | Cursor | — | `.agents/skills/` or `.cursor/skills/` |
 | Gemini CLI | `gemini extensions install https://github.com/OWNER/REPO` | `.agents/skills/` or `.gemini/skills/` |
 | Chat assistants without skills | Attach or fetch [`llms-full.txt`](llms-full.txt) (all skills) or [`llms.txt`](llms.txt) (index) | — |
+
+### MCP server (optional, prototype)
+
+`packages/mcp` is an MCP server that answers from the `@babylonjs/lite` version installed in your
+project, so it stays correct even when the skills target another version. Tools:
+`search_babylon_lite_api`, `get_babylon_lite_api` (full declarations, closest real names for invented
+ones), `validate_babylon_code` (type-check plus forbidden-pattern scan) and `recommend_babylon_engine`.
+It also exposes every skill as a `babylon-skill://<name>` resource. Until it is published, run it from a
+clone:
+
+```json
+{ "mcpServers": { "babylon-skills": { "command": "<clone>/node_modules/.bin/tsx", "args": ["<clone>/packages/mcp/src/main.ts", "--project", "<your project>"] } } }
+```
 
 When copying, take whole folders from [`skills/`](skills/). Install at least `babylon-core-rules`,
 because the other skills assume its rules. Skills only refer to each other by name, so any subset
@@ -67,6 +93,7 @@ pnpm check            # typecheck, unit tests, lint, snippet type-check, generat
 pnpm smoke            # render every skill example with assets/index.html in WebGPU Chrome (needs a GPU)
 pnpm gen:api-index    # regenerate Lite API reference + feature status after bumping @babylonjs/lite
 pnpm update:engines   # bump engines to the latest releases, re-verify skills, write .cache/engine-update-report.md
+pnpm eval             # run eval prompts through Copilot CLI with/without skills and MCP, grade the answers
 pnpm build:adapters   # regenerate plugin manifests, GEMINI.md, llms*.txt and the table above
 ```
 

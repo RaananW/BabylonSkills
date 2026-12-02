@@ -1,0 +1,23 @@
+skill: lite-wgsl-shaders
+cases:
+  - id: animated-custom-surface
+    prompt: >
+      Build a Babylon Lite TypeScript scene with a sphere whose vertex and fragment stages are custom
+      WGSL. Animate a float parameter every frame so its color pulses.
+    expect:
+      engine: lite
+      uses: [createShaderMaterial, setShaderFloat, onBeforeRender, wgsl]
+  - id: tint-built-in-pbr
+    prompt: >
+      Keep Babylon Lite's normal PBR lighting but inject a small WGSL fragment modification that
+      cools the final color. Show the required setup order before scene registration.
+    expect:
+      engine: lite
+      uses: [createPbrMaterial, enableMaterialPlugins, registerScene]
+  - id: load-node-material-json
+    prompt: >
+      I already have Babylon Node Material Editor JSON in memory. Compile it into a Babylon Lite
+      material without contacting the snippet server, then assign it to a mesh.
+    expect:
+      engine: lite
+      uses: [parseNodeMaterialFromSnippet]

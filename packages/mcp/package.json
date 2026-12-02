@@ -1,0 +1,20 @@
+{
+  "name": "babylon-skills-mcp",
+  "version": "0.1.0",
+  "private": true,
+  "description": "MCP server for Babylon Skills: version-accurate Babylon Lite API lookup, snippet validation and skills as resources.",
+  "type": "module",
+  "license": "Apache-2.0",
+  "bin": {
+    "babylon-skills-mcp": "./src/main.ts"
+  },
+  "exports": {
+    ".": "./src/server.ts"
+  },
+  "dependencies": {
+    "@babylon-skills/shared": "workspace:*",
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "typescript": "~6.0.3",
+    "zod": "^4.6.7"
+  }
+}

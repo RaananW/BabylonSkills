@@ -1,0 +1,35 @@
+skill: lite-lights-shadows
+cases:
+  - id: directional-shadow
+    prompt: >
+      Make a sphere cast a soft directional-light shadow onto a ground plane in Babylon Lite. Keep
+      the caster list explicit and use the scene registration path that actually schedules shadows.
+    expect:
+      engine: lite
+      uses: [createDirectionalLight, createPcfDirectionalShadowGenerator, setShadowTaskCasterMeshes, registerSceneWithShadowSupport]
+      avoids: [createCsmDirectionalShadowGenerator]
+  - id: spotlight-shadow
+    prompt: >
+      Add a cone light above a stage in Babylon Lite and make two props cast shadows within the
+      cone. The projection near and far distances need to be configurable.
+    expect:
+      engine: lite
+      uses: [createSpotLight, createPcfSpotlightShadowGenerator, setShadowTaskCasterMeshes, registerSceneWithShadowSupport]
+      avoids: [createDirectionalLight]
+  - id: rectangular-emitter
+    prompt: >
+      Illuminate a glossy Babylon Lite sphere with a warm rectangular emitter aimed from above.
+      Explain the required initialization order and do not use a point-light approximation.
+    expect:
+      engine: lite
+      uses: [createRectAreaLight, enableRectAreaLights, addToScene, registerScene]
+      avoids: [createPointLight]
+  - id: many-local-lights
+    prompt: >
+      I need several hundred small point and spot lights in a Babylon Lite scene. Show the scalable
+      light-container approach rather than increasing the ordinary scene-light array to hundreds.
+    expect:
+      engine: lite
+      uses: [createClusteredLightContainer, addClusteredLightContainer]
+      usesAny:
+        - [createClusteredPointLight, createClusteredSpotLight]

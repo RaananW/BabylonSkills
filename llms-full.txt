@@ -145,6 +145,184 @@ applies:
 
 ---
 
+<!-- skills/lite-animation/SKILL.md -->
+
+# Skill: lite-animation
+
+> Animate Babylon Lite scenes with glTF animation groups, playback and seeking, animation managers and custom tasks, property clips, blending and cross-fades, skeleton bone control, and morph-target weights. Use when playing imported clips, animating object properties, synchronizing animation to the scene loop, blending character motion, posing bones, or driving facial and shape-key morphs.
+
+## Animate Babylon Lite scenes
+
+Use animation groups for authored clips, an `AnimationManager` for property clips and tasks, and the
+scene's frame delta for deterministic integration with rendering.
+
+### Play animation groups loaded from glTF
+
+`loadGltf` returns `container.animationGroups`. Adding the whole container with `addToScene` also
+adds its entities and installs scene-loop ticking for its groups. The first glTF clip starts playing;
+other clips start stopped.
+
+```ts no-check
+const character = await loadGltf(engine, "/character.glb");
+addToScene(scene, character);
+
+const [idle, walk] = character.animationGroups ?? [];
+if (idle) {
+    idle.loopAnimation = true;
+    idle.speedRatio = 1;
+    playAnimation(idle);
+}
+if (walk) pauseAnimation(walk);
+```
+
+Use:
+
+- `playAnimation(group)` to play or resume.
+- `pauseAnimation(group)` to preserve the current time.
+- `stopAnimation(group)` to stop and reset to the first authored frame.
+- `goToFrame(group, frame, engine?)` to apply and pause at an exact frame.
+- `group.speedRatio` for playback speed.
+- `group.loopAnimation` to control looping.
+
+`group.targetedAnimations` is a lightweight list of affected targets and paths. Use
+`createAnimationGroupMask(names, mode)` and assign `group.mask` to include or exclude exact,
+case-sensitive glTF node or bone names.
+
+### Animate ordinary object properties
+
+Compile reusable tracks with `createPropertyAnimationClip`, bind them to an object with
+`createPropertyAnimationGroup`, and update their manager from `onBeforeRender`.
+
+```ts
+import {
+    addAnimationTask,
+    createAnimationManager,
+    createAnimationTask,
+    createPropertyAnimationClip,
+    createPropertyAnimationGroup,
+    onBeforeRender,
+    updateAnimationManager,
+} from "@babylonjs/lite";
+import type { Mesh, SceneContext } from "@babylonjs/lite";
+
+function animateMesh(scene: SceneContext, mesh: Mesh): void {
+    const manager = createAnimationManager();
+    const clip = createPropertyAnimationClip("bounce", [
+        {
+            path: "position.y",
+            keys: [
+                { time: 0, value: 0 },
+                { time: 0.5, value: 2 },
+                { time: 1, value: 0 },
+            ],
+        },
+    ]);
+    createPropertyAnimationGroup(manager, mesh, clip, { loop: true });
+
+    // A custom per-frame task driven by the same manager.
+    addAnimationTask(
+        manager,
+        createAnimationTask((_owner, deltaMs) => {
+            mesh.rotation.y += deltaMs * 0.001;
+        }),
+    );
+    onBeforeRender(scene, (deltaMs) => updateAnimationManager(manager, deltaMs));
+}
+```
+
+Each key supplies exactly one of `time` in seconds or `frame`. Frame keys use the track or clip
+`frameRate` (60 by default). Scalar paths use numbers; vector and quaternion paths use arrays of two
+to four components. Use dotted paths such as `position.y` or `ortho.halfHeight`. Interpolation is
+`"linear"` by default or `"step"` for held values. Optional easing transforms progress inside each
+non-step segment.
+
+`createPropertyAnimationGroup` starts the group, attaches it to the manager, and loops by default.
+Its options can set `speedRatio`, frame/time ranges, and looping.
+
+### Use animation tasks
+
+`createAnimationTask(update, options)` creates active custom work. Attach it with
+`addAnimationTask(manager, task)`. `updateAnimationManager` ignores negative or non-finite deltas and
+uses `manager.fixedDeltaMs` when it is positive. Remove tasks with `removeAnimationTask`; the
+optional `dispose` callback then runs. Use `clearAnimationManager` to remove all tasks.
+
+Prefer `onBeforeRender(scene, deltaMs => updateAnimationManager(manager, deltaMs))` for render-linked
+animation. `startAnimationManager` owns a separate `requestAnimationFrame` loop; do not run both
+drivers for the same manager.
+
+### Blend and cross-fade groups
+
+Attach glTF groups to a manager with `addAnimationGroup` or `addAnimationGroups`. Once a manager owns
+a loaded group, the scene auto-tick path skips it, avoiding a double advance.
+
+- Call `enableAnimationBlending(manager)` before weighted skeletal/glTF blending.
+- Call `enablePropertyAnimationBlending(manager)` before blending property groups.
+- Set contributions in the inclusive 0..1 range with `setAnimationWeight`.
+- Use `fadeAnimationWeight` for one weight tween or `crossFadeAnimationGroups` for a paired fade.
+- Use `setAnimationAdditive(group, options)` before mixing an additive clip.
+
+Weight fades only change weights; they do not enable a mixer. Keep groups attached to the same
+manager and update that manager every frame.
+
+### Control a loaded skeleton
+
+Call `enableBoneControl()` once **before** loading a skinned glTF. The returned container then exposes
+`skeletons`; each skeleton exposes bones in glTF joint order.
+
+```ts no-check
+enableBoneControl();
+const character = await loadGltf(engine, "/character.glb");
+addToScene(scene, character);
+
+const skeleton = character.skeletons?.[0];
+const head = skeleton && getBoneByName(skeleton, "Head");
+if (skeleton && head) setBoneVisible(skeleton, head, false);
+```
+
+Use `setBonePosition`, `setBoneRotationQuaternion`, and `setBoneScaling` for immediate local
+overrides. A playing clip wins for a transform channel it animates. `setBoneVisible` is different:
+it collapses the bone subtree after channel evaluation, so the hidden state survives animation.
+
+For many per-frame edits, call `setBonePoseDeferred` or `setBoneWorldPoseDeferred` for each bone,
+then call `bakeSkeleton(skeleton)` once. Use `clearBoneOverride` or
+`resetSkeletonToRest` to remove authored overrides.
+
+Call `enableSkeletonShadows(generator)` when a skinned mesh casts shadows so shadow bounds follow
+the animation.
+
+### Drive morph targets
+
+Loaded meshes with morph targets expose `mesh.morphTargets`. Imported glTF weight channels are
+driven automatically by their animation groups. For manual control, update one weight without
+allocating a new array:
+
+```ts no-check
+if (mesh.morphTargets) {
+    setMorphTargetWeight(engine, mesh.morphTargets, 0, 0.75);
+}
+```
+
+Use `setMorphTargetWeights` to replace all weights; missing entries reset to zero. For procedural
+targets, call `createMorphTargets`, then transfer initial ownership to one mesh with
+`adoptMeshMorphTargets`, or share an existing resource with `shareMeshMorphTargets`.
+
+Call `enableMorphTargetShadows(generator)` when morphed geometry casts shadows.
+
+A complete procedural property-animation and custom-task example is in
+[assets/main.ts](skills/lite-animation/assets/main.ts).
+
+### Don't
+
+- Don't use Babylon.js `Animation`, `AnimationGroup`, `beginAnimation`, `Skeleton`, or
+  `MorphTargetManager` constructors.
+- Don't start an animation manager's own RAF loop and also update it from `onBeforeRender`.
+- Don't tick a loaded group manually after attaching it to a manager.
+- Don't call `enableBoneControl` after loading and expect existing containers to gain skeletons.
+- Don't update dozens of bones with immediate setters every frame; defer the edits and bake once.
+- Don't expect weight fades to blend poses unless the matching blending mode is enabled.
+
+---
+
 <!-- skills/lite-api-reference/SKILL.md -->
 
 # Skill: lite-api-reference
@@ -191,6 +369,515 @@ names you remember from Babylon.js are often wrong in Lite.
 The reference files are generated from the `@babylonjs/lite` version named at the top of
 [references/index.md](skills/lite-api-reference/references/index.md). They are regenerated whenever that version changes, so
 don't edit them by hand.
+
+---
+
+<!-- skills/lite-asset-loading/SKILL.md -->
+
+# Skill: lite-asset-loading
+
+> Load, attach and export Babylon Lite assets - glTF/GLB from URLs or bytes, decoder-backed glTF features, .env/DDS/HDR/procedural image-based lighting, cube skyboxes, USD/USDZ, Gaussian splats and streams, .babylon scenes, and GLB export. Use when importing models, drag-and-drop files, configuring Draco or meshopt, adding an environment, streaming splats, disposing USD resources, or downloading a Lite scene as GLB.
+
+## Asset loading and export
+
+Load assets before `registerScene` whenever possible. Most model loaders return an
+`AssetContainer`; pass that container to `addToScene`. Environment and classic splat loaders take a
+scene because they publish scene-owned rendering state directly.
+
+[assets/main.ts](skills/lite-asset-loading/assets/main.ts) builds a procedural scene, exports it to GLB, reloads the resulting
+`Blob`, and renders the imported container without network assets.
+
+### Load glTF and GLB
+
+`loadGltf(engine, source)` accepts:
+
+- a URL string for `.gltf` or `.glb`;
+- an `ArrayBuffer`; or
+- a `Blob` or `File`.
+
+Raw bytes must be self-contained: use GLB, or glTF JSON whose buffers and images are `data:` URIs.
+Only a URL has a base path for relative `.bin` and image references.
+
+```ts
+import { addToScene, createDefaultCamera, loadGltf, type EngineContext, type SceneContext } from "@babylonjs/lite";
+
+export async function loadModel(engine: EngineContext, scene: SceneContext, source: string | ArrayBuffer | Blob): Promise<void> {
+    const container = await loadGltf(engine, source);
+    addToScene(scene, container);
+    createDefaultCamera(scene);
+}
+```
+
+Adding the container establishes parent links, registers animation ticking and applies scene-level
+settings carried by the asset. Create the default camera after adding the container so it can frame
+the imported meshes.
+
+#### Decoder and feature controls
+
+Call these before the first relevant load:
+
+- `setDracoBaseUrl(url)` for `draco_decoder.js` and its WASM.
+- `setMeshoptBaseUrl(url)` for `meshopt_decoder.js`.
+- `setKtx2DecoderUrl(url, wasmUrls?)` for KTX2/Basis texture decoding.
+- `enableKtx2WorkerDecoding(options?)` to transcode KTX2 in workers.
+- `enableGltfCameras()` to import authored cameras.
+- `enableGltfCpuTangents()` to retain authored tangents for CPU geometry reads.
+- `enableUnsupportedGltfMaterialExtension(name, fail)` to reject an extension only when an asset
+  actually uses it.
+
+Draco, meshopt and optional glTF feature modules are loaded lazily when the asset declares them.
+`loadGltf` has no general options object in this version; use the explicit enable/set functions.
+
+For `KHR_materials_variants`, use `getVariantNames`, `selectVariant` and `resetVariant` on the
+container.
+
+### Load image-based lighting
+
+Load the environment before registration so its deferred skybox and ground renderables join the
+initial build.
+
+#### Babylon `.env`
+
+```ts
+import { addToScene, attachControl, createDefaultCamera, createEngine, createSceneContext, loadEnvironment, loadGltf, registerScene, startEngine } from "@babylonjs/lite";
+
+async function main(): Promise<void> {
+    const canvas = document.getElementById("renderCanvas") as HTMLCanvasElement;
+    const engine = await createEngine(canvas);
+    const scene = createSceneContext(engine);
+
+    addToScene(scene, await loadGltf(engine, "/models/product.glb"));
+    // Host the .env and the BRDF lookup-table PNG with your app; brdfUrl is required.
+    await loadEnvironment(scene, "/environment/studio.env", {
+        brdfUrl: "/environment/environmentBRDF.png",
+        skyboxUrl: "/environment/studio.env",
+        skipGround: true,
+    });
+    attachControl(createDefaultCamera(scene), canvas, scene);
+
+    await registerScene(scene);
+    await startEngine(engine);
+}
+
+main().catch(console.error);
+```
+
+The options object and `brdfUrl` are required. `skyboxUrl` may be `.env` to reuse the specular
+cubemap or `.dds` for a separate DDS skybox. Omit it for the flat-color background, or set
+`skipSkybox`.
+
+#### DDS cubemap
+
+Use `loadDdsEnvironment(scene, ddsUrl, { brdfUrl, skipSkybox?, skipGround? })`. It uploads all
+prefiltered mip levels and computes irradiance spherical harmonics from mip 0. Its `brdfUrl` is also
+required.
+
+#### Radiance HDR
+
+Use `loadHdrEnvironment(scene, hdrUrl, options?)`. It converts the equirectangular image to a
+prefiltered cubemap, generates its BRDF LUT on the GPU and computes irradiance. Useful options are
+`faceSize`, `useCubemapSkybox`, `skipSkybox`, `skipGround`, `skyboxSize` and `skyboxPosition`.
+
+#### Procedural sky
+
+`loadProceduralSkyEnvironment` works only on an unregistered scene that has no environment yet. It
+requires `brdfUrl`, `sunDirection`, `luminance`, `turbidity`, `rayleigh`, `mieCoefficient` and
+`mieDirectionalG`. Change it later with `updateProceduralSkyEnvironment`; a superseded update
+resolves to `false`.
+
+#### Six-face skybox only
+
+`loadSkybox(scene, baseUrl, extension, size?)` loads
+`_px/_nx/_py/_ny/_pz/_nz + extension`. It provides a visible background, not PBR IBL.
+
+### Load other scene formats
+
+#### USD, USDA, USDC and USDZ
+
+`loadUsd(engine, source, options?)` returns a scene-independent `UsdAssetContainer`. Add it with
+`addToScene`. Supply external layers and textures through `options.files`; the loader does not crawl
+referenced URLs. Options also include `rootFileName`, `runtimeBaseUrl`, `signal`, `onProgress` and
+`onLog`.
+
+Remove a USD container from every scene before calling `disposeUsd(container)`. Disposal is
+idempotent and releases the container's resource claims.
+
+#### Gaussian splats
+
+- `loadSplat(scene, url)` loads and attaches the general splat format.
+- `loadSOG(scene, url)` and `loadSPZ(scene, url)` load and attach those formats.
+- `loadGaussianSplatStream(engine, metadataUrl, options?)` creates a streamed hierarchy; attach it
+  with `attachGaussianSplatStream(scene, stream)`.
+- Await `stream.firstFrameReady` when application state must wait for the coarse first frame.
+- Read `stream.stats` for phase, selected splats, resident files, byte counts and first-frame time.
+- Detach and release a stream with `disposeGaussianSplatStream(scene, stream)`.
+
+Classic splat loaders attach directly to the scene; do not pass their returned mesh to
+`addToScene` again.
+
+#### `.babylon`
+
+`loadBabylon(engine, url, options?)` returns an `AssetContainer`. Options can limit `maxMeshes` or
+disable `loadTextures` and `loadCamera`. The loader supports its documented Standard-material,
+inline-geometry, point-light, clear-color, submesh/multi-material and parent hierarchy subset.
+
+### Export a scene as GLB
+
+```ts
+import { exportSceneAsGlb, type SceneContext } from "@babylonjs/lite";
+
+export async function downloadScene(scene: SceneContext): Promise<void> {
+    const blob = await exportSceneAsGlb(scene);
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = "scene.glb";
+    anchor.click();
+    URL.revokeObjectURL(url);
+}
+```
+
+Export after `addToScene` so parent links exist. It is valid before or after `registerScene`. The
+exporter reads retained CPU geometry; GPU-only position/normal updates are not reflected unless the
+CPU geometry was updated too. It embeds texture readbacks as PNG and returns a
+`model/gltf-binary` `Blob`.
+
+### Loading flow
+
+1. Create the engine and scene.
+2. Configure decoder URLs and opt-in glTF features.
+3. Await model and environment loaders.
+4. Add returned containers to the scene; do not re-add scene-attached splats or environments.
+5. Add or create the camera after the model if it should frame the content.
+6. Register the scene, then start the engine.
+
+### Don't
+
+- Don't use `SceneLoader`, `AssetsManager`, `ImportMeshAsync` or loader plugin registration.
+- Don't pass an options object to `loadGltf`; this version has explicit feature functions instead.
+- Don't expect raw `.gltf` bytes to resolve sibling files; use a URL or package them into GLB/data
+  URIs.
+- Don't omit `brdfUrl` from `.env`, DDS or procedural environment loading.
+- Don't use `loadSkybox` when the material needs image-based lighting.
+- Don't call `loadProceduralSkyEnvironment` after registration or after another environment exists.
+- Don't call `addToScene` on a mesh returned by `loadSplat`, `loadSOG` or `loadSPZ`; those loaders
+  already attach it.
+- Don't dispose a USD container while it is still attached to a scene.
+
+---
+
+<!-- skills/lite-compute/SKILL.md -->
+
+# Skill: lite-compute
+
+> Run WebGPU compute through Babylon Lite with compute shaders, explicit binding declarations, storage buffers and textures, frame-graph dispatches, one-shot execution, readback, indirect dispatch, and GPU-produced mesh vertices. Use when transforming data on the GPU, generating geometry, writing textures, reading results to the CPU, or connecting compute output directly to rendering.
+
+## Compute in Babylon Lite
+
+Keep WebGPU ownership inside Babylon Lite. Do not request an adapter, device, command encoder, or raw
+GPU buffer.
+
+The compute model has four reusable pieces:
+
+1. `createComputeShader` stores complete WGSL and an explicit binding layout.
+2. `createComputeBindingSet` validates named resources against that layout.
+3. `createComputeDispatch` stores workgroup counts.
+4. `createComputeTask` records ordered dispatches into the frame graph.
+
+The complete procedural example in [assets/main.ts](skills/lite-compute/assets/main.ts) writes triangle vertices in a
+compute pass, renders directly from the same storage allocation, and reads the result back after the
+one-shot pass completes.
+
+### Declare matching WGSL and bindings
+
+Every helper declaration must match the WGSL's name, group, binding, access, and resource type:
+
+```ts
+import {
+    computeStorageBufferBinding,
+    createComputeBindingSet,
+    createComputeDispatch,
+    createComputeShader,
+    createStorageBuffer,
+    type EngineContext,
+} from "@babylonjs/lite";
+
+export function createScaleDispatch(engine: EngineContext, count: number) {
+    const values = createStorageBuffer(engine, count * 4, { writable: true, label: "values" });
+    const shader = createComputeShader(engine, {
+        name: "scale-values",
+        computeSource: `
+@group(0) @binding(0) var<storage, read_write> values: array<f32>;
+@compute @workgroup_size(64)
+fn main(@builtin(global_invocation_id) id: vec3u) {
+    if (id.x < ${count}u) {
+        values[id.x] = values[id.x] * 2.0;
+    }
+}`,
+        bindings: [
+            computeStorageBufferBinding("values", {
+                group: 0,
+                binding: 0,
+                access: "read-write",
+            }),
+        ],
+    });
+    const bindings = createComputeBindingSet(shader, { values });
+    const dispatch = createComputeDispatch(shader, bindings, {
+        size: { x: Math.ceil(count / 64) },
+    });
+    return { values, shader, bindings, dispatch };
+}
+```
+
+`entryPoint` defaults to `"main"`. Direct dispatch dimensions default missing `y` and `z` to `1`;
+zero is a valid no-op. Use `prepareComputeShader` or `prepareComputeTask` before the first frame when
+pipeline compilation must not hitch.
+
+Use the resource-specific declaration helper for each binding:
+
+- `computeStorageBufferBinding`
+- `computeUniformBufferBinding`
+- `computeTextureBinding` or `computeTextureViewBinding`
+- `computeStorageTextureBinding` or `computeStorageTextureViewBinding`
+- `computeSamplerBinding`
+
+`createComputeBindingSet` requires every declared resource exactly once and rejects unknown names.
+Binding sets do not own their resources.
+
+### Schedule the task
+
+Create a task, add dispatches in execution order, and insert it before the render task that consumes
+its output:
+
+```ts
+import {
+    addComputeDispatch,
+    addTaskAtStart,
+    createComputeOneShot,
+    createComputeTask,
+    type ComputeDispatch,
+    type EngineContext,
+    type SceneContext,
+} from "@babylonjs/lite";
+
+export function scheduleOnce(
+    engine: EngineContext,
+    scene: SceneContext,
+    dispatch: ComputeDispatch,
+) {
+    const task = createComputeTask(engine, "generate-once");
+    addComputeDispatch(task, dispatch);
+    const oneShot = createComputeOneShot(task);
+    addTaskAtStart(scene, task);
+    return oneShot.completion;
+}
+```
+
+`createComputeOneShot` arms the task immediately, disables it after its submitted GPU work
+completes, and exposes `completion`. Call `armComputeOneShot` to run it again. For continuous work,
+omit the one-shot and leave `task.executionEnabled` true.
+
+Use `addTaskBefore` when a particular producer task must be named explicitly. `addTaskAtStart`
+places the compute task before ordinary user render tasks while preserving required built-in system
+tasks.
+
+### Storage buffers and readback
+
+`createStorageBuffer` rounds capacity to four-byte alignment:
+
+- Pass typed data for CPU-initialized, read-only storage.
+- Pass a byte count with `{ writable: true }` for a compute target.
+- Add `vertex: true`, `index: true`, or `indirect: true` only when the allocation will serve that
+  additional GPU role.
+
+Update an aligned range with `updateStorageBuffer`. Read a writable buffer with
+`readStorageBuffer` only after the producing frame has submitted; an active frame encoder is
+rejected. `readStorageBufferAfterFrame` is the scheduling-safe alternative when the caller may be
+inside a frame callback. Dispose caller-owned allocations with `disposeStorageBuffer`.
+
+Writable, vertex, index, and indirect storage buffers keep no CPU recovery copy. Recreate them and
+rerun their producer after device loss.
+
+### Feed compute output directly to a mesh
+
+Create the output with `{ writable: true, vertex: true }`, then pass it to
+`createMeshFromStorageBuffer`. The mesh borrows the storage allocation. Supply:
+
+- `vertexCount` and four-byte-aligned `arrayStride`
+- typed-array indices, or a shared `{ index: true }` storage buffer
+- analytic `boundMin` and `boundMax` so culling works before CPU geometry exists
+- `attributeOffsets` for interleaved streams
+
+If the shader consumes a non-canonical format, call `setShaderAttributeFormats` before
+`registerScene`. A common layout is `array<vec4f>` with `arrayStride: 16` and
+`position: "float32x4"`, using `.xyz` for position and `.w` for computed metadata.
+
+### Storage textures and indirect work
+
+Use `createComputeStorageTexture2D` for a sampled 2D output with a stable `Texture2D` facade. Use
+`createComputeStorageTexture` for explicit dimensions, formats, access modes, arrays, or 3D
+textures. The binding declaration must use the same format, access, and view dimension.
+
+Use `createComputeIndirectDispatch` with a storage buffer created using `indirect: true` when the
+GPU produces the next dispatch's workgroup counts. The byte offset must address WebGPU's three
+`u32` dispatch arguments. `setRenderDrawIndirect` provides the equivalent compute-to-render path
+for raw render-shader draws.
+
+### Don't
+
+- Don't call `navigator.gpu.requestAdapter`, `device.createBuffer`, or create your own command
+  encoder.
+- Don't use `automaticLayout` when explicit helpers can describe the bindings; it disables dynamic
+  offsets and gives up Lite's declaration validation.
+- Don't mismatch WGSL access (`read`/`read_write`) with the binding helper.
+- Don't read a storage buffer while a frame encoder is active.
+- Don't forget `vertex: true`, `index: true`, or `indirect: true` for secondary GPU uses.
+- Don't dispose a buffer while a binding set, mesh, or indirect dispatch still uses it.
+
+---
+
+<!-- skills/lite-debugging/SKILL.md -->
+
+# Skill: lite-debugging
+
+> Diagnose Babylon Lite startup and rendering failures - numeric error decoding, uncaptured WebGPU validation errors, device loss and recovery, blank-canvas checks, scene-state inspection, draw-call diagnostics and subsystem debug geometry. Use when a Lite scene renders nothing, throws a
+
+## Debugging Babylon Lite
+
+Debug in layers: startup, scene ownership, registration, GPU validation, then device loss. Babylon
+Lite exposes plain state and focused diagnostic functions rather than the Babylon.js Inspector.
+
+### 1. Decode Lite errors
+
+Lite normally throws compact numeric messages such as `#70`. In production, decode only the caught
+error so the message table stays out of the initial bundle:
+
+```ts
+import { createEngine } from "@babylonjs/lite";
+
+async function main(): Promise<void> {
+    try {
+        const canvas = document.getElementById("renderCanvas") as HTMLCanvasElement;
+        await createEngine(canvas);
+    } catch (error) {
+        const { decodeError } = await import("@babylonjs/lite");
+        console.error(decodeError(error));
+    }
+}
+
+main().catch(console.error);
+```
+
+In development, call `enableErrorDecoding()` once before operations that may throw. It installs a
+global decoder, so later Lite errors already contain full messages. Statically importing either
+`enableErrorDecoding` or `decodeError` pulls the message table into that bundle; prefer the dynamic
+pattern for lean production entry points.
+
+### 2. Capture WebGPU errors
+
+WebGPU may report a bad pipeline or resource use as an uncaptured validation error instead of
+throwing from the call that caused it. Subscribe immediately after engine creation:
+
+```ts
+import { onEngineDeviceLost, onEngineGpuError, type EngineContext } from "@babylonjs/lite";
+
+export function installGpuDiagnostics(engine: EngineContext): () => void {
+    const stopErrors = onEngineGpuError(engine, (error) => {
+        console.error("WebGPU error:", error.message, error);
+    });
+    const stopLoss = onEngineDeviceLost(engine, (info) => {
+        console.error("WebGPU device lost:", info.reason, info.message);
+    });
+    return () => {
+        stopErrors();
+        stopLoss();
+    };
+}
+```
+
+`onEngineGpuError` listens for validation, out-of-memory and internal errors that no error scope
+caught. It follows replacement devices installed by device-loss recovery.
+
+### 3. Recover from device loss
+
+Enable scene recovery early and retain the returned handle:
+
+```ts
+import {
+    enableDeviceLostSceneRecovery,
+    type DeviceLostRecoveryHandle,
+    type EngineContext,
+} from "@babylonjs/lite";
+
+export function enableRecovery(engine: EngineContext): DeviceLostRecoveryHandle {
+    return enableDeviceLostSceneRecovery(engine, {
+        onLost: (info) => console.warn("Device lost", info.reason),
+        onRecovered: () => console.info("Rendering recovered"),
+        onRecoveryFailed: (error) => console.error("Recovery failed", error),
+    });
+}
+```
+
+Recovery is best-effort. Every rendering-context kind registered at loss time needs its matching
+strategy: use `enableDeviceLostSceneRecovery` for scenes,
+`enableDeviceLostSpriteRecovery` for sprite renderers and
+`enableDeviceLostTextRecovery` for text renderers. Call `handle.disable()` during teardown.
+
+`onEngineDeviceLost` observes losses whether or not recovery is enabled. A normal
+`disposeEngine` destroys the device; unsubscribe diagnostics before teardown if that event is not
+useful to your application.
+
+### 4. Diagnose a blank canvas
+
+Check these in order:
+
+1. Confirm `"gpu" in navigator`, then catch and decode `createEngine` failures.
+2. Give the canvas nonzero CSS width and height. Lite sizes its backing store from the CSS size.
+3. Create a camera and pass it to `addToScene`; this makes it `scene.camera`.
+4. Assign a material to every procedural mesh, then pass each mesh to `addToScene`.
+5. Add lights for lit PBR or Standard materials.
+6. Add everything possible before `registerScene`, await it, then await `startEngine`.
+7. Subscribe with `onEngineGpuError`; pipeline validation failures can otherwise look like a
+   silent blank frame.
+8. Inspect plain state: `scene.camera`, `scene.meshes`, `scene.lights`, object `name` fields, and
+   `engine.drawCallCount` after frames begin.
+
+Start from one camera, one hemispheric light and one opaque PBR box. Add loading, shadows,
+post-processing and custom WGSL back one feature at a time.
+
+The complete browser setup in [assets/main.ts](skills/lite-debugging/assets/main.ts) installs error, loss and recovery
+diagnostics around a visible procedural scene.
+
+### 5. Use subsystem diagnostics
+
+- Physics: `createPhysicsViewer` plus `showPhysicsBody` / `showPhysicsConstraint`.
+- Recast navigation: `createDebugNavMeshGeometry`.
+- Navcat: `createNavcatDebugGeometry`.
+- Picking: enable `enableDetailedPicking` only when primitive and interpolated surface details are
+  needed.
+- GPU timing: check `isGpuTimingSupported`, then use `setGpuTimingEnabled` and read
+  `engine.gpuFrameTimeMs`.
+
+Render returned debug geometry yourself and dispose the owning viewer or backend.
+
+### 6. Inspector status
+
+Babylon Lite 1.43.0 exports no Inspector or debug-layer API. Do not import
+`@babylonjs/inspector`, call `scene.debugLayer.show()`, or mix a Babylon.js Inspector scene with
+Lite objects. Use the plain public state and focused diagnostics above. If an interactive Babylon.js
+Inspector is a hard requirement, choose Babylon.js for that project; see `choose-babylon-engine`.
+
+### Don't
+
+- Don't search only for thrown JavaScript exceptions; subscribe to `onEngineGpuError`.
+- Don't ship static error-message imports unintentionally; dynamically import `decodeError` in
+  production error paths.
+- Don't assume device recovery covers sprites or text when only scene recovery was enabled.
+- Don't call `forceWebGpuDeviceLossForTesting` outside controlled recovery tests.
+- Don't use Babylon.js `scene.debugLayer`, `Inspector.Show`, `Engine.LastCreatedScene`, or the
+  `BABYLON` global.
+- Don't debug a complex blank scene all at once. Reduce it to one procedural lit mesh first.
 
 ---
 
@@ -374,3 +1061,1556 @@ the setting applies to the whole bundle.
   that.
 - Don't add objects after `registerScene` and expect it to batch them. Add them before.
 - Don't guess option names. Check the `lite-api-reference` skill.
+
+---
+
+<!-- skills/lite-headless/SKILL.md -->
+
+# Skill: lite-headless
+
+> Run Babylon Lite simulation without WebGPU or a canvas using the null engine - fixed stepping, scene callbacks, deterministic tests, server and worker execution, headless Havok physics, CI assertions and cleanup. Use when simulating in Node, Deno, workers or CI, testing scene logic deterministically, or running physics without rendering.
+
+## Headless simulation with the null engine
+
+Use `createNullEngine` for the simulation half of Babylon Lite without a GPU device, surface or
+canvas. It supports scene updates, `onBeforeRender` callbacks, animation evaluation and Havok
+physics stepping. It does not emulate rendering.
+
+### 1. Create a headless scene
+
+Always disable the default render task:
+
+```ts
+import {
+    createNullEngine,
+    createSceneContext,
+    disposeScene,
+    onBeforeRender,
+    runHeadlessSteps,
+} from "@babylonjs/lite";
+
+async function main(): Promise<void> {
+    const engine = createNullEngine();
+    const scene = createSceneContext(engine, { defaultRenderTask: false });
+    let elapsedMs = 0;
+
+    onBeforeRender(scene, (deltaMs) => {
+        elapsedMs += deltaMs;
+    });
+
+    runHeadlessSteps(engine, scene, 120, 1000 / 60);
+    console.log({ elapsedMs });
+    disposeScene(scene);
+}
+
+main().catch(console.error);
+```
+
+[assets/main.ts](skills/lite-headless/assets/main.ts) is a deterministic assertion-friendly version.
+
+Do not call `registerScene` or `startEngine`. `stepScene` directly runs `scene._update()` after
+setting the engine's current delta; it submits no GPU work.
+
+### 2. Step deterministically
+
+- Use `stepScene(engine, scene, deltaMs)` for one step.
+- Use `runHeadlessSteps(engine, scene, count, deltaMs)` for repeated fixed steps.
+- `deltaMs` is milliseconds. `runHeadlessSteps` defaults to `1000 / 60`.
+- `scene.fixedDeltaMs` overrides the supplied engine delta when it is greater than zero, just as it
+  does in a rendered scene.
+- `onBeforeRender` callbacks receive the effective delta in milliseconds.
+
+Keep test inputs fixed and assert state after an exact number of steps. Avoid wall-clock timers,
+`requestAnimationFrame` and frame-rate-dependent increments.
+
+### 3. Run headless Havok
+
+Initialize `@babylonjs/havok`, create the world with `createHavokWorld`, then step the scene. Havok
+registers its world step as an `onBeforeRender` callback, so `stepScene` advances it naturally.
+
+```ts no-check
+import HavokPhysics from "@babylonjs/havok";
+import {
+    createHavokWorld,
+    createNullEngine,
+    createPhysicsBody,
+    createPhysicsShape,
+    createSceneContext,
+    createTransformNode,
+    disposePhysics,
+    disposeScene,
+    PhysicsMotionType,
+    PhysicsShapeType,
+    runHeadlessSteps,
+    setPhysicsBodyMass,
+    setPhysicsBodyShape,
+} from "@babylonjs/lite";
+
+async function main(): Promise<void> {
+    const engine = createNullEngine();
+    const scene = createSceneContext(engine, { defaultRenderTask: false });
+    const world = createHavokWorld(scene, await HavokPhysics());
+
+    const bodyNode = createTransformNode("falling-box");
+    bodyNode.position.y = 10;
+    const body = createPhysicsBody(world, bodyNode, PhysicsMotionType.DYNAMIC);
+    const shape = createPhysicsShape(world, {
+        type: PhysicsShapeType.BOX,
+        parameters: { extents: { x: 1, y: 1, z: 1 } },
+    });
+    setPhysicsBodyShape(world, body, shape);
+    setPhysicsBodyMass(world, body, 1);
+
+    runHeadlessSteps(engine, scene, 60, 1000 / 60);
+    console.log(bodyNode.position.y);
+
+    disposePhysics(world);
+    disposeScene(scene);
+}
+
+main().catch(console.error);
+```
+
+Use transform nodes with explicit primitive box, sphere, capsule or cylinder shape parameters.
+Mesh and convex-hull colliders require the render-side world-matrix pass and are unsupported by the
+null engine. Procedural mesh factories upload geometry immediately and therefore also require a
+real engine; do not use them to create headless physics nodes.
+
+### 4. Server, worker and CI patterns
+
+- Keep the simulation module free of DOM types and canvas access.
+- Accept serialized inputs, create a fresh engine and scene per isolated test or job, step a known
+  number of times, and return plain data.
+- In a worker, post snapshots only at chosen boundaries rather than on every internal step.
+- For lockstep simulation, use the same `deltaMs`, initial state and deterministic inputs on every
+  participant.
+- When using navigation without rendering, prefer `createNavMeshFromSources`; see
+  `lite-navigation`.
+
+### 5. Cleanup
+
+Call `disposePhysics(world)` for every Havok world before `disposeScene(scene)`. Scene disposal
+clears callbacks and scene-owned state, but does not release Havok native worlds.
+
+Do not call `disposeEngine` on a null engine in this version. Its implementation is for real WebGPU
+engines and destroys a GPU device and unconfigures surfaces that a null engine does not have. A
+null engine owns no GPU resources; dispose its scenes and optional systems instead.
+
+### Don't
+
+- Don't create a canvas, call `createEngine`, or request a WebGPU adapter for simulation-only work.
+- Don't leave `defaultRenderTask` enabled. The default task needs surface and GPU state.
+- Don't call `registerScene`, `startEngine`, `renderFrame`, `captureScreenshot` or
+  `disposeEngine` on a null engine.
+- Don't attach materials or expect pixels, draw calls, screenshots or GPU picking.
+- Don't use mesh or convex-hull Havok colliders headlessly.
+- Don't pass seconds to `stepScene`; its delta is milliseconds.
+
+---
+
+<!-- skills/lite-lights-shadows/SKILL.md -->
+
+# Skill: lite-lights-shadows
+
+> Light Babylon Lite scenes with hemispheric, directional, point, spot, clustered, and rectangular area lights, then add PCF, CSM, or ESM shadows with explicit casters and receivers. Use when choosing a light type, limiting light influence, preparing area lights, configuring shadow maps, fixing missing shadows, or replacing Babylon.js Light and ShadowGenerator patterns.
+
+## Light scenes and cast shadows
+
+Create lights as plain data, configure them, and add them before scene registration. Materials use
+the scene's shared light buffer. Babylon Lite supports 16 ordinary scene lights by default; call
+`setMaxLights(n)` before pipelines compile when more are required.
+
+### Choose a light
+
+| Need | Factory | Important state |
+|---|---|---|
+| Broad ambient sky/ground fill | `createHemisphericLight(direction, intensity)` | `diffuseColor`, `specularColor`, `groundColor` |
+| Sun or other parallel rays | `createDirectionalLight(direction, intensity)` | `direction`, `position`, `diffuse`, `specular` |
+| Bulb emitting in every direction | `createPointLight(position, intensity)` | `position`, `range`, `diffuse`, `specular` |
+| Cone-shaped source | `createSpotLight(position, direction, angle, exponent, intensity)` | Full cone `angle`, edge `exponent`, `range` |
+| Physical rectangular emitter | `createRectAreaLight(position, width, height, intensity)` | `width`, `height`, `diffuse`, `specular` |
+
+Directions are the directions light travels, not vectors pointing back toward the source. Point and
+spot `range` defaults to `Number.MAX_VALUE`. Use `setLightIntensity` and `setLightDiffuseColor` for
+updates that explicitly invalidate the shared light buffer.
+
+Limit a light by object identity with `includedOnlyMeshes` / `excludedMeshes`, or by mesh IDs with
+`includedOnlyMeshIds` / `excludedMeshIds`. An include set takes priority over its matching exclude
+set.
+
+For hundreds of local point or spot lights, use `createClusteredLightContainer`, create clustered
+lights in it, then call `addClusteredLightContainer(scene, container)`. Do not put hundreds of
+ordinary lights in the shared light buffer.
+
+### Add a directional PCF shadow
+
+Shadow setup has four distinct parts:
+
+1. Create and add the light.
+2. Create a generator and assign it to `light.shadowGenerator`.
+3. Supply caster meshes with `setShadowTaskCasterMeshes`.
+4. Set `receiveShadows = true` on receiver meshes and register with
+   `registerSceneWithShadowSupport`.
+
+```ts
+import {
+    addToScene,
+    createDirectionalLight,
+    createEngine,
+    createGround,
+    createPbrMaterial,
+    createPcfDirectionalShadowGenerator,
+    createSceneContext,
+    createSphere,
+    registerSceneWithShadowSupport,
+    setShadowTaskCasterMeshes,
+} from "@babylonjs/lite";
+
+async function main(): Promise<void> {
+    const canvas = document.getElementById("renderCanvas") as HTMLCanvasElement;
+    const engine = await createEngine(canvas);
+    const scene = createSceneContext(engine);
+
+    const light = createDirectionalLight([-1, -2, -1], 1.5);
+    light.position.set(10, 15, 10);
+    addToScene(scene, light);
+
+    const caster = createSphere(engine, { diameter: 2, segments: 24 });
+    caster.position.y = 2;
+    caster.material = createPbrMaterial({ baseColorFactor: [0.8, 0.2, 0.1, 1] });
+    addToScene(scene, caster);
+
+    const receiver = createGround(engine, { width: 20, height: 20 });
+    receiver.material = createPbrMaterial({ baseColorFactor: [0.7, 0.7, 0.7, 1] });
+    receiver.receiveShadows = true;
+    addToScene(scene, receiver);
+
+    const shadow = createPcfDirectionalShadowGenerator(engine, light, { mapSize: 1024 });
+    light.shadowGenerator = shadow;
+    setShadowTaskCasterMeshes(shadow, [caster]);
+
+    await registerSceneWithShadowSupport(scene);
+}
+
+main().catch(console.error);
+```
+
+Do not add the generator separately. The shadow task discovers it through the light.
+
+### Choose a shadow technique
+
+- `createPcfDirectionalShadowGenerator`: one orthographic map fitted to directional-light caster
+  bounds, sampled with PCF. Use for compact scenes.
+- `createCsmDirectionalShadowGenerator`: up to four camera-frustum cascades (four by default), each
+  sampled with PCF. Use for large outdoor views. Tune `shadowMaxZ`, `lambda`,
+  `cascadeBlendPercentage`, and optional stabilization.
+- `createEsmDirectionalShadowGenerator`: exponential shadow map with blur controls. Use when the ESM
+  look and blur are desired.
+- `createPcfSpotlightShadowGenerator`: perspective shadow map derived from the spot cone. Its default
+  map size is 512; directional PCF defaults to 1024.
+
+Common options include `mapSize`, `bias`, `darkness`, and `forceRefreshEveryFrame`. Start with
+defaults and change bias only to address acne or detached shadows. Directional PCF and ESM use
+`orthoMinZ` / `orthoMaxZ`; spotlight PCF uses `near` / `far`.
+
+Call `setShadowTaskCasterMeshes` again after replacing the caster list or changing a caster material
+that affects its shadow view. Runtime preparation is asynchronous; use `whenShadowGeneratorReady`
+when application state must wait for a newly supplied caster set. Use
+`setShadowGeneratorEnabled(generator, false)` to pause generation without discarding resources.
+
+For animated deformations, call `enableSkeletonShadows(generator)` or
+`enableMorphTargetShadows(generator)` so shadow bounds follow the live skeleton or morph targets.
+For CSM only, `setShadowCasterMaxCascade(mesh, n)` can keep small casters out of distant cascade
+layers; re-supply the caster list after changing the cap.
+
+### Use rectangular area lights
+
+Area lights illuminate from their local **-Z** side across their local X/Y rectangle. Width and
+height are full local dimensions; transforms and parent transforms affect the emitter. Add a
+separate emissive panel mesh when the source itself should be visible.
+
+```ts no-check
+const area = createRectAreaLight([0, 4, 2], 4, 2, 3);
+area.diffuse = [1, 0.7, 0.4];
+area.specular = [1, 0.7, 0.4];
+area.rotation.x = Math.PI / 4;
+addToScene(scene, area);
+
+await enableRectAreaLights(scene);
+await registerScene(scene);
+```
+
+Always await `enableRectAreaLights(scene)` before registration. It prepares LTC data and installs
+PBR and Standard material support. Rectangular area lights do not support shadows, and lit Node
+Material graphs are not supported with them.
+
+For image-based emission, load a color texture, pass it through
+`processAreaLightTexture(engine, source)`, assign the processed result to
+`area.emissionTexture`, then enable area lights. Do not assign an ordinary unprocessed texture.
+
+The complete procedural shadow example is in [assets/main.ts](skills/lite-lights-shadows/assets/main.ts).
+
+### Diagnose missing shadows
+
+- Confirm the light is added and owns the same generator passed to `setShadowTaskCasterMeshes`.
+- Confirm every caster is in the supplied array.
+- Confirm receivers have `receiveShadows = true`.
+- Use `registerSceneWithShadowSupport`, not ordinary `registerScene`.
+- Keep the light direction, position, caster bounds, and projection near/far range consistent.
+- For skinned or morphed casters, enable the matching deformation shadow support.
+
+### Don't
+
+- Don't construct Babylon.js `ShadowGenerator`, `CascadedShadowGenerator`, or light classes.
+- Don't call ordinary `registerScene` for a scene that generates shadow maps.
+- Don't expect `receiveShadows` to make a mesh cast; casters are supplied explicitly.
+- Don't add a shadow generator separately from its light.
+- Don't attach a shadow generator to a rectangular area light.
+- Don't call `enableRectAreaLights` after registration and expect existing pipelines to change
+  without preparing and rebuilding the scene.
+
+---
+
+<!-- skills/lite-materials/SKILL.md -->
+
+# Skill: lite-materials
+
+> Build Babylon Lite materials and textures with PBR metallic-roughness, Standard lighting, image textures, UV transforms, transparency, alpha cutouts, emissive surfaces, and PBR extensions such as clearcoat, sheen, anisotropy, iridescence, transmission, subsurface, dispersion and unlit. Use when styling Lite meshes, loading or generating textures, matching glTF materials, adding glass or coated surfaces, or changing material state at runtime.
+
+## Materials and textures
+
+Use `createPbrMaterial` for physically based surfaces and glTF-style metallic-roughness
+workflows. Use `createStandardMaterial` for the simpler diffuse/specular model. Assign the returned
+plain object to `mesh.material` before adding the mesh and registering the scene.
+
+See [assets/main.ts](skills/lite-materials/assets/main.ts) for a procedural PBR and Standard material scene.
+
+### Choose the material family
+
+#### PBR metallic-roughness
+
+```ts
+import { createPbrMaterial } from "@babylonjs/lite";
+
+export const paintedMetal = createPbrMaterial({
+    baseColorFactor: [0.65, 0.04, 0.02, 1],
+    metallicFactor: 0.85,
+    roughnessFactor: 0.22,
+    doubleSided: false,
+});
+```
+
+Important PBR fields:
+
+- `baseColorFactor`: linear RGBA, default `[1, 1, 1, 1]`.
+- `baseColorTexture`: color texture multiplied by the factor.
+- `metallicFactor` and `roughnessFactor`: default to `1`.
+- `ormTexture`: packed occlusion/roughness/metallic texture, with R/G/B channels respectively.
+- `normalTexture` and `normalTextureScale`.
+- `emissiveTexture`; set its linear RGB multiplier with `setPbrEmissive`.
+- `alpha`, `alphaBlend`, and `doubleSided`.
+- `environmentIntensity` and `directIntensity`.
+
+PBR looks best with image-based lighting. Load it before `registerScene` using the appropriate
+environment function from `lite-asset-loading`.
+
+#### Standard diffuse/specular
+
+`createStandardMaterial()` returns Babylon defaults, including white diffuse/specular,
+`specularPower: 64`, `alpha: 1`, back-face culling, and lighting enabled.
+
+```ts
+import { createStandardMaterial } from "@babylonjs/lite";
+
+export const blueGloss = createStandardMaterial();
+blueGloss.diffuseColor = [0.12, 0.45, 0.9];
+blueGloss.specularColor = [0.2, 0.2, 0.2];
+blueGloss.specularPower = 32;
+blueGloss.emissiveColor = [0.01, 0.02, 0.04];
+blueGloss.backFaceCulling = true;
+```
+
+Assign the diffuse image directly to `diffuseTexture`. Use the dedicated setters for optional
+Standard slots because they install the corresponding tree-shakeable shader feature:
+
+- `setStandardBumpTexture`
+- `setStandardSpecularTexture`
+- `setStandardAmbientTexture`
+- `setStandardEmissiveTexture`
+- `setStandardLightmapTexture`
+- `setStandardOpacityTexture`
+- `setStandardReflectionTexture` or `setStandardReflectionCubeTexture`
+
+Set those slots before `registerScene`.
+
+### Load textures correctly
+
+`loadTexture2D(engine, url, options)` caches by device, URL and options. It generates mipmaps by
+default, uses repeat addressing, linear filtering, flips Y on upload, and treats texels as linear
+unless `srgb: true`.
+
+```ts
+import { createPbrMaterial, loadTexture2D, type EngineContext, type PbrMaterialProps } from "@babylonjs/lite";
+
+export async function buildTexturedMaterial(engine: EngineContext): Promise<PbrMaterialProps> {
+    const albedo = await loadTexture2D(engine, "/textures/base-color.png", { srgb: true });
+    const orm = await loadTexture2D(engine, "/textures/orm.png", { srgb: false });
+    const normal = await loadTexture2D(engine, "/textures/normal.png", { srgb: false });
+    return createPbrMaterial({
+        baseColorTexture: albedo,
+        ormTexture: orm,
+        normalTexture: normal,
+    });
+}
+```
+
+Use sRGB only for color-authored data such as base color. Keep normal, ORM, height, lightmap and
+other data textures linear.
+
+For generated content, use `createTexture2DFromPixels`, `createSolidTexture2D` or
+`createDynamicTexture`. Update a dynamic texture with `updateDynamicTexture`.
+
+### UV transforms
+
+Texture wrappers carry `uScale`, `vScale`, `uOffset`, `vOffset` and `uAng`. Enable the material
+path before registration, then change a wrapper through `setTextureTransform`.
+
+```ts
+import { createPbrMaterial, enableMaterialUvTransform, setTextureTransform } from "@babylonjs/lite";
+
+async function main(): Promise<void> {
+    const material = createPbrMaterial();
+    enableMaterialUvTransform(material);
+    if (material.baseColorTexture) {
+        setTextureTransform(material.baseColorTexture, {
+            uScale: 4,
+            vScale: 4,
+            uOffset: 0,
+            vOffset: 0,
+            uAng: 0,
+        });
+    }
+}
+
+main().catch(console.error);
+```
+
+`loadTexture2D` may return a cached wrapper. When the same image needs different transforms at
+different use sites, create a separate wrapper with `cloneTexture2D`.
+
+### Alpha and transparency
+
+- **PBR blend:** set `alphaBlend: true`; use `alpha` and base-color alpha to control opacity.
+- **PBR cutout:** call `setPbrAlphaCutoff(material, cutoff)` before registration.
+- **Standard blend:** set `material.alpha < 1`, or assign an opacity texture with
+  `setStandardOpacityTexture`.
+- **Standard cutout:** set `material.alphaCutOff > 0`.
+- Use `setAlphaToCoverage(material, true)` for MSAA cutout foliage when sample coverage is
+  preferable to hard edges.
+
+Transparent draws are sorted and issued directly. Opaque draws can use cached render bundles, so do
+not make an opaque material transparent accidentally.
+
+### Add PBR extensions before registration
+
+Every setter below installs only the feature it needs. Call it before the scene is built.
+
+```ts
+import {
+    createPbrMaterial,
+    setPbrAnisotropy,
+    setPbrClearCoat,
+    setPbrIridescence,
+    setPbrSheen,
+    setPbrSubsurface,
+    setPbrTransmission,
+} from "@babylonjs/lite";
+
+async function main(): Promise<void> {
+    const material = createPbrMaterial({
+        baseColorFactor: [0.25, 0.35, 0.8, 1],
+        metallicFactor: 0,
+        roughnessFactor: 0.25,
+    });
+
+    setPbrClearCoat(material, { isEnabled: true, intensity: 1, roughness: 0.08 });
+    setPbrSheen(material, { isEnabled: true, color: [0.8, 0.15, 0.1], roughness: 0.4 });
+    setPbrAnisotropy(material, { isEnabled: true, intensity: 0.7, direction: [1, 0] });
+    setPbrIridescence(material, {
+        isEnabled: true,
+        intensity: 0.6,
+        minimumThickness: 100,
+        maximumThickness: 400,
+    });
+
+    // Set volume data first: setPbrTransmission augments the same subsurface object.
+    setPbrSubsurface(material, {
+        thickness: { min: 0, max: 0.4 },
+        tint: { color: [0.85, 0.95, 1], atDistance: 1.5 },
+    });
+    setPbrTransmission(material, { intensity: 0.85, indexOfRefraction: 1.5 });
+}
+
+main().catch(console.error);
+```
+
+Other opt-in setters include `setPbrMetallicReflectance`, `setPbrDispersion`,
+`setPbrParallaxOcclusion`, `setPbrLightmap`, `setPbrEnvironment`, `setPbrSkybox`,
+`setPbrUnlit` and `setShadowOnly`. Transmission engages only when its intensity is greater than
+zero and causes the renderer to capture opaque scene color for refraction.
+
+### Change a live material
+
+- For scalar or vector values that do not change pipeline or bindings, mutate the value and call
+  `markMaterialUboDirty(material)`.
+- After texture, sampler, culling, bind-group-layout or shader-feature changes, call
+  `await rebuildMaterial(scene, material)`.
+- For a custom plugin signature change, call `await reconcileMaterialPlugins(scene, material)`.
+
+Use `enableMaterialPlugins(scene)` before `registerScene` when attaching `material.plugins`.
+For plugin WGSL and node materials, use `lite-wgsl-shaders`.
+
+### Don't
+
+- Don't use `new PBRMaterial`, `new StandardMaterial`, `Texture`, `Color3` or the `BABYLON` global.
+- Don't assign an ORM or normal map with `srgb: true`.
+- Don't set PBR extension internals such as `_clearCoat` or `_subsurface`; use the public setters.
+- Don't call an extension setter after registration without rebuilding the affected material.
+- Don't overwrite subsurface data by calling `setPbrSubsurface` after `setPbrTransmission`; set the
+  thickness/tint first, then transmission.
+- Don't mutate one cached texture wrapper to give different meshes different UV transforms; clone
+  the wrapper.
+
+---
+
+<!-- skills/lite-navigation/SKILL.md -->
+
+# Skill: lite-navigation
+
+> Build and query navigation in Babylon Lite with Recast or Navcat - procedural navmeshes, paths, snapping, crowds, dynamic obstacles, off-mesh connections, deterministic random points, offline Navcat generation and cleanup. Use when adding AI pathfinding, walkable surfaces, crowd agents, obstacle avoidance, server-side route queries, or baked navigation assets.
+
+## Navigation with Recast and Navcat
+
+Choose one backend per navigation dataset:
+
+- **Recast** builds a navmesh at runtime, supports crowds and tile-cache obstacles, and lazily loads
+  its bundled WASM through `createNavigationPluginAsync`.
+- **Navcat** loads an owned, versioned JSON navmesh for query-only runtime use. Generate the JSON
+  ahead of time with `generateNavcatMesh`; ordinary query bundles do not load its generator.
+
+### 1. Build a Recast navmesh
+
+Build from visible Lite meshes with `createNavMesh`, or from caller-owned CPU geometry with
+`createNavMeshFromSources`. The latter works without a render scene and avoids creating hidden GPU
+meshes. [assets/main.ts](skills/lite-navigation/assets/main.ts) demonstrates a procedural square.
+
+```ts
+import {
+    computePath,
+    createNavigationPluginAsync,
+    createNavMeshFromSources,
+    disposeNavigationPlugin,
+} from "@babylonjs/lite";
+
+async function main(): Promise<void> {
+    const nav = await createNavigationPluginAsync();
+    try {
+        createNavMeshFromSources(
+            nav,
+            [{
+                positions: [-5, 0, -5, 5, 0, -5, 5, 0, 5, -5, 0, 5],
+                indices: [0, 1, 2, 0, 2, 3],
+            }],
+            {
+                cs: 0.2,
+                ch: 0.1,
+                walkableSlopeAngle: 45,
+                walkableHeight: 1.8,
+                walkableClimb: 0.4,
+                walkableRadius: 0.3,
+            },
+        );
+        console.log(computePath(nav, { x: -4, y: 0, z: -4 }, { x: 4, y: 0, z: 4 }));
+    } finally {
+        disposeNavigationPlugin(nav);
+    }
+}
+
+main().catch(console.error);
+```
+
+By default, mesh and source index winding is reversed for Lite's left-handed coordinates. Set
+`doNotReverseIndices: true` only when the input is already right-handed with the required winding.
+For visible meshes, `createNavMesh` uses their CPU positions, indices and current `worldMatrix`.
+
+Use `tileSize` for a tiled navmesh. Set `maxObstacles > 0` to build a tile cache; the implementation
+defaults its tile size to `32` and expected layers per tile to `1` when those are omitted.
+
+### 2. Query Recast safely
+
+- Use `findClosestPointWithin(position, halfExtents)` when snapping can fail. It returns `null`.
+- Use `computePath` for a snapped path. It returns an empty array when path computation fails.
+- Use `raycast` for Babylon.js Addons parity: `hit` is true only for a wall strictly between the
+  endpoints.
+- Use `navRayBlocked` when movement must fail closed. It returns true for an unresolved start,
+  a wall at the origin, or any result that does not prove the whole segment is clear.
+- Use `findRandomPoint` or `findRandomPointAroundCircle`. Call `setNavigationRandomSeed` when the
+  random sequence must be reproducible.
+
+`getClosestPoint` uses a fixed one-unit search box and does not expose query failure. Prefer
+`findClosestPointWithin` when the input may be far from the navmesh.
+
+### 3. Crowds and obstacles
+
+Crowds are explicit and deterministic; they are not connected to the scene render loop.
+
+```ts
+import {
+    addAgent,
+    agentGoto,
+    createNavCrowd,
+    getAgentPosition,
+    updateNavCrowd,
+    type NavigationPlugin,
+} from "@babylonjs/lite";
+
+export function createWalker(nav: NavigationPlugin) {
+    const crowd = createNavCrowd(nav, 32, 0.6);
+    const index = addAgent(crowd, { x: 0, y: 0, z: 0 }, {
+        radius: 0.3,
+        height: 1.8,
+        maxAcceleration: 8,
+        maxSpeed: 3,
+        collisionQueryRange: 1.2,
+        pathOptimizationRange: 3,
+        separationWeight: 1,
+    });
+    agentGoto(crowd, index, { x: 8, y: 0, z: 2 });
+    updateNavCrowd(crowd, 1 / 60);
+    return getAgentPosition(crowd, index);
+}
+```
+
+Call `updateNavCrowd(crowd, dt)` with **seconds**, then copy `getAgentPosition` into the visible
+character node. For runtime obstacles, build with `maxObstacles > 0`, then use `addBoxObstacle` or
+`addCylinderObstacle`. Remove the returned handle with `removeObstacle`. These calls fully update
+the tile cache before returning.
+
+Supply `offMeshConnections` in `NavMeshParameters` to bake jump, teleport or ladder links.
+
+### 4. Generate and query Navcat
+
+Navcat generation expects right-handed, counter-clockwise geometry. For Lite meshes,
+`extractNavcatGeometry` transforms supported static triangle meshes into that representation.
+
+```ts
+import {
+    createNavcatManager,
+    disposeNavcatManager,
+    findNavcatNearestPoly,
+    findNavcatPath,
+    generateNavcatMesh,
+    type NavcatGeometry,
+} from "@babylonjs/lite";
+
+async function main(): Promise<void> {
+    const geometry: NavcatGeometry = {
+        positions: new Float64Array([-5, 0, 5, 5, 0, 5, 5, 0, -5, -5, 0, -5]),
+        indices: new Uint32Array([0, 1, 2, 0, 2, 3]),
+    };
+    const json = await generateNavcatMesh(geometry);
+    const manager = await createNavcatManager(json);
+    try {
+        const start = findNavcatNearestPoly(manager, { x: -4, y: 0, z: -4 });
+        if (!start.success) return;
+        const path = findNavcatPath(manager, start.location.position, { x: 4, y: 0, z: 4 });
+        if (path.success) console.log(path.complete, path.points);
+    } finally {
+        disposeNavcatManager(manager);
+    }
+}
+
+main().catch(console.error);
+```
+
+A Navcat path may be partial: require both `success` and `complete` before treating the destination
+as reachable. Locations are owned by their manager and graph revision; reacquire them after
+`replaceNavcatMesh`. Use `moveAlongNavcatSurface` for constrained movement and `raycastNavcat` for
+surface traversal. Add explicit links with `addNavcatConnection`.
+
+### 5. Debug and dispose
+
+- Recast: call `createDebugNavMeshGeometry`; render the returned positions, normals and indices
+  yourself.
+- Navcat: call `createNavcatDebugGeometry`; its CPU arrays are caller-owned.
+- Always call `disposeNavigationPlugin` before rebuilding or dropping Recast; its native query,
+  navmesh and tile-cache objects are not reclaimed by JavaScript garbage collection.
+- Call `disposeNavcatManager` for Navcat. It is idempotent; later queries throw.
+
+### Don't
+
+- Don't use Babylon.js `RecastJSPlugin`, `NavigationPlugin`, `Crowd` classes or `scene.navigation`.
+- Don't call crowd updates with milliseconds; `updateNavCrowd` takes seconds.
+- Don't add dynamic obstacles to a solo or plain tiled navmesh. Build with `maxObstacles > 0`.
+- Don't assume `getClosestPoint` signals a miss; use `findClosestPointWithin`.
+- Don't treat `findNavcatPath(...).success` as proof that the whole destination was reached; check
+  `complete`.
+- Don't mix Recast obstacle/crowd handles with a Navcat manager.
+
+---
+
+<!-- skills/lite-performance/SKILL.md -->
+
+# Skill: lite-performance
+
+> Optimize and profile Babylon Lite scenes with thin instances, fixed-capacity instance pools, GPU frustum culling and LOD partners, automatic opaque render bundles, draw-call counts, GPU frame timing, per-task timings, overdraw probes, pixel-ratio controls and tree-shakable imports. Use when rendering many copies, reducing draw calls, diagnosing frame cost, avoiding bundle invalidation, tuning culling, or shrinking a Lite production bundle.
+
+## Performance
+
+Measure first. Reduce draw calls with thin instances, keep opaque render bundles reusable, and use
+GPU timing only while profiling. [assets/main.ts](skills/lite-performance/assets/main.ts) renders a procedural thin-instance
+grid, enables GPU culling and displays draw-call and GPU-frame timing.
+
+### Render many copies with thin instances
+
+Build one mesh and material, then store one 4×4 world matrix per instance.
+
+```ts
+import { composeMat4, setThinInstances, type Mesh } from "@babylonjs/lite";
+
+export function fillInstanceGrid(mesh: Mesh): void {
+    const count = 1000;
+    const matrices = new Float32Array(count * 16);
+    for (let i = 0; i < count; i++) {
+        const x = (i % 40) - 20;
+        const z = Math.floor(i / 40) - 12;
+        matrices.set(composeMat4(x, 0, z, 0, 0, 0, 1, 1, 1, 1), i * 16);
+    }
+    setThinInstances(mesh, matrices, count);
+}
+```
+
+Thin instances share the prototype mesh's geometry and material. Lite has no `InstancedMesh`.
+
+Choose updates by workload:
+
+- `setThinInstanceMatrix(mesh, index, matrix)` updates one matrix and marks only that span dirty.
+- `setThinInstanceColor` updates one color after initializing colors with
+  `setThinInstanceColors`.
+- `flushThinInstances(mesh)` marks all active matrices dirty after direct writes to the retained
+  matrix array.
+- `addThinInstance` and `removeThinInstance` are convenient for infrequent structural changes;
+  removal swap-fills from the last instance.
+
+### Keep a fixed-capacity pool
+
+Preallocate once with `setThinInstances(mesh, matrices, capacity)`. For a changing active count:
+
+1. Call `enableThinInstanceDynamicDrawCount(mesh)` before registration so warm-up creates stable
+   indirect draw arguments.
+2. Keep using the same matrix array.
+3. Use `setThinInstanceCount(mesh, activeCount)` when the exposed matrix range changed.
+4. Use `setThinInstanceDrawCount(mesh, activeCount)` only after the initial full GPU sync when no
+   matrix or color data changed.
+
+`setThinInstanceCount` retains capacity and avoids replacing the GPU buffer. Repeated
+`setThinInstances` calls can replace the buffer and invalidate cached render/shadow bundles.
+
+### Enable GPU culling when the pool is large
+
+Call `enableThinInstanceGpuCulling(mesh)` after creating instances and before `registerScene`.
+The feature is opt-in and its compute implementation is dynamically loaded only when used. Each
+render task owns compacted visible matrices and indirect draw arguments, so cameras do not overwrite
+one another.
+
+The culler uses a sphere derived from prototype bounds. If vertex shader displacement can exceed the
+authored bounds, call `setThinInstanceCullBoundsPad(mesh, maximumWorldDisplacement)` instead of
+disabling culling.
+
+For distance LOD:
+
+1. Give both the full and low-detail meshes compatible thin-instance arrays.
+2. Enable culling on the full mesh.
+3. Call `setThinInstanceLodPartner(fullMesh, lodMesh, { distance, band? })` before registration.
+
+The culler places visible near instances in the full mesh bucket and visible far instances in the
+LOD bucket. `band` adds deterministic threshold dithering.
+
+### Preserve render bundles
+
+Lite records opaque mesh bindings into `GPURenderBundle`s automatically and replays them in the main
+render pass. There is no public “enable render bundles” switch. Transparent bindings are sorted and
+drawn directly instead.
+
+Prefer public mutation functions that manage invalidation:
+
+- `setMeshVisible` avoids an invalidation when visibility did not actually change.
+- `setThinInstanceCount` promotes count changes to stable indirect arguments.
+- `rebuildMaterial` handles material binding/pipeline changes.
+- `invalidateRenderBundles(engine)` forces every cached render and shadow bundle to re-record on the
+  next frame; reserve it for custom state changes not covered by a public setter.
+
+Do not call `invalidateRenderBundles` every frame.
+
+### Read frame stats
+
+After each frame:
+
+- `engine.drawCallCount` is the number of GPU draw calls in the latest `renderFrame`, summed across
+  the selected surfaces.
+- `engine.gpuFrameTimeMs` is the latest asynchronously read GPU interval after timing is enabled.
+
+```ts
+import { isGpuTimingSupported, setGpuTimingEnabled, type EngineContext } from "@babylonjs/lite";
+
+export function enableProfiler(engine: EngineContext): void {
+    if (isGpuTimingSupported(engine)) {
+        setGpuTimingEnabled(engine, true);
+    }
+    console.log(engine.drawCallCount, engine.gpuFrameTimeMs);
+}
+```
+
+GPU timing requires WebGPU `timestamp-query`; otherwise enabling is a no-op and
+`gpuFrameTimeMs` remains zero. Readback runs a frame or two behind and does not stall rendering. The
+reported interval includes all frame commands plus the profiler's marker dispatches, not CPU time.
+Disable it with `setGpuTimingEnabled(engine, false)` after profiling.
+
+For frame-graph detail:
+
+- Check `isRenderTaskGpuTimingSupported`.
+- Await `setRenderTaskGpuTimingEnabled(engine, true)`.
+- Read `getRenderTaskGpuTimings(engine)` on later frames.
+- Treat task intervals as potentially overlapping; use `totalDurationMs`, not the sum of task
+  durations.
+- `measureRenderTaskOverdrawCost(engine, task, { repeats? })` diagnoses one task after it has rendered
+  at least once.
+
+Both detailed timing and the overdraw probe load their implementations lazily.
+
+### Control resolution cost
+
+- Pass `maxDevicePixelRatio` to `createEngine`, or change `surface.maxDevicePixelRatio`, to cap
+  high-DPI fill cost.
+- Use `enableSurfaceResizeObserver(surface)` to avoid the per-frame layout read used by automatic
+  resize.
+- Choose `msaaSamples: 1` when 4× MSAA cost is not justified.
+
+### Keep bundles small
+
+- Import only used names from the single `@babylonjs/lite` entry point; never deep-import.
+- Keep optional features opt-in. GPU culling, GPU timers, task profiling, overdraw diagnostics,
+  decoder features and many material extensions are loaded or registered only when their public
+  function is called.
+- Avoid statically importing `decodeError` or `enableErrorDecoding` in a lean production entry.
+  Dynamically import `decodeError` in the error path.
+- Measure the production build, not the development module graph. If the bundler supports splitting,
+  compare split and non-split output because Lite's optional dynamic features become separate chunks.
+
+### Don't
+
+- Don't create hundreds of duplicate meshes when they can share geometry and material through thin
+  instances.
+- Don't use `InstancedMesh`, `thinInstanceSetBuffer` or Babylon.js mesh methods.
+- Don't enable GPU culling before `setThinInstances` or after registration.
+- Don't replace the thin-instance matrix array every frame.
+- Don't use `setThinInstanceDrawCount` before the pool has completed its initial GPU synchronization.
+- Don't toggle raw `mesh.visible` when `setMeshVisible` should manage bundle invalidation.
+- Don't sum per-task GPU durations and call the result frame time.
+- Don't add a render-bundle toggle; opaque bundling is automatic.
+
+---
+
+<!-- skills/lite-physics/SKILL.md -->
+
+# Skill: lite-physics
+
+> Add Havok rigid-body physics to Babylon Lite - worlds, primitive colliders, aggregates, motion types, impulses, collisions, triggers, raycasts, constraints, character controllers, debug viewing and cleanup. Use when adding gravity, falling or bouncing objects, collision queries, trigger volumes, physical characters, joints, or deterministic physics to a Babylon Lite scene.
+
+## Physics with Havok
+
+Use Babylon Lite's standalone Physics V2 functions with the optional `@babylonjs/havok` peer.
+Keep rendering and physics objects separate: a mesh is the visible scene node, while a
+`PhysicsBody` and `PhysicsShape` are handles owned by a `PhysicsWorld`.
+
+### 1. Install and initialize Havok
+
+Install the peer beside the pinned Lite package:
+
+```bash
+npm install --save-exact @babylonjs/lite @babylonjs/havok
+```
+
+Load the WASM module yourself, then pass it to `createHavokWorld`. The world registers its physics
+step in the scene's `onBeforeRender` update list. Gravity defaults to `{ x: 0, y: -9.81, z: 0 }`.
+
+```ts no-check
+import HavokPhysics from "@babylonjs/havok";
+import {
+    addToScene,
+    createBox,
+    createEngine,
+    createHavokWorld,
+    createPbrMaterial,
+    createPhysicsAggregate,
+    createSceneContext,
+    createSphere,
+    PhysicsShapeType,
+    registerScene,
+    startEngine,
+} from "@babylonjs/lite";
+
+async function main(): Promise<void> {
+    const canvas = document.getElementById("renderCanvas") as HTMLCanvasElement;
+    const engine = await createEngine(canvas);
+    const scene = createSceneContext(engine);
+    const hknp = await HavokPhysics({ locateFile: () => "/HavokPhysics.wasm" });
+    const world = createHavokWorld(scene, hknp);
+
+    const floor = createBox(engine, { width: 8, height: 0.5, depth: 8 });
+    floor.position.y = -0.25;
+    floor.material = createPbrMaterial({ baseColorFactor: [0.25, 0.3, 0.35, 1] });
+    addToScene(scene, floor);
+    createPhysicsAggregate(world, floor, PhysicsShapeType.BOX, { mass: 0, friction: 0.8 });
+
+    const ball = createSphere(engine, { diameter: 1, segments: 24 });
+    ball.position.y = 4;
+    ball.material = createPbrMaterial({ baseColorFactor: [0.9, 0.2, 0.1, 1] });
+    addToScene(scene, ball);
+    createPhysicsAggregate(world, ball, PhysicsShapeType.SPHERE, {
+        mass: 1,
+        friction: 0.4,
+        restitution: 0.7,
+    });
+
+    // Add a camera and light as described by `lite-getting-started`.
+    await registerScene(scene);
+    await startEngine(engine);
+}
+
+main().catch(console.error);
+```
+
+The complete reusable scene builder in [assets/main.ts](skills/lite-physics/assets/main.ts) avoids importing the
+optional peer by accepting the initialized Havok module as a parameter.
+
+### 2. Choose bodies and shapes
+
+Use `createPhysicsAggregate` for the common mesh case. It creates the body, shape, material and mass:
+
+- `mass: 0` creates a `PhysicsMotionType.STATIC` body.
+- `mass > 0` creates a `PhysicsMotionType.DYNAMIC` body.
+- `PhysicsShapeType.SPHERE`, `BOX`, `CAPSULE` and `CYLINDER` can derive dimensions from the mesh
+  bounds and scaling. Override with `radius`, `extents`, `pointA`, `pointB`, `center` or `rotation`.
+- `friction` and `restitution` both default to `0.2`.
+- Set `startAsleep` to create a sleeping body.
+
+For explicit control, create and connect the parts yourself:
+
+```ts
+import {
+    createPhysicsBody,
+    createPhysicsShape,
+    PhysicsMotionType,
+    PhysicsShapeType,
+    setPhysicsBodyMass,
+    setPhysicsBodyShape,
+    setPhysicsShapeMaterial,
+    type Mesh,
+    type PhysicsWorld,
+} from "@babylonjs/lite";
+
+export function createDynamicBox(world: PhysicsWorld, mesh: Mesh) {
+    const body = createPhysicsBody(world, mesh, PhysicsMotionType.DYNAMIC);
+    const shape = createPhysicsShape(world, {
+        type: PhysicsShapeType.BOX,
+        parameters: { extents: { x: 1, y: 1, z: 1 } },
+    });
+    setPhysicsBodyShape(world, body, shape);
+    setPhysicsShapeMaterial(world, shape, 0.5, 0.1);
+    setPhysicsBodyMass(world, body, 2);
+    return { body, shape };
+}
+```
+
+Use `PhysicsMotionType.ANIMATED` for a kinematic body driven by its scene node. Dynamic bodies copy
+their simulated transform back to their node after each step. For a moved static or dynamic node,
+use `setPhysicsBodyTransform`, or explicitly configure pre-step synchronization with
+`setPhysicsBodyPrestepType`.
+
+### 3. Drive and query the simulation
+
+- Apply one-shot momentum with `applyPhysicsImpulse`, or set velocity with
+  `setPhysicsBodyLinearVelocity` / `setPhysicsBodyAngularVelocity`.
+- Apply a force for one effective physics step with `applyPhysicsBodyForce`.
+- Fix the world timestep with `setPhysicsTimestep(world, 1 / 60)` in seconds, or
+  `setPhysicsTimestepMs(world, 1000 / 60)` in milliseconds. Pass `0` to use frame delta.
+- Run post-integration logic with `onPhysicsAfterStep`; its timestep argument is seconds.
+- Call `physicsRaycast` only after at least one physics step so the broadphase exists.
+- Use `shapeCast` for swept-volume hits and `shapeProximity` for closest-body queries.
+
+### 4. Collision and trigger events
+
+Collision reporting is opt-in per body:
+
+```ts
+import {
+    onPhysicsCollision,
+    setPhysicsBodyCollisionEventsEnabled,
+    type PhysicsBody,
+    type PhysicsWorld,
+} from "@babylonjs/lite";
+
+export function logCollisions(world: PhysicsWorld, body: PhysicsBody): void {
+    setPhysicsBodyCollisionEventsEnabled(world, body, true);
+    onPhysicsCollision(world, (event) => {
+        if (event.collider === body || event.collidedAgainst === body) {
+            console.log(event.type, event.point, event.normal, event.impulse);
+        }
+    });
+}
+```
+
+For a trigger volume, call `setPhysicsShapeIsTrigger(world, shape, true)` and subscribe with
+`onPhysicsTrigger` or `onPhysicsTriggerBodies`. Both trigger functions return an unsubscribe
+function. Collision phases are `STARTED`, `CONTINUED`, `FINISHED`; trigger phases are `ENTERED`,
+`EXITED`.
+
+### 5. Constraints and characters
+
+Create joints with `createPhysicsConstraint`. Choose a `PhysicsConstraintType` and provide pivots
+and axes in each body's local space. Release a joint with `releasePhysicsConstraint`.
+
+Create a capsule-based character with `createPhysicsCharacterController`. Per physics step:
+
+1. Call `checkSupport`.
+2. Choose a desired velocity, optionally with `calculateMovement`.
+3. Call `integrate`, or call `moveWithCollisions` with a displacement.
+4. Read `getPosition()` and update the visible character node.
+
+Use `setShapeOptions` for crouching without recreating the controller. Call `dispose()` when done.
+
+### 6. Debug and dispose
+
+In a rendered scene, use `createPhysicsViewer`, then `showPhysicsBody` or
+`showPhysicsConstraint`. Dispose the viewer with `disposePhysicsViewer`.
+
+Call `disposePhysics(world)` before disposing the scene. Scene disposal only clears its world
+discovery list; it does not release Havok worlds. If removing parts individually, call
+`removePhysicsBody`, then `releasePhysicsShape` once no body references that shape.
+
+### Don't
+
+- Don't use Babylon.js `PhysicsAggregate`, `HavokPlugin`, `PhysicsImpostor` or `scene.enablePhysics`.
+- Don't expect `@babylonjs/lite` to load Havok WASM; initialize `@babylonjs/havok` yourself.
+- Don't use a mesh or convex-hull collider in a null-engine simulation; those require render-side
+  world matrices. Use explicit primitive shapes.
+- Don't expect collisions without `setPhysicsBodyCollisionEventsEnabled`, or triggers without
+  `setPhysicsShapeIsTrigger`.
+- Don't pass milliseconds to `setPhysicsTimestep`; use seconds there or call
+  `setPhysicsTimestepMs`.
+- Don't drop a world reference and assume WASM memory is reclaimed. Call `disposePhysics`.
+
+---
+
+<!-- skills/lite-postprocess/SKILL.md -->
+
+# Skill: lite-postprocess
+
+> Build Babylon Lite fullscreen effects and frame-graph post-processing with bloom, depth of field, TAA, SSAO, glow, custom passes, EffectWrapper, and EffectRenderer. Use when rendering a scene through an offscreen target, chaining image effects, adding antialiasing or ambient occlusion, or drawing a procedural fullscreen WGSL effect without scene geometry.
+
+## Post-processing in Babylon Lite
+
+Choose between two paths:
+
+| Need | Path |
+|---|---|
+| Process scene color or chain several passes | Frame-graph post-process tasks |
+| Draw one fullscreen effect directly to a canvas | `createEffectWrapper` + `createEffectRenderer` |
+| Draw an effect into an offscreen target | `createEffectRenderTask` |
+
+Post-process tasks consume and produce `RenderTarget` objects. They do not accept a canvas texture,
+a Babylon.js `PostProcess`, or raw WebGPU views.
+
+### Render the scene to an offscreen target
+
+Create the scene with `{ defaultRenderTask: false }`, render it into a single-sample target, then add
+post-process tasks after the source render task:
+
+```ts
+import {
+    addTask,
+    addTaskAtStart,
+    createBloomPostProcessTask,
+    createRenderTarget,
+    createRenderTask,
+    type EngineContext,
+    type SceneContext,
+} from "@babylonjs/lite";
+
+export function addBloom(engine: EngineContext, scene: SceneContext) {
+    const sceneColor = createRenderTarget({
+        lbl: "scene-color",
+        format: engine.format,
+        dFormat: "depth24plus-stencil8",
+        samples: 1,
+        size: engine,
+    });
+    const render = createRenderTask(
+        {
+            name: "scene-render",
+            rt: sceneColor,
+            clrColor: scene.clearColor,
+            clr: true,
+        },
+        engine,
+        scene,
+    );
+    const bloom = createBloomPostProcessTask(
+        {
+            name: "bloom",
+            sourceTexture: sceneColor,
+            targetTexture: engine.scRT,
+            threshold: 0.8,
+            weight: 0.35,
+            kernel: 48,
+        },
+        engine,
+        scene,
+    );
+    addTaskAtStart(scene, render);
+    addTask(scene, bloom);
+    return bloom;
+}
+```
+
+Add and configure tasks before `registerScene`. Frame-graph order is execution order, so every input
+producer must precede its consumer. A source sampled by a post-process must be single-sample; render
+an MSAA source with a matching single-sample resolve target when antialiasing is required.
+
+Bloom chains highlight extraction, horizontal and vertical blur, and merge. Its defaults are
+`threshold: 0.2`, `exposure: 1`, `kernel: 64`, `weight: 0.25`, and `bloomScale: 0.5`. After changing
+live parameters, call `bloom.updateUniforms()`.
+
+### Choose a built-in task
+
+- `createBloomPostProcessTask`: add blurred highlights back over scene color.
+- `createDepthOfFieldPostProcessTask`: combine scene color with depth and a camera; choose
+  `DepthOfFieldBlurLevel`.
+- `createTaaPostProcessTask`: pass the source `RenderTask`; it jitters that task's camera projection
+  and maintains history. The defaults are factor `0.05`, 8 Halton samples, and reset on camera move.
+- `createSmaaPostProcessTask`: run morphological antialiasing near the end of the chain.
+- `createGlowPostProcessTask`: render selected meshes' emissive contribution, blur it, and add it to
+  a borrowed color destination.
+- `createSceneSsaoPipeline` + `attachSceneSsaoPipeline`: use the high-level scene-output ambient
+  occlusion path.
+- `createSsaoTask`: use the lower-level AO-only output when composing a custom graph. It consumes
+  single-sample depth, optionally normals and velocity, and enables temporal reconstruction by
+  default.
+
+Depth of field, SSAO, contact shadows, and screen-space global illumination need the corresponding
+depth or geometry inputs. Create those producers first and schedule them before the effect.
+
+### Write a custom post-process
+
+`createCustomPostProcessTask` injects the source bindings and fullscreen entry points. Supply only
+`fn applyPostProcess(color: vec4f, uv: vec2f) -> vec4f`.
+
+The built-in layout reserves group 0 binding 0 for `sourceSampler` and binding 1 for
+`sourceTextureSampler`. Extra textures start at binding 2. A custom uniform follows them at binding
+`2 + extraTextures.length`.
+
+```ts
+import {
+    createCustomPostProcessTask,
+    type EngineContext,
+    type RenderTarget,
+    type SceneContext,
+} from "@babylonjs/lite";
+
+export function createVignette(
+    engine: EngineContext,
+    scene: SceneContext,
+    sourceTexture: RenderTarget,
+) {
+    let strength = 0.7;
+    const task = createCustomPostProcessTask(
+        {
+            name: "vignette",
+            sourceTexture,
+            targetTexture: engine.scRT,
+            uniformWGSL: `
+struct VignetteParams { strength: f32, p0: f32, p1: f32, p2: f32 }
+@group(0) @binding(2) var<uniform> vignette: VignetteParams;`,
+            uniformByteLength: 16,
+            writeUniforms(data) {
+                data[0] = strength;
+            },
+            fragmentWGSL: `
+fn applyPostProcess(color: vec4f, uv: vec2f) -> vec4f {
+    let p = uv * 2.0 - vec2f(1.0);
+    let mask = 1.0 - vignette.strength * smoothstep(0.3, 1.35, dot(p, p));
+    return vec4f(color.rgb * mask, color.a);
+}`,
+        },
+        engine,
+        scene,
+    );
+    return {
+        task,
+        setStrength(value: number) {
+            strength = value;
+            task.updateUniforms();
+        },
+    };
+}
+```
+
+The task owns an internally-created output when `targetTexture` is omitted. It preserves borrowed
+input targets and a caller-supplied output when disposed.
+
+### Draw directly to the canvas
+
+For a procedural background or a standalone fullscreen shader, create an `EffectWrapper`, create an
+`EffectRenderer`, register it, then start the engine. No `SceneContext` is needed. Babylon Lite
+injects `EffectVertexOutput` and the default fullscreen vertex entry point; your fragment entry point
+must be `effectFragment`.
+
+Declare uniform, texture, and sampler slots in `bindings`. Update them with `setEffectUniforms` and
+`setEffectTexture`. A sampler binding's `textureBinding` identifies the texture whose sampler it
+uses. The complete animated example is in [assets/main.ts](skills/lite-postprocess/assets/main.ts).
+
+Use `unregisterEffectRenderer` to pause without freeing resources. Use `disposeEffectRenderer` and
+`disposeEffectWrapper` for teardown.
+
+### Don't
+
+- Don't use Babylon.js `PostProcess`, `DefaultRenderingPipeline`, or `Effect.ShadersStore`.
+- Don't sample an unresolved multisample render target.
+- Don't leave the default scene render task enabled when creating a replacement scene-color task.
+- Don't schedule a consumer before the task that writes its source texture.
+- Don't write `@fragment fn postProcessFragment` for a custom task; implement `applyPostProcess`.
+- Don't use `EffectRenderer` when later scene passes must sample the result; use an offscreen
+  `createEffectRenderTask` or a post-process task.
+
+---
+
+<!-- skills/lite-scene-composition/SKILL.md -->
+
+# Skill: lite-scene-composition
+
+> Compose Babylon Lite scenes with procedural mesh factories, custom geometry, transforms, transform-node hierarchies and parenting, arc-rotate/free/orthographic cameras, visibility, and GPU or ray picking. Use when arranging a scene graph, creating geometry, switching camera projection, selecting meshes from pointer input, or replacing Babylon.js MeshBuilder, TransformNode, camera, visibility, or Scene.pick idioms.
+
+## Compose Babylon Lite scenes
+
+Follow the create → add → register → start lifecycle from `lite-getting-started`. Create scene
+objects as plain data, assign materials to meshes, and add the objects with `addToScene`.
+
+### Choose a procedural mesh factory
+
+Import every factory from the `@babylonjs/lite` package root.
+
+| Shape | Factory | Common options |
+|---|---|---|
+| Box | `createBox` | `size`, or `width` / `height` / `depth` |
+| Sphere | `createSphere` | `diameter`, axis diameters, `segments` |
+| Cylinder, cone, prism | `createCylinder` | `height`, top/bottom diameters, `tessellation`, `subdivisions` |
+| Ground | `createGround` | `width`, `height`, `subdivisions`, `uvScale` |
+| Plane | `createPlane` | `size`, or `width` / `height` |
+| Capsule | `createCapsule` | Check `lite-api-reference` for the exact options |
+| Disc or ring | `createDisc` | `radius`, `tessellation`, `arc` |
+| Torus / torus knot | `createTorus`, `createTorusKnot` | Check the exact options before use |
+| Polyhedron | `createPolyhedron` | `type` selects one of the 15 presets |
+| Lines | `createLines`, `createLineSystem`, `createDashedLines` | Points, optional colors, and line options |
+| Swept geometry | `createRibbon`, `createTube`, `createExtrudeShape` | Paths and shape-specific options |
+
+Factories return a `Mesh` without a usable material. Assign a PBR, Standard, line, or shader
+material before adding the mesh.
+
+### Build custom indexed geometry
+
+Use `createMeshFromData` with tightly packed positions and normals plus `Uint32Array` triangle
+indices. Optional UVs contain two floats per vertex; optional tangents and colors contain four.
+
+```ts
+import { addToScene, createEngine, createMeshFromData, createPbrMaterial, createSceneContext } from "@babylonjs/lite";
+
+async function main(): Promise<void> {
+    const canvas = document.getElementById("renderCanvas") as HTMLCanvasElement;
+    const engine = await createEngine(canvas);
+    const scene = createSceneContext(engine);
+
+    const triangle = createMeshFromData(
+        engine,
+        "triangle",
+        new Float32Array([-1, 0, 0, 1, 0, 0, 0, 2, 0]),
+        new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1]),
+        new Uint32Array([0, 1, 2]),
+    );
+    triangle.material = createPbrMaterial({ baseColorFactor: [0.2, 0.7, 1, 1] });
+    addToScene(scene, triangle);
+}
+
+main().catch(console.error);
+```
+
+Use `getMeshGeometry` when caller-owned copies of retained CPU geometry are needed. Use the
+`updateMesh*` or `resizeMeshGeometry` APIs for changing geometry; do not replace internal GPU
+buffers directly.
+
+### Transform nodes and hierarchies
+
+Every `SceneNode` has observable `position`, `rotationQuaternion`, Euler `rotation`, and `scaling`
+values. Mutate them directly or with `.set(...)`.
+
+```ts no-check
+mesh.position.set(2, 1, -3);
+mesh.rotation.y = Math.PI / 4;
+mesh.scaling.set(2, 1, 0.5);
+```
+
+Use `createTransformNode(name, px, py, pz, qx, qy, qz, qw, sx, sy, sz)` as a non-rendering
+hierarchy root. For a new hierarchy, put children in the root's `children` array, then add only the
+root; recursive `addToScene` establishes parent links and adds all descendants.
+
+```ts no-check
+const root = createTransformNode("vehicle");
+root.children.push(body, leftWheel, rightWheel);
+addToScene(scene, root);
+```
+
+Use `setParent(child, parent)` for runtime reparenting. It maintains both parents' `children`
+arrays and preserves the child's current world transform. Add a freshly loaded container before
+reparenting one of its nodes so its parent chain and world matrix are established. Pass `null` to
+detach while preserving the world transform.
+
+`cloneTransformNode(root)` deep-clones a hierarchy. Cloned meshes share ref-counted GPU geometry,
+while transforms remain independent.
+
+### Choose and configure a camera
+
+- Use `createArcRotateCamera(alpha, beta, radius, target)` for orbit/zoom/pan. Add it to the scene,
+  then call `attachControl(camera, canvas, scene)`.
+- Use `createFreeCamera(position, target)` for first-person/fly navigation. Add it, then call
+  `attachFreeControl(camera, canvas, scene)` or `attachConfigurableFreeControl`.
+- Store and call the cleanup function returned by either control attachment. Canvas listeners are
+  not removed automatically by `disposeScene`.
+- Adding a camera makes it active. Assign `scene.camera` explicitly when selecting among cameras.
+
+Switch either camera to orthographic projection with `enableOrthographicCamera`. The returned
+bounds object is live and mutable; change `halfHeight` to zoom. Unspecified left/right extents track
+the target aspect ratio.
+
+```ts no-check
+const bounds = enableOrthographicCamera(camera, { halfHeight: 4 });
+bounds.halfHeight = 2; // zoom in
+disableOrthographicCamera(camera); // restore perspective projection
+```
+
+### Hide and reveal hierarchies
+
+Call `setMeshVisible(node, false)` (an alias of `setSubtreeVisible`) to update the node and every
+descendant and invalidate cached render bundles. Call it again with `true` to reveal the subtree.
+Do not assign `node.visible` directly; it is read-only because a plain write would not cascade or
+invalidate render state. Visibility does not define CPU ray-picking eligibility; set
+`mesh.pickable = false` or use a predicate when a mesh must not be picked.
+
+### Pick meshes
+
+Use a reusable GPU picker for canvas pointer coordinates. `pickAsync` accepts CSS-space coordinates
+relative to the canvas, accounts for device pixel ratio and camera viewport, and returns a
+`PickingInfo`. Calls on one picker are serialized, so high-frequency hover and click requests can
+share it.
+
+```ts
+import { createGpuPicker, disposePicker, enableDetailedPicking, pickAsync } from "@babylonjs/lite";
+import type { SceneContext } from "@babylonjs/lite";
+
+async function pickAt(scene: SceneContext, x: number, y: number): Promise<void> {
+    const picker = createGpuPicker(scene);
+    enableDetailedPicking(picker);
+    const hit = await pickAsync(picker, x, y, { filter: (mesh) => mesh.pickable !== false });
+    if (hit.hit) console.log(hit.pickedMesh, hit.pickedPoint, hit.faceId);
+    disposePicker(picker);
+}
+```
+
+Enable detailed picking before calls that need `faceId`, barycentric coordinates, interpolated
+normals, or UV helpers. Dispose the picker when its scene or interaction ends.
+
+For synchronous world-space rays, use `pickWithRay(scene, ray)` for bounds-based picking or
+`pickWithRayPrecise` for retained CPU triangle geometry. Precise CPU picking skips actively skinned,
+morphed, or vertex-animated meshes; use GPU picking for those.
+
+A complete procedural hierarchy with click selection is in [assets/main.ts](skills/lite-scene-composition/assets/main.ts).
+
+### Don't
+
+- Don't use `MeshBuilder`, `TransformNode` constructors, `Vector3`, `scene.pick`, or
+  `mesh.setParent`; those are Babylon.js APIs.
+- Don't deep-import mesh, scene, camera, or picking modules.
+- Don't add both a hierarchy root and each of its descendants; recursive `addToScene` already does it.
+- Don't assign `visible` directly; use `setMeshVisible`.
+- Don't pass backing-store pixels to `pickAsync`; pass CSS pixels relative to the canvas.
+- Don't forget to assign a material before adding a procedural or custom mesh.
+
+---
+
+<!-- skills/lite-wgsl-shaders/SKILL.md -->
+
+# Skill: lite-wgsl-shaders
+
+> Author custom WGSL materials in Babylon Lite with createShaderMaterial, typed uniforms, textures, storage buffers, built-in material plugins, and Node Material snippet or JSON graphs. Use when writing a custom vertex/fragment shader, animating shader parameters, extending PBR or Standard shading without replacing it, or loading a Babylon Node Material in a WebGPU-only Lite scene.
+
+## WGSL shaders in Babylon Lite
+
+Use WGSL only. Import every API from `@babylonjs/lite`; do not deep-import shader helpers.
+
+Choose the smallest extension point:
+
+| Need | Use |
+|---|---|
+| Replace the complete surface shader | `createShaderMaterial` |
+| Add a small effect to built-in PBR or Standard lighting | `MaterialPlugin` + `enableMaterialPlugins` |
+| Load a graph exported by the Babylon Node Material Editor | `parseNodeMaterialFromSnippet` |
+| Draw a fullscreen shader without scene geometry | `createEffectWrapper`; see `lite-postprocess` |
+| Run compute work | `createComputeShader`; see `lite-compute` |
+
+### Create a shader material
+
+`createShaderMaterial` validates the declared attributes, uniforms, samplers, storage buffers, and
+defines. It requires a `position` attribute. Babylon Lite prepends the declared interfaces to the
+WGSL:
+
+- `VertexInput` contains exactly the attributes listed in `attributes`.
+- `shaderSystem` contains declared system uniforms such as `worldViewProjection`.
+- `shaderUniforms` contains declared custom uniforms.
+- A sampler named `albedo` becomes `albedo: texture_2d<f32>` and
+  `albedoSampler: sampler`.
+
+Vertex and fragment entry points are `mainVertex` and `mainFragment`.
+
+```ts
+import { createShaderMaterial, setShaderFloat, wgsl } from "@babylonjs/lite";
+
+const material = createShaderMaterial({
+    name: "pulse",
+    vertexSource: wgsl`
+struct VertexOutput {
+    @builtin(position) position: vec4f,
+    @location(0) normal: vec3f,
+}
+@vertex fn mainVertex(input: VertexInput) -> VertexOutput {
+    var out: VertexOutput;
+    out.position = shaderSystem.worldViewProjection * vec4f(input.position, 1.0);
+    out.normal = input.normal;
+    return out;
+}`,
+    fragmentSource: wgsl`
+struct VertexOutput {
+    @builtin(position) position: vec4f,
+    @location(0) normal: vec3f,
+}
+@fragment fn mainFragment(input: VertexOutput) -> @location(0) vec4f {
+    let pulse = 0.5 + 0.5 * sin(shaderUniforms.time);
+    let color = mix(vec3f(0.05, 0.2, 0.8), vec3f(1.0, 0.2, 0.05), pulse);
+    return vec4f(color * (0.4 + 0.6 * abs(normalize(input.normal).y)), 1.0);
+}`,
+    attributes: ["position", "normal"],
+    uniforms: ["worldViewProjection", { name: "time", type: "f32" }],
+});
+
+setShaderFloat(material, "time", 1.5);
+```
+
+Assign the material to a mesh, add the mesh before `registerScene`, and update animated values with
+`setShaderUniform`, `setShaderFloat`, `setShaderVector3`, or `setShaderMatrix`. See the complete
+procedural example in [assets/main.ts](skills/lite-wgsl-shaders/assets/main.ts).
+
+Supported custom uniform types are `f32`, `u32`, `i32`, `vec2<f32>`, `vec3<f32>`, `vec4<f32>`, and
+`mat4x4<f32>`. The setter validates the element count. Do not mutate the `Float32Array` returned by
+`getShaderUniform`; use a setter so the GPU upload is invalidated.
+
+Declare textures in `samplers`, then bind them with `setShaderTexture`. Declare read-only storage
+buffers in `storageBuffers`, then bind them with `setShaderStorageBuffer`. Use
+`setShaderAttributeFormats` before scene registration when an attribute has a non-canonical GPU
+format, such as a `float32x4` position whose `.w` carries extra data.
+
+### Extend PBR or Standard materials
+
+Use a material plugin when the built-in lighting model should remain intact. Attach the plugin,
+enable the bridge on the scene, then register:
+
+```ts
+import {
+    enableMaterialPlugins,
+    type MaterialPlugin,
+    type PbrMaterialProps,
+    type SceneContext,
+} from "@babylonjs/lite";
+
+const coolTint: MaterialPlugin = {
+    name: "cool-tint",
+    getCustomCode(stage) {
+        if (stage !== "fragment") return null;
+        return {
+            CUSTOM_FRAGMENT_BEFORE_FRAGCOLOR: `
+color.r = color.r * 0.75;
+color.g = color.g * 0.9;
+color.b = min(color.b * 1.2, 1.0);`,
+        };
+    },
+};
+
+export function addCoolTint(scene: SceneContext, material: PbrMaterialProps): void {
+    material.plugins = [coolTint];
+    enableMaterialPlugins(scene);
+}
+```
+
+Call `enableMaterialPlugins(scene)` after adding plugin materials and before `registerScene`.
+Plugins may also declare UBO fields, varyings, and samplers through `getUniforms`, `getVaryings`,
+and `getSamplers`. If shader-affecting plugin state changes after registration, call
+`reconcileMaterialPlugins(scene, material)`.
+
+### Load a Node Material graph
+
+`parseNodeMaterialFromSnippet` accepts either a snippet-server ID or inline editor JSON. Supplying
+`json` bypasses the network. Texture overrides are keyed by the graph's texture block name.
+
+```ts
+import {
+    parseNodeMaterialFromSnippet,
+    type EngineContext,
+    type NodeMaterial,
+} from "@babylonjs/lite";
+
+export async function loadNodeGraph(engine: EngineContext, json: object): Promise<NodeMaterial> {
+    return parseNodeMaterialFromSnippet(engine, "", { json });
+}
+```
+
+Use `createNodeMaterialBlockLoader` when the graph's block set is known and bundle size matters.
+Node Material parsing is asynchronous because block emitters and optional features may be loaded
+lazily.
+
+### Render state
+
+Set render state in `createShaderMaterial`:
+
+- `needAlphaBlending: true` enables blending and defaults `depthWrite` to `false`.
+- `blendMode: "additive"` is suitable for light and glow effects.
+- `backFaceCulling` defaults to `true`.
+- `depthCompare` defaults to reverse-Z `"greater-equal"`.
+- `topology` supports point, line, and triangle lists; strip topologies are rejected.
+
+### Don't
+
+- Don't write GLSL or use Babylon.js `ShaderMaterial`, `Effect.ShadersStore`, or the `BABYLON`
+  global.
+- Don't declare a WGSL binding yourself for a ShaderMaterial uniform or sampler; declare it in the
+  options and use the injected `shaderSystem`, `shaderUniforms`, and sampler names.
+- Don't omit `position` from `attributes`.
+- Don't mutate a uniform's returned backing array directly.
+- Don't attach plugins after registration without reconciling the material.
+- Don't fetch Node Material JSON when it is already available locally; pass it through `json`.

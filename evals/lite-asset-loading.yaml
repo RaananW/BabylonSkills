@@ -1,0 +1,30 @@
+skill: lite-asset-loading
+cases:
+  - id: dropped-glb
+    prompt: >
+      A user drops a GLB File into my Babylon Lite page. Load the file without uploading it
+      anywhere, add the model to the scene, and frame it with a default camera.
+    expect:
+      engine: lite
+      uses: [loadGltf, addToScene, createDefaultCamera]
+  - id: env-lighting
+    prompt: >
+      Add a hosted Babylon environment file to a Babylon Lite PBR scene, including the required
+      pre-baked BRDF lookup image, and show the environment as the visible background.
+    expect:
+      engine: lite
+      uses: [loadEnvironment]
+  - id: stream-splats
+    prompt: >
+      Display a large streamed Gaussian-splat hierarchy in Babylon Lite, wait until its first coarse
+      frame is ready, and release it cleanly when the route unmounts.
+    expect:
+      engine: lite
+      uses: [loadGaussianSplatStream, attachGaussianSplatStream, disposeGaussianSplatStream]
+  - id: export-download
+    prompt: >
+      Let the user download the current Babylon Lite scene as one binary glTF file from the browser.
+    expect:
+      engine: lite
+      uses: [exportSceneAsGlb]
+

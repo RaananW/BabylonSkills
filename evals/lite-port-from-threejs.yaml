@@ -1,0 +1,82 @@
+skill: lite-port-from-threejs
+cases:
+  - id: orbit-scene-port
+    prompt: |
+      We're dropping three.js for Babylon Lite. Port this to a complete Lite TypeScript entry file:
+
+      ```js
+      const renderer = new THREE.WebGLRenderer({ antialias: true });
+      renderer.setSize(innerWidth, innerHeight);
+      document.body.appendChild(renderer.domElement);
+      const scene = new THREE.Scene();
+      const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.1, 200);
+      camera.position.set(0, 3, 10);
+      const controls = new OrbitControls(camera, renderer.domElement);
+      scene.add(new THREE.HemisphereLight(0xffffff, 0x444444, 1));
+      const cube = new THREE.Mesh(new THREE.BoxGeometry(2, 2, 2), new THREE.MeshStandardMaterial({ color: 0x2288ff, roughness: 0.3 }));
+      scene.add(cube);
+      renderer.setAnimationLoop(() => {
+          cube.rotation.y += 0.01;
+          renderer.render(scene, camera);
+      });
+      ```
+    expect:
+      engine: lite
+      uses: [createEngine, createSceneContext, createArcRotateCamera, attachControl, createHemisphericLight, createBox, createPbrMaterial, onBeforeRender, registerScene, startEngine]
+  - id: instanced-forest-port
+    prompt: |
+      Convert this three.js instancing code to Babylon Lite, keeping one draw call for all trees, and
+      include the engine and scene setup:
+
+      ```js
+      const geometry = new THREE.ConeGeometry(0.5, 2, 8);
+      const material = new THREE.MeshStandardMaterial({ color: 0x228833 });
+      const trees = new THREE.InstancedMesh(geometry, material, 400);
+      const m = new THREE.Matrix4();
+      for (let i = 0; i < 400; i++) {
+          m.makeTranslation((i % 20) * 2 - 20, 1, Math.floor(i / 20) * 2 - 20);
+          trees.setMatrixAt(i, m);
+      }
+      trees.instanceMatrix.needsUpdate = true;
+      scene.add(trees);
+      ```
+    expect:
+      engine: lite
+      uses: [createCylinder, createPbrMaterial, setThinInstances, addToScene]
+  - id: gltf-mixer-port
+    prompt: |
+      Port this three.js model viewer to Babylon Lite. It loads a character and cross-fades from the
+      idle clip to the run clip after two seconds:
+
+      ```js
+      const gltf = await new GLTFLoader().loadAsync("/models/character.glb");
+      scene.add(gltf.scene);
+      const mixer = new THREE.AnimationMixer(gltf.scene);
+      const idle = mixer.clipAction(THREE.AnimationClip.findByName(gltf.animations, "Idle"));
+      const run = mixer.clipAction(THREE.AnimationClip.findByName(gltf.animations, "Run"));
+      idle.play();
+      setTimeout(() => { run.play(); idle.crossFadeTo(run, 0.5); }, 2000);
+      const clock = new THREE.Clock();
+      renderer.setAnimationLoop(() => { mixer.update(clock.getDelta()); renderer.render(scene, camera); });
+      ```
+    expect:
+      engine: lite
+      uses: [loadGltf, addToScene, createAnimationManager, enableAnimationBlending, crossFadeAnimationGroups, updateAnimationManager]
+  - id: glsl-shader-material-port
+    prompt: |
+      Translate this three.js ShaderMaterial to Babylon Lite so it renders on a sphere with an animated
+      time value:
+
+      ```js
+      const material = new THREE.ShaderMaterial({
+          uniforms: { uTime: { value: 0 } },
+          vertexShader: `varying vec3 vNormal;
+              void main() { vNormal = normal; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+          fragmentShader: `uniform float uTime; varying vec3 vNormal;
+              void main() { float g = 0.5 + 0.5 * sin(uTime * 2.0 + vNormal.y * 6.0); gl_FragColor = vec4(g, 0.3, 1.0 - g, 1.0); }`,
+      });
+      const sphere = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 32), material);
+      ```
+    expect:
+      engine: lite
+      uses: [createShaderMaterial, createSphere, setShaderFloat, onBeforeRender]

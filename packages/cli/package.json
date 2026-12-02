@@ -1,0 +1,29 @@
+{
+  "name": "babylon-skills",
+  "version": "0.1.0",
+  "description": "Install Babylon Agent Skills (Babylon Lite and Babylon.js) into the skill folders of Copilot, Claude Code, Codex, Cursor, Gemini CLI and other Agent Skills tools.",
+  "type": "module",
+  "license": "Apache-2.0",
+  "keywords": ["babylonjs", "babylon-lite", "webgpu", "agent-skills", "copilot", "claude", "codex", "cursor", "gemini"],
+  "engines": {
+    "node": ">=20"
+  },
+  "bin": {
+    "babylon-skills": "./dist/main.js"
+  },
+  "files": [
+    "dist",
+    "bundle",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "tsx src/prepare.ts && tsc -p tsconfig.build.json",
+    "prepack": "pnpm run build"
+  },
+  "devDependencies": {
+    "@babylon-skills/shared": "workspace:*",
+    "@types/node": "^26.6.11",
+    "tsx": "^4.23.15",
+    "typescript": "~6.0.3"
+  }
+}

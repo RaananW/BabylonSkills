@@ -37,6 +37,16 @@ entry points below are generated from the same source.
 
 ## Install
 
+The quickest way is the installer CLI ([`packages/cli`](packages/cli/README.md), not on npm yet). It copies
+the skill folders for every supported tool, or the ones you pick, and never overwrites files you changed:
+
+```bash
+npx babylon-skills install                    # project scope, all tools
+npx babylon-skills install --target claude --scope user --only "lite-*"
+```
+
+Or install by hand:
+
 | Tool | Install as a plugin or extension | Or copy skill folders to |
 |---|---|---|
 | GitHub Copilot CLI | `copilot plugin install OWNER/REPO` | `.github/skills/` (project) or `~/.copilot/skills/` (user) |

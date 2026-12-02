@@ -237,10 +237,27 @@ signature there or in `lite-api-reference` as you translate.
 - **Parenting.** Babylon.js `child.parent = node` keeps the local transform: in Lite push the child
   into `node.children` before adding the root. Babylon.js `child.setParent(node)` keeps the world
   transform: use Lite `setParent(child, node)`.
-- **Loaded glTF.** `loadGltf` returns a container; `addToScene` it. `container.entities[0]` is the
-  root transform node and carries the handedness conversion in its `scaling`, so parent it under your
-  own transform node instead of overwriting its scale. `getContainerMeshes(container)` replaces
-  `result.meshes`. Delete `import "@babylonjs/loaders/glTF"`.
+- **Loaded glTF.** `loadGltf` returns an `AssetContainer` (`entities`, `animationGroups`), not
+  Babylon.js's `{ meshes }` result. Delete `import "@babylonjs/loaders/glTF"`.
+
+  ```ts
+  import { addToScene, getContainerMeshes, loadGltf, setMeshVisible, type EngineContext, type SceneContext } from "@babylonjs/lite";
+
+  // Babylon.js: const result = await ImportMeshAsync(url, scene); result.meshes[0].setEnabled(false);
+  export async function loadHidden(engine: EngineContext, scene: SceneContext, url: string) {
+      const container = await loadGltf(engine, url);
+      addToScene(scene, container);
+      const root = container.entities[0]; // the glTF root transform node (Babylon.js "__root__")
+      if (root) setMeshVisible(root, false);
+      const meshes = getContainerMeshes(container); // replaces result.meshes
+      const walk = container.animationGroups?.[0]; // replaces result.animationGroups[0]
+      if (walk) walk.loopAnimation = true;
+      return { root, meshes, walk };
+  }
+  ```
+
+  The root's `scaling` carries the handedness conversion: parent it under your own transform node
+  instead of overwriting its scale.
 - **Lights.** Hemispheric lights use `diffuseColor` / `specularColor` / `groundColor`; other lights use
   `diffuse` / `specular`. After registration, change intensity or color with `setLightIntensity` and
   `setLightDiffuseColor`. `includedOnlyMeshes` and `excludedMeshes` are `Set`s, not arrays.
@@ -276,6 +293,7 @@ signature there or in `lite-api-reference` as you translate.
 - Don't use `removeFromScene` to hide a mesh you'll show again.
 - Don't assign new vectors to `position`, `rotationQuaternion` or `scaling`; call `.set(...)`.
 - Don't overwrite a loaded glTF root's `scaling`; wrap the root in your own transform node.
+- Don't read `container.meshes`; use `container.entities` and `getContainerMeshes(container)`.
 - Don't invent a Lite API for a feature the pre-flight found missing; rebuild it another way or stay
   on Babylon.js.
 - Don't keep `engine.resize()` listeners, `runRenderLoop` or `scene.render()` calls.

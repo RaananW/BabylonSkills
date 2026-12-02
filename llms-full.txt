@@ -2132,6 +2132,830 @@ discovery list; it does not release Havok worlds. If removing parts individually
 
 ---
 
+<!-- skills/lite-port-from-babylonjs/SKILL.md -->
+
+# Skill: lite-port-from-babylonjs
+
+> Port an existing Babylon.js (@babylonjs/core) scene or app to Babylon Lite (@babylonjs/lite) - feature pre-flight, engine/scene/render-loop rewrite, cameras, lights, MeshBuilder, materials, textures, SceneLoader, observables, thin instances, Vector3/Color3, rotation order, shadows, animation and dispose. Use when migrating Babylon.js code to Lite, converting a Babylon.js playground or sample, translating Babylon.js classes into Lite factory functions, or checking whether a Babylon.js project can move to Lite.
+
+## Port a Babylon.js scene to Babylon Lite
+
+Lite renders the same pixels as Babylon.js, but its API has no classes: objects are plain data made by
+factory functions, and the scene owns nothing until you call `addToScene`. Port in the order below and
+remove every `@babylonjs/core`, `@babylonjs/loaders`, `@babylonjs/materials` and `@babylonjs/gui`
+import. Never leave Lite and Babylon.js objects in the same scene.
+
+### 1. Pre-flight: can this project move?
+
+1. List what the code uses: collect every `@babylonjs/*` import path and every class it constructs.
+2. If users need WebGL (no WebGPU), stop. Lite is WebGPU-only by design; stay on Babylon.js.
+3. Look up each feature in the generated feature table of the `choose-babylon-engine` skill
+   (`references/lite-feature-status.md`). For a "No Lite API found" row or a missing feature, search
+   the `lite-api-reference` skill before concluding it's absent; Lite names differ
+   (`createGlowPostProcessTask`, not `GlowLayer`).
+4. For each truly missing feature, tell the user the options: rebuild that piece another way (for
+   example HTML/CSS instead of `@babylonjs/gui`), or stay on Babylon.js. Don't port half a project.
+5. If the scene sets `scene.useRightHandedSystem = true`, the Lite build needs the `babylon-lite-rh`
+   resolve condition (see `lite-getting-started`). Keep all coordinates as they are.
+
+### 2. Rewrite the lifecycle first
+
+Every Lite app is create → add → register → start. Map the Babylon.js skeleton like this:
+
+| Babylon.js | Babylon Lite |
+|---|---|
+| `new Engine(canvas)` / `new WebGPUEngine(canvas)` + `initAsync()` | `await createEngine(canvas)` |
+| `new Scene(engine)` | `createSceneContext(engine)` |
+| Constructors that take `scene` | Factory, then `addToScene(scene, object)` |
+| `engine.runRenderLoop(() => scene.render())` | `await registerScene(scene)` then `await startEngine(engine)` |
+| `scene.onBeforeRenderObservable.add(fn)`, `registerBeforeRender` | `onBeforeRender(scene, (deltaMs) => ...)` |
+| `engine.getDeltaTime()` | the `deltaMs` callback argument |
+| `window` resize listener + `engine.resize()` | Delete it; Lite sizes the canvas every frame |
+| `mesh.dispose()` | `removeFromScene(scene, mesh)` |
+| `scene.dispose()`, `engine.dispose()` | `stopEngine`, `disposeScene`, `disposeEngine` |
+
+Add every mesh, light and loaded container before `registerScene`; later additions compile at runtime
+and hitch. With shadows, register with `registerSceneWithShadowSupport` instead.
+
+### 3. Side-by-side example
+
+This Babylon.js scene:
+
+```ts engine=babylonjs
+import { ArcRotateCamera } from "@babylonjs/core/Cameras/arcRotateCamera";
+import { Engine } from "@babylonjs/core/Engines/engine";
+import { DirectionalLight } from "@babylonjs/core/Lights/directionalLight";
+import { HemisphericLight } from "@babylonjs/core/Lights/hemisphericLight";
+import { ShadowGenerator } from "@babylonjs/core/Lights/Shadows/shadowGenerator";
+import "@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent";
+import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
+import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
+import { Color3, Color4 } from "@babylonjs/core/Maths/math.color";
+import { Matrix, Vector3 } from "@babylonjs/core/Maths/math.vector";
+import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder";
+import "@babylonjs/core/Meshes/thinInstanceMesh";
+import { Scene } from "@babylonjs/core/scene";
+
+const canvas = document.getElementById("renderCanvas") as HTMLCanvasElement;
+const engine = new Engine(canvas, true);
+const scene = new Scene(engine);
+scene.clearColor = new Color4(0.05, 0.06, 0.1, 1);
+
+const camera = new ArcRotateCamera("camera", -Math.PI / 2, 1.1, 14, Vector3.Zero(), scene);
+camera.attachControl(canvas, true);
+camera.lowerRadiusLimit = 4;
+
+new HemisphericLight("sky", new Vector3(0, 1, 0), scene).intensity = 0.4;
+const sun = new DirectionalLight("sun", new Vector3(-1, -2, -1), scene);
+sun.position = new Vector3(10, 20, 10);
+
+const ground = MeshBuilder.CreateGround("ground", { width: 20, height: 20 }, scene);
+const groundMaterial = new StandardMaterial("groundMaterial", scene);
+groundMaterial.diffuseColor = new Color3(0.45, 0.5, 0.45);
+ground.material = groundMaterial;
+ground.receiveShadows = true;
+
+const orange = new PBRMaterial("orange", scene);
+orange.albedoColor = new Color3(0.9, 0.3, 0.1);
+orange.metallic = 0.1;
+orange.roughness = 0.4;
+
+const posts = MeshBuilder.CreateBox("posts", { width: 0.4, height: 1, depth: 0.4 }, scene);
+posts.material = orange;
+const matrices = new Float32Array(25 * 16);
+for (let i = 0; i < 25; i++) Matrix.Translation((i % 5) * 3 - 6, 0.5, Math.floor(i / 5) * 3 - 6).copyToArray(matrices, i * 16);
+posts.thinInstanceSetBuffer("matrix", matrices, 16);
+
+const ball = MeshBuilder.CreateSphere("ball", { diameter: 2, segments: 32 }, scene);
+ball.material = orange;
+
+const shadows = new ShadowGenerator(1024, sun);
+shadows.usePercentageCloserFiltering = true;
+shadows.addShadowCaster(ball);
+shadows.addShadowCaster(posts);
+
+let time = 0;
+scene.onBeforeRenderObservable.add(() => {
+    time += engine.getDeltaTime();
+    ball.position.y = 3 + Math.sin(time * 0.002);
+});
+engine.runRenderLoop(() => scene.render());
+window.addEventListener("resize", () => engine.resize());
+```
+
+becomes this Lite scene:
+
+```ts
+import {
+    addToScene,
+    attachControl,
+    createArcRotateCamera,
+    createBox,
+    createDirectionalLight,
+    createEngine,
+    createGround,
+    createHemisphericLight,
+    createPbrMaterial,
+    createPcfDirectionalShadowGenerator,
+    createSceneContext,
+    createSphere,
+    createStandardMaterial,
+    onBeforeRender,
+    registerSceneWithShadowSupport,
+    setCameraLimits,
+    setShadowTaskCasterMeshes,
+    setThinInstances,
+    startEngine,
+} from "@babylonjs/lite";
+
+async function main(): Promise<void> {
+    const canvas = document.getElementById("renderCanvas") as HTMLCanvasElement;
+    const engine = await createEngine(canvas);
+    const scene = createSceneContext(engine);
+    scene.clearColor = { r: 0.05, g: 0.06, b: 0.1, a: 1 };
+
+    const camera = createArcRotateCamera(-Math.PI / 2, 1.1, 14, { x: 0, y: 0, z: 0 });
+    addToScene(scene, camera);
+    attachControl(camera, canvas, scene);
+    setCameraLimits(camera, { lowerRadiusLimit: 4 });
+
+    addToScene(scene, createHemisphericLight([0, 1, 0], 0.4));
+    const sun = createDirectionalLight([-1, -2, -1]);
+    sun.position.set(10, 20, 10);
+    addToScene(scene, sun);
+
+    const ground = createGround(engine, { width: 20, height: 20 });
+    const groundMaterial = createStandardMaterial();
+    groundMaterial.diffuseColor = [0.45, 0.5, 0.45];
+    ground.material = groundMaterial;
+    ground.receiveShadows = true;
+    addToScene(scene, ground);
+
+    const orange = createPbrMaterial({ baseColorFactor: [0.9, 0.3, 0.1, 1], metallicFactor: 0.1, roughnessFactor: 0.4 });
+
+    const posts = createBox(engine, { width: 0.4, height: 1, depth: 0.4 });
+    posts.material = orange;
+    const matrices = new Float32Array(25 * 16);
+    for (let i = 0; i < 25; i++) {
+        const m = i * 16;
+        matrices[m] = matrices[m + 5] = matrices[m + 10] = matrices[m + 15] = 1;
+        matrices[m + 12] = (i % 5) * 3 - 6; // same column-major layout as Babylon.js Matrix
+        matrices[m + 13] = 0.5;
+        matrices[m + 14] = Math.floor(i / 5) * 3 - 6;
+    }
+    setThinInstances(posts, matrices, 25);
+    addToScene(scene, posts);
+
+    const ball = createSphere(engine, { diameter: 2, segments: 32 });
+    ball.material = orange;
+    addToScene(scene, ball);
+
+    const shadows = createPcfDirectionalShadowGenerator(engine, sun, { mapSize: 1024 });
+    sun.shadowGenerator = shadows;
+    setShadowTaskCasterMeshes(shadows, [ball, posts]);
+
+    let time = 0;
+    onBeforeRender(scene, (deltaMs) => {
+        time += deltaMs;
+        ball.position.y = 3 + Math.sin(time * 0.002);
+    });
+
+    await registerSceneWithShadowSupport(scene);
+    await startEngine(engine);
+}
+
+main().catch(console.error);
+```
+
+The same port runs as a page in [assets/main.ts](skills/lite-port-from-babylonjs/assets/main.ts). The full class-by-class mapping
+(cameras, lights, every `MeshBuilder` shape, Standard/PBR properties, textures, loaders, animation,
+picking, post-processing) is in [references/api-mapping.md](skills/lite-port-from-babylonjs/references/api-mapping.md). Check each
+signature there or in `lite-api-reference` as you translate.
+
+### 4. Translation rules that change behavior
+
+- **Vectors and colors.** Camera positions and targets are `Vec3` objects (`{ x, y, z }`). Light
+  directions and positions, and all colors, are tuples (`[x, y, z]`, `[r, g, b]`).
+  `scene.clearColor` is `{ r, g, b, a }`. Node `position`, `scaling` and `rotationQuaternion` are
+  read-only properties: mutate them with `.set(...)` or per component; never assign a new vector.
+- **Euler rotation order differs.** Babylon.js applies `mesh.rotation` as yaw (Y), pitch (X), roll
+  (Z). Lite's `rotation` is intrinsic X then Y then Z. A rotation around one axis is identical; with
+  two or more non-zero axes, write the quaternion instead. Don't use `eulerXYZToQuatTuple` for this.
+
+  ```ts
+  import type { SceneNode } from "@babylonjs/lite";
+
+  /** Same result as Babylon.js `node.rotation.set(x, y, z)` (Quaternion.RotationYawPitchRoll(y, x, z)). */
+  export function setBabylonRotation(node: SceneNode, x: number, y: number, z: number): void {
+      const sx = Math.sin(x / 2), cx = Math.cos(x / 2);
+      const sy = Math.sin(y / 2), cy = Math.cos(y / 2);
+      const sz = Math.sin(z / 2), cz = Math.cos(z / 2);
+      node.rotationQuaternion.set(
+          cy * sx * cz + sy * cx * sz,
+          sy * cx * cz - cy * sx * sz,
+          cy * cx * sz - sy * sx * cz,
+          cy * cx * cz + sy * sx * sz,
+      );
+  }
+  ```
+
+- **Disposal is permanent.** `removeFromScene` disposes a mesh's GPU claims; re-adding it throws. To
+  hide something temporarily (Babylon.js `isVisible = false` or `setEnabled(false)`), call
+  `setMeshVisible(mesh, false)`.
+- **Per-frame callbacks can't be removed.** `onBeforeRender` returns nothing. Translate
+  `observable.remove(observer)` into a flag the callback checks.
+- **Parenting.** Babylon.js `child.parent = node` keeps the local transform: in Lite push the child
+  into `node.children` before adding the root. Babylon.js `child.setParent(node)` keeps the world
+  transform: use Lite `setParent(child, node)`.
+- **Loaded glTF.** `loadGltf` returns a container; `addToScene` it. `container.entities[0]` is the
+  root transform node and carries the handedness conversion in its `scaling`, so parent it under your
+  own transform node instead of overwriting its scale. `getContainerMeshes(container)` replaces
+  `result.meshes`. Delete `import "@babylonjs/loaders/glTF"`.
+- **Lights.** Hemispheric lights use `diffuseColor` / `specularColor` / `groundColor`; other lights use
+  `diffuse` / `specular`. After registration, change intensity or color with `setLightIntensity` and
+  `setLightDiffuseColor`. `includedOnlyMeshes` and `excludedMeshes` are `Set`s, not arrays.
+- **Shadows.** Assign the generator to `light.shadowGenerator`, pass the complete caster list to
+  `setShadowTaskCasterMeshes`, and register with `registerSceneWithShadowSupport`.
+- **Instances.** `mesh.createInstance()` has no Lite equivalent; use thin instances. Babylon.js
+  thin-instance matrix buffers use the same layout and can be passed to `setThinInstances` unchanged.
+- **Materials.** PBR uses glTF names (`baseColorFactor`, `metallicFactor`, `roughnessFactor`,
+  `normalTexture`, `ormTexture`); set emissive color with `setPbrEmissive`. Standard keeps Babylon.js
+  names, but optional texture slots go through setters such as `setStandardBumpTexture`. Mutating a
+  material after registration needs `markMaterialUboDirty` (values) or `rebuildMaterial` (textures,
+  features).
+- **Cameras.** `minZ` / `maxZ` become `nearPlane` / `farPlane`; radius and angle limits go through
+  `setCameraLimits`. `scene.activeCamera = c` becomes `scene.camera = c`. `UniversalCamera` becomes
+  `createFreeCamera` with `attachFreeControl`.
+- **Delete performance switches** such as `freezeWorldMatrix`, `freezeActiveMeshes` and
+  `material.freeze()`. Lite caches opaque draws in render bundles automatically.
+
+### 5. Verify the port
+
+1. No import from `@babylonjs/core`, `@babylonjs/loaders`, `@babylonjs/materials`, `@babylonjs/gui`
+   or `babylonjs` remains, and no `new`, `BABYLON.`, `MeshBuilder` or `SceneLoader`.
+2. The project type-checks against the pinned `@babylonjs/lite`.
+3. Compare the running scene with the original from the same camera pose: object placement,
+   orientation (watch multi-axis rotations), lighting and shadows.
+4. Remove the Babylon.js packages from `package.json` once nothing imports them.
+
+### Don't
+
+- Don't keep Babylon.js and Lite objects in one scene, or keep a Babylon.js fallback "just in case".
+- Don't copy multi-axis `rotation` values verbatim; convert them with the yaw-pitch-roll quaternion.
+- Don't pass a mesh name or `scene` to Lite factories: `createBox(engine, { size: 1 })`.
+- Don't use `removeFromScene` to hide a mesh you'll show again.
+- Don't assign new vectors to `position`, `rotationQuaternion` or `scaling`; call `.set(...)`.
+- Don't overwrite a loaded glTF root's `scaling`; wrap the root in your own transform node.
+- Don't invent a Lite API for a feature the pre-flight found missing; rebuild it another way or stay
+  on Babylon.js.
+- Don't keep `engine.resize()` listeners, `runRenderLoop` or `scene.render()` calls.
+
+---
+
+<!-- skills/lite-port-from-threejs/SKILL.md -->
+
+# Skill: lite-port-from-threejs
+
+> Port three.js code to Babylon Lite (@babylonjs/lite) - renderer and render loop, scene graph and Groups, PerspectiveCamera and OrbitControls, lights and shadows, BufferGeometry to custom mesh data, MeshStandardMaterial to PBR, color management, GLTFLoader, InstancedMesh to thin instances, AnimationMixer to animation groups, and GLSL ShaderMaterial to WGSL shader materials, including right-handed coordinates. Use when migrating a three.js app, example or snippet to Babylon Lite, replacing three.js in a project, or translating three.js classes and GLSL shaders into Lite equivalents.
+
+## Port three.js code to Babylon Lite
+
+Replace three.js completely: remove every `three` and `three/addons` import, and never run three.js
+next to Lite or keep it as a fallback. Lite objects are plain data made by factory functions, and
+nothing renders until you pass it to `addToScene`.
+
+### 1. Pre-flight
+
+1. List every `three` class and addon the code uses (`OrbitControls`, `GLTFLoader`, `EffectComposer`,
+   `CSS2DRenderer`, ...).
+2. If the app must run without WebGPU, Lite can't do it: tell the user, and use Babylon.js instead
+   (see `choose-babylon-engine`).
+3. Look up each feature in the generated feature table of the `choose-babylon-engine` skill
+   (`references/lite-feature-status.md`) and in `lite-api-reference`. For a feature with no Lite API,
+   offer another approach (for example HTML overlays positioned with `projectWorldToScreen` instead of
+   `CSS2DRenderer`) or Babylon.js. Don't invent APIs.
+
+### 2. Decide the handedness first
+
+three.js is right-handed; Lite is left-handed by default. Pick one route before translating numbers.
+
+**Recommended: build Lite right-handed.** Add the `babylon-lite-rh` resolve condition to the bundler.
+It's build-time and applies to the whole bundle (Lite's docs mark it experimental).
+
+```ts no-check
+// vite.config.ts (Vite 6+). For webpack: resolve.conditionNames: ["babylon-lite-rh", "..."]
+import { defineConfig, defaultClientConditions } from "vite";
+
+export default defineConfig({
+    resolve: { conditions: [...defaultClientConditions, "babylon-lite-rh"] },
+});
+```
+
+Then positions, scales, quaternions, Euler angles (three.js order `"XYZ"` equals Lite's `rotation`
+order), camera positions and targets carry over unchanged. Only custom index buffers change: Lite
+treats the opposite winding as front-facing, so reverse each triangle (section 5).
+
+**Without the condition** (for example the prebuilt CDN bundle), mirror Z everywhere: negate the z of
+every position, normal, direction and camera point; turn Euler `(x, y, z)` into `(-x, -y, z)` and a
+quaternion `(x, y, z, w)` into `(-x, -y, z, w)`; keep index order. Copying the numbers unchanged
+renders a mirror image with inside-out custom meshes.
+
+glTF files need neither treatment: `loadGltf` converts them in both builds.
+
+### 3. Translate the scene
+
+This three.js app:
+
+```ts foreign
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(window.devicePixelRatio);
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.shadowMap.enabled = true;
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x101820);
+const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 100);
+camera.position.set(6, 5, 8);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.set(0, 1, 0);
+controls.enableDamping = true;
+
+scene.add(new THREE.HemisphereLight(0xbfd8ff, 0x404030, 1));
+const sun = new THREE.DirectionalLight(0xffffff, 2.5);
+sun.position.set(5, 10, 4);
+sun.castShadow = true;
+scene.add(sun);
+
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(20, 20), new THREE.MeshStandardMaterial({ color: 0x556655 }));
+ground.rotation.x = -Math.PI / 2;
+ground.receiveShadow = true;
+scene.add(ground);
+
+const knot = new THREE.Mesh(
+    new THREE.TorusKnotGeometry(0.8, 0.25, 128, 16),
+    new THREE.MeshStandardMaterial({ color: 0xff7a1a, metalness: 0.3, roughness: 0.35 }),
+);
+knot.position.y = 1.5;
+knot.castShadow = true;
+scene.add(knot);
+
+const clock = new THREE.Clock();
+renderer.setAnimationLoop(() => {
+    knot.rotation.y += clock.getDelta();
+    controls.update();
+    renderer.render(scene, camera);
+});
+window.addEventListener("resize", () => {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+});
+```
+
+becomes:
+
+```ts
+import {
+    addToScene,
+    attachControl,
+    createArcRotateCamera,
+    createDirectionalLight,
+    createEngine,
+    createGround,
+    createHemisphericLight,
+    createPbrMaterial,
+    createPcfDirectionalShadowGenerator,
+    createSceneContext,
+    createTorusKnot,
+    onBeforeRender,
+    registerSceneWithShadowSupport,
+    setShadowTaskCasterMeshes,
+    srgbByteToLinear,
+    startEngine,
+    type ArcRotateCamera,
+    type Vec3,
+} from "@babylonjs/lite";
+
+/** three.js stores `new Color(0xrrggbb)` as linear RGB; Lite lights and PBR materials take linear RGB too. */
+function hexToLinear(hex: number): [number, number, number] {
+    return [srgbByteToLinear((hex >> 16) & 255), srgbByteToLinear((hex >> 8) & 255), srgbByteToLinear(hex & 255)];
+}
+
+function hexToLinearRgba(hex: number, alpha = 1): [number, number, number, number] {
+    return [...hexToLinear(hex), alpha];
+}
+
+/** OrbitControls setup (camera.position + controls.target) as an arc-rotate camera. */
+function createOrbitCamera(position: Vec3, target: Vec3): ArcRotateCamera {
+    const dx = position.x - target.x;
+    const dy = position.y - target.y;
+    const dz = position.z - target.z;
+    const radius = Math.hypot(dx, dy, dz);
+    return createArcRotateCamera(Math.atan2(dz, dx), Math.acos(dy / radius), radius, target);
+}
+
+async function main(): Promise<void> {
+    const canvas = document.getElementById("renderCanvas") as HTMLCanvasElement; // sized with CSS
+    const engine = await createEngine(canvas); // 4x MSAA by default; sizes the canvas every frame
+    const scene = createSceneContext(engine);
+    scene.clearColor = { r: 0x10 / 255, g: 0x18 / 255, b: 0x20 / 255, a: 1 }; // display values, not linear
+
+    const camera = createOrbitCamera({ x: 6, y: 5, z: 8 }, { x: 0, y: 1, z: 0 });
+    camera.fov = (50 * Math.PI) / 180; // three.js uses degrees
+    camera.nearPlane = 0.1;
+    camera.farPlane = 100;
+    addToScene(scene, camera);
+    attachControl(camera, canvas, scene); // damping is on by default (camera.inertia)
+
+    const sky = createHemisphericLight([0, 1, 0], 1);
+    sky.diffuseColor = hexToLinear(0xbfd8ff);
+    sky.groundColor = hexToLinear(0x404030);
+    addToScene(scene, sky);
+
+    // three.js lights shine from position toward target (the origin here).
+    const sun = createDirectionalLight([-5, -10, -4], 1); // three.js intensities aren't Lite units: tune by eye
+    sun.position.set(5, 10, 4);
+    addToScene(scene, sun);
+
+    const ground = createGround(engine, { width: 20, height: 20 }); // a PlaneGeometry laid flat
+    ground.material = createPbrMaterial({ baseColorFactor: hexToLinearRgba(0x556655) });
+    ground.receiveShadows = true;
+    addToScene(scene, ground);
+
+    const knot = createTorusKnot(engine, { radius: 0.8, tube: 0.25, tubularSegments: 128, radialSegments: 16 });
+    knot.material = createPbrMaterial({
+        baseColorFactor: hexToLinearRgba(0xff7a1a),
+        metallicFactor: 0.3,
+        roughnessFactor: 0.35,
+    });
+    knot.position.y = 1.5;
+    addToScene(scene, knot);
+
+    const shadows = createPcfDirectionalShadowGenerator(engine, sun);
+    sun.shadowGenerator = shadows;
+    setShadowTaskCasterMeshes(shadows, [knot]);
+
+    onBeforeRender(scene, (deltaMs) => {
+        knot.rotation.y += deltaMs / 1000; // three.js Clock deltas are seconds
+    });
+
+    await registerSceneWithShadowSupport(scene);
+    await startEngine(engine);
+}
+
+main().catch(console.error);
+```
+
+The page version is [assets/main.ts](skills/lite-port-from-threejs/assets/main.ts). Every class, property and addon mapping is in
+[references/api-mapping.md](skills/lite-port-from-threejs/references/api-mapping.md).
+
+### 4. Rules that change behavior
+
+- **Colors.** three.js converts hex and CSS colors from sRGB to linear (`new Color(0xff8800)`), but
+  takes `setRGB` / `new Color(r, g, b)` floats as linear already. Lite PBR materials and lights want
+  linear: convert hex with `srgbByteToLinear` per channel, copy float colors as they are.
+  `scene.clearColor` and fog colors are display values: use `hex / 255` per channel. Standard
+  materials (`MeshLambertMaterial`, `MeshPhongMaterial` ports) also take display values.
+- **Units.** Camera `fov` is vertical in radians, not degrees. three.js `SpotLight.angle` is the half
+  angle; Lite's `createSpotLight` angle is the full cone (`2 * angle`). Light intensities follow
+  different physical units: start near 1 and tune.
+- **Factories differ in orientation.** `PlaneGeometry` faces +Z; Lite's `createPlane` faces -Z, so set
+  `plane.rotation.y = Math.PI` (or use `createGround` for a floor). `TorusGeometry` lies in the XY
+  plane; `createTorus` lies in XZ, so set `rotation.x = Math.PI / 2`. Lite sizes are diameters:
+  `SphereGeometry(r)` → `createSphere(engine, { diameter: 2 * r })`; `TorusGeometry(R, t)` →
+  `createTorus(engine, { diameter: 2 * R, thickness: 2 * t })`. `TorusKnotGeometry` options map 1:1.
+- **Transforms are read-only objects.** Mutate `position`, `scaling` and `rotationQuaternion` with
+  `.set(...)` or per component; `rotation.x/y/z` writes work. `Object3D.add(child)` becomes
+  `parent.children.push(child)` before adding the root, or `setParent(child, parent)` afterwards.
+- **Removal is disposal.** `removeFromScene` releases a mesh's GPU resources and the mesh can't be
+  added again. For `object.visible = false` use `setMeshVisible(mesh, false)`.
+- **The loop is the engine's.** `setAnimationLoop` / `requestAnimationFrame` + `renderer.render`
+  become `onBeforeRender` + `startEngine`. Delete resize handlers, `setPixelRatio`, `setSize` and
+  `controls.update()`. Cap pixel ratio with `createEngine(canvas, { maxDevicePixelRatio })`.
+- **Order.** Add everything before `registerScene` (or `registerSceneWithShadowSupport` when a light
+  has a shadow generator).
+
+### 5. BufferGeometry → custom mesh
+
+Lite needs positions, normals and a `Uint32Array` index. There's no `computeVertexNormals`, so
+supply normals. With the right-handed build, reverse every triangle:
+
+```ts
+import { createMeshFromData, type EngineContext, type Mesh } from "@babylonjs/lite";
+
+/** Port `geometry.attributes.position/normal/uv` and `geometry.index` arrays (right-handed Lite build). */
+export function meshFromThreeGeometry(
+    engine: EngineContext,
+    name: string,
+    positions: Float32Array,
+    normals: Float32Array,
+    index: ArrayLike<number> | null,
+    uvs?: Float32Array,
+): Mesh {
+    const count = index ? index.length : positions.length / 3;
+    const indices = new Uint32Array(count);
+    for (let i = 0; i < count; i += 3) {
+        indices[i] = index ? index[i]! : i;
+        indices[i + 1] = index ? index[i + 2]! : i + 2; // swap the 2nd and 3rd corner
+        indices[i + 2] = index ? index[i + 1]! : i + 1;
+    }
+    return createMeshFromData(engine, name, positions, normals, indices, uvs);
+}
+```
+
+UVs carry over unchanged because `loadTexture2D` flips images on upload like three.js `flipY`.
+
+### 6. Materials, loaders, instances, animation
+
+- `MeshStandardMaterial({ color, metalness, roughness, map, normalMap, emissive })` →
+  `createPbrMaterial({ baseColorFactor, metallicFactor, roughnessFactor, baseColorTexture, normalTexture })`
+  + `setPbrEmissive(material, color)`. Load color maps with `loadTexture2D(engine, url, { srgb: true })`
+  and data maps without `srgb`. `transparent` + `opacity` → `alphaBlend: true` + `alpha`;
+  `side: DoubleSide` → `doubleSided: true`; `MeshBasicMaterial` → PBR + `setPbrUnlit(material)`.
+- `GLTFLoader.loadAsync(url)` → `addToScene(scene, await loadGltf(engine, url))`. `gltf.scene` is
+  `container.entities[0]`; `gltf.animations` are `container.animationGroups`. The first clip plays
+  on its own; `mixer.update` is unnecessary.
+- `mixer.clipAction(clip).play()` → `playAnimation(group)`; `.setLoop(LoopOnce)` →
+  `group.loopAnimation = false`; `.timeScale` → `group.speedRatio`; `crossFadeTo` → an animation
+  manager with `enableAnimationBlending` and `crossFadeAnimationGroups` (see `lite-animation`).
+- `new InstancedMesh(geometry, material, n)` + `setMatrixAt` → one mesh + `setThinInstances(mesh,
+  matrices, n)`; `matrix.elements` uses the same column-major layout, so copy it into the
+  `Float32Array`. `setColorAt` → `setThinInstanceColors`.
+- `ShaderMaterial` / `RawShaderMaterial` (GLSL) → `createShaderMaterial` (WGSL). Built-ins map to
+  declared system uniforms: `projectionMatrix * modelViewMatrix` → `shaderSystem.worldViewProjection`,
+  `modelMatrix` → `world`, `viewMatrix` → `view`, `cameraPosition` → `cameraPosition`. Attributes
+  listed in `attributes` arrive as `input.position`, `input.normal`, `input.uv`. Varyings become an
+  output struct with `@location`s. Use the GLSL→WGSL table in `lite-port-shadertoy`; see
+  `lite-wgsl-shaders` for the material API.
+
+```ts foreign
+const material = new THREE.ShaderMaterial({
+    uniforms: { uTime: { value: 0 }, uColor: { value: new THREE.Color(0x3399ff) } },
+    vertexShader: `varying vec2 vUv;
+        void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    fragmentShader: `uniform float uTime; uniform vec3 uColor; varying vec2 vUv;
+        void main() { gl_FragColor = vec4(uColor * (0.5 + 0.5 * sin(uTime + vUv.x * 10.0)), 1.0); }`,
+});
+// every frame: material.uniforms.uTime.value = elapsedSeconds;
+```
+
+```ts
+import { createShaderMaterial, setShaderFloat, setShaderVector3, srgbByteToLinear, wgsl } from "@babylonjs/lite";
+
+const varyings = wgsl`struct VertexOutput { @builtin(position) position: vec4f, @location(0) vUv: vec2f }`;
+
+export const stripes = createShaderMaterial({
+    name: "stripes",
+    vertexSource: wgsl`${varyings}
+@vertex fn mainVertex(input: VertexInput) -> VertexOutput {
+    var out: VertexOutput;
+    out.position = shaderSystem.worldViewProjection * vec4f(input.position, 1.0);
+    out.vUv = input.uv;
+    return out;
+}`,
+    fragmentSource: wgsl`${varyings}
+@fragment fn mainFragment(input: VertexOutput) -> @location(0) vec4f {
+    return vec4f(shaderUniforms.uColor * (0.5 + 0.5 * sin(shaderUniforms.uTime + input.vUv.x * 10.0)), 1.0);
+}`,
+    attributes: ["position", "uv"],
+    uniforms: ["worldViewProjection", { name: "uTime", type: "f32" }, { name: "uColor", type: "vec3<f32>" }],
+});
+// THREE.Color(0x3399ff) holds linear values, and a raw ShaderMaterial outputs them unconverted.
+setShaderVector3(stripes, "uColor", [srgbByteToLinear(0x33), srgbByteToLinear(0x99), srgbByteToLinear(0xff)]);
+// every frame, from onBeforeRender: setShaderFloat(stripes, "uTime", elapsedSeconds);
+setShaderFloat(stripes, "uTime", 0);
+```
+
+### Don't
+
+- Don't import `three` or keep any three.js code path, including for "unsupported" features.
+- Don't copy three.js coordinates into the default left-handed build without mirroring Z.
+- Don't pass three.js index buffers unchanged in the right-handed build; reverse the winding.
+- Don't pass hex colors to Lite as `hex / 255` for lights and PBR materials; convert to linear.
+- Don't pass degrees to `camera.fov` or a half angle to `createSpotLight`.
+- Don't use `removeFromScene` to hide an object temporarily.
+- Don't port GLSL by pasting it into a WGSL string; translate it.
+
+---
+
+<!-- skills/lite-port-shadertoy/SKILL.md -->
+
+# Skill: lite-port-shadertoy
+
+> Port Shadertoy-style GLSL fragment shaders (mainImage, fragCoord, iTime, iResolution, iMouse, iFrame, iChannel textures) to WGSL and run them fullscreen in Babylon Lite with an effect wrapper and effect renderer, including a GLSL-to-WGSL translation table for types, swizzles, mod, ternaries, loops, matrices and texture sampling. Use when converting a GLSL fragment shader, Shadertoy or GLSL Sandbox effect, or a fullscreen procedural background to WebGPU, or when a GLSL shader produces errors or an upside-down image after conversion to WGSL.
+
+## Port a Shadertoy shader to Babylon Lite
+
+Babylon Lite is WebGPU-only, so a GLSL shader must be translated to WGSL. Run the result with
+`createEffectWrapper` + `createEffectRenderer`: no scene, camera or mesh is needed. Never create a raw
+WebGL or WebGPU context for it.
+
+This skill covers single-pass shaders (Shadertoy's "Image" tab) with procedural or static-texture
+inputs. The complete working port is [assets/main.ts](skills/lite-port-shadertoy/assets/main.ts).
+
+### 1. How Lite runs a fullscreen effect
+
+- Lite prepends its own vertex stage. It draws one fullscreen triangle and passes
+  `EffectVertexOutput { @builtin(position) position: vec4f, @location(0) uv: vec2f }`.
+- Your fragment entry point must be named `effectFragment` and take that struct.
+- `input.position.xy` is the pixel center in framebuffer pixels, origin **top-left**.
+- `input.uv` runs 0..1 with origin **bottom-left**, like `fragCoord / iResolution.xy`.
+- Declare every resource in `bindings` with the same `binding` index you use in
+  `@group(0) @binding(n)`. Uniform bindings default to fragment visibility.
+- `setEffectUniforms(effect, data)` copies bytes into the uniform buffer. Call it from the renderer's
+  `update(deltaMs)` callback, which runs before each frame's draw.
+
+### 2. Supply the Shadertoy uniforms
+
+Pack the inputs into one 48-byte uniform struct. WGSL aligns `vec3f` to 16 bytes, so an `f32` placed
+after it fills the fourth slot:
+
+```wgsl
+struct ShadertoyUniforms {
+    iResolution: vec3f, // offset 0
+    iTime: f32,         // offset 12
+    iMouse: vec4f,      // offset 16
+    iTimeDelta: f32,    // offset 32
+    iFrame: i32,        // offset 36
+    pad0: f32,
+    pad1: f32,          // size 48
+}
+@group(0) @binding(0) var<uniform> u: ShadertoyUniforms;
+```
+
+Write it from TypeScript with two views over one `ArrayBuffer`:
+
+```ts
+import { createEffectRenderer, createEffectWrapper, registerEffectRenderer, setEffectUniforms, type EngineContext } from "@babylonjs/lite";
+
+export function runShadertoy(engine: EngineContext, canvas: HTMLCanvasElement, fragmentWGSL: string): void {
+    const effect = createEffectWrapper(engine, {
+        name: "shadertoy",
+        fragmentWGSL,
+        bindings: [{ name: "shadertoy", binding: 0, kind: "uniform", uniformByteLength: 48 }],
+    });
+    const data = new ArrayBuffer(48);
+    const f32 = new Float32Array(data);
+    const i32 = new Int32Array(data);
+    let time = 0;
+    let frame = 0;
+    const renderer = createEffectRenderer(engine, effect, {
+        update(deltaMs) {
+            time += deltaMs / 1000;
+            f32[0] = canvas.width; // backing-store pixels, kept at CSS size x devicePixelRatio
+            f32[1] = canvas.height;
+            f32[2] = 1;
+            f32[3] = time;
+            f32[8] = deltaMs / 1000;
+            i32[9] = frame++;
+            setEffectUniforms(effect, data);
+        },
+    });
+    registerEffectRenderer(renderer);
+}
+```
+
+Then `await startEngine(engine)`. For `iMouse` (offsets 4–7), convert pointer events to backing-store
+pixels with a bottom-left origin: `x = offsetX * canvas.width / canvas.clientWidth`,
+`y = canvas.height - offsetY * canvas.height / canvas.clientHeight`. Shadertoy's convention is: `xy`
+is the last position while dragging, `z` is the click x (negative once released), and `w` is the click
+y (positive only on the click frame). [assets/main.ts](skills/lite-port-shadertoy/assets/main.ts) implements it.
+
+### 3. Translate the shader
+
+Wrap Shadertoy's `mainImage` so the body stays recognizable:
+
+```glsl
+mat2 rot(float a) { float c = cos(a), s = sin(a); return mat2(c, -s, s, c); }
+
+void mainImage(out vec4 fragColor, in vec2 fragCoord) {
+    vec2 uv = (2.0 * fragCoord - iResolution.xy) / iResolution.y;
+    vec2 m = iMouse.z > 0.0 ? (2.0 * iMouse.xy - iResolution.xy) / iResolution.y : vec2(0.0);
+    uv *= rot(0.1 * iTime);
+    vec3 col = vec3(0.02, 0.03, 0.06) * (1.5 - length(uv));
+    for (int i = 0; i < 4; i++) {
+        vec2 cell = mod(uv * float(i + 2) + m, 1.0) - 0.5;
+        float ring = 1.0 - smoothstep(0.0, 0.03, abs(length(cell) - 0.3 + 0.1 * sin(iTime + float(i))));
+        col += ring * (0.5 + 0.5 * cos(iTime + float(i) + vec3(0.0, 2.0, 4.0)));
+    }
+    col.rg *= 0.8 + 0.2 * uv.y;
+    fragColor = vec4(col, 1.0);
+}
+```
+
+becomes `fn mainImage(fragCoord: vec2f) -> vec4f` plus this entry point:
+
+```wgsl
+@fragment fn effectFragment(input: EffectVertexOutput) -> @location(0) vec4f {
+    // Shadertoy's fragCoord starts bottom-left; @builtin(position) starts top-left.
+    let fragCoord = vec2f(input.position.x, u.iResolution.y - input.position.y);
+    return mainImage(fragCoord);
+}
+```
+
+The full WGSL is in [assets/main.ts](skills/lite-port-shadertoy/assets/main.ts). The rules that break most ports:
+
+| GLSL | WGSL | Why |
+|---|---|---|
+| `float`, `int`, `vec3`, `ivec2`, `mat2` | `f32`, `i32`, `vec3f`, `vec2i`, `mat2x2f` | Type names |
+| `vec3 c = ...;` | `var c = ...;` (mutable) or `let c = ...;` | Declarations |
+| `const float PI = 3.14159;`, `#define PI 3.14159` | `const PI = 3.14159;` | No preprocessor |
+| `mod(x, y)` | `x - y * floor(x / y)` | WGSL `%` truncates; results differ for negative `x` |
+| `atan(y, x)` | `atan2(y, x)` | One-argument `atan` is unchanged |
+| `inversesqrt`, `dFdx`, `dFdy` | `inverseSqrt`, `dpdx`, `dpdy` | Renamed builtins |
+| `c ? a : b` | `select(b, a, c)` | Note the reversed order |
+| `float(i)`, `int(x)` | `f32(i)`, `i32(x)` | No implicit int↔float conversion |
+| `v.xy = w;` | `v = vec3f(w, v.z);` | No multi-component swizzle assignment |
+| `void f(inout vec2 p)` | Return the new value, or take `ptr<function, vec2f>` | No `inout`/`out` |
+| Assigning to a parameter | Copy it: `var p = pIn;` | Parameters are immutable |
+| `for (int i = 0; i < 4; i++)` | `for (var i = 0; i < 4; i++)` | |
+| Global mutable variable | `var<private> name: T;` | |
+| `mat2(c, -s, s, c)`, `v * m`, `m * v` | `mat2x2f(c, -s, s, c)`, `v * m`, `m * v` | Same column-major order and meaning |
+| `smoothstep(hi, lo, x)` (reversed edges) | `1.0 - smoothstep(lo, hi, x)` | Reversed edges are undefined in both languages |
+| `texture(iChannel0, uv)` | `textureSample(tex, samp, uv)` | `textureSampleLevel(tex, samp, uv, 0.0)` inside non-uniform branches or loops |
+| `texelFetch(iChannel0, ivec2(p), 0)` | `textureLoad(tex, vec2i(p), 0)` | |
+| `fragColor = ...` | `return ...;` | |
+| `gl_FragCoord.xy` | `vec2f(input.position.x, u.iResolution.y - input.position.y)` | Y origin differs |
+
+More rows (arrays, structs, integer math, bit operations, loops with `break`) are in
+[references/glsl-to-wgsl.md](skills/lite-port-shadertoy/references/glsl-to-wgsl.md).
+
+Don't add gamma correction. Shadertoy writes its output straight to the canvas, and so does the
+effect renderer.
+
+### 4. Texture channels (iChannel0–3)
+
+Declare a texture and a sampler for each channel. A sampler binding takes its sampler from the
+texture named in `textureBinding`. Set every texture before `registerEffectRenderer`; registering with
+an empty texture slot throws.
+
+```ts
+import { createEffectWrapper, createTexture2DFromPixels, setEffectTexture, wgsl, type EngineContext } from "@babylonjs/lite";
+
+const channelWGSL = wgsl`
+struct Params { iResolution: vec3f, iTime: f32 }
+@group(0) @binding(0) var<uniform> u: Params;
+@group(0) @binding(1) var iChannel0: texture_2d<f32>;
+@group(0) @binding(2) var iChannel0Sampler: sampler;
+
+@fragment fn effectFragment(input: EffectVertexOutput) -> @location(0) vec4f {
+    let uv = input.uv + vec2f(0.05 * u.iTime, 0.0);
+    return textureSample(iChannel0, iChannel0Sampler, uv * 4.0);
+}`;
+
+export function createChannelEffect(engine: EngineContext) {
+    const size = 64;
+    const pixels = new Uint8Array(size * size * 4);
+    for (let i = 0; i < size * size; i++) {
+        const on = ((i % size >> 3) + ((i / size) >> 3)) % 2 === 0;
+        pixels.set(on ? [240, 200, 60, 255] : [30, 30, 50, 255], i * 4);
+    }
+    const effect = createEffectWrapper(engine, {
+        name: "channel",
+        fragmentWGSL: channelWGSL,
+        bindings: [
+            { name: "params", binding: 0, kind: "uniform", uniformByteLength: 16 },
+            { name: "iChannel0", binding: 1, kind: "texture" },
+            { name: "iChannel0Sampler", binding: 2, kind: "sampler", textureBinding: "iChannel0" },
+        ],
+    });
+    setEffectTexture(effect, "iChannel0", createTexture2DFromPixels(engine, pixels, size, size));
+    return effect;
+}
+```
+
+For image files, use `loadTexture2D(engine, url, { srgb: true })` for color images. It flips Y on
+upload by default, so sampling with the bottom-left `uv` shows the image upright, as in Shadertoy.
+The canvas renderer caches its bind group when registered: to swap a texture later, call
+`setEffectTexture`, then `unregisterEffectRenderer` and `registerEffectRenderer` again.
+
+### 5. Check the port
+
+1. Validate that the WGSL compiles: WebGPU reports shader errors in the console with line numbers.
+2. Compare against the original at the same resolution and time: orientation (y-flip), animation
+   speed (`iTime` in seconds), mouse response and colors.
+3. To stop, call `unregisterEffectRenderer`; for teardown, `disposeEffectRenderer` and
+   `disposeEffectWrapper`.
+
+### Don't
+
+- Don't keep GLSL, wrap it in a WebGL canvas, or create `canvas.getContext("webgpu")` yourself.
+- Don't name the entry point `main` or `mainImage`; Lite looks for `effectFragment`.
+- Don't use `%` as a drop-in for `mod` with negative inputs.
+- Don't forget the y-flip when deriving `fragCoord` from `@builtin(position)`.
+- Don't declare uniforms in a different order or size than the bytes you write; a `vec3f` takes 16
+  bytes of alignment.
+- Don't call `textureSample` inside a loop or branch that depends on per-pixel values; use
+  `textureSampleLevel`.
+- Don't apply `pow(col, 1.0 / 2.2)` that the original didn't have.
+- Don't register the renderer before every texture binding has a texture.
+
+---
+
 <!-- skills/lite-postprocess/SKILL.md -->
 
 # Skill: lite-postprocess

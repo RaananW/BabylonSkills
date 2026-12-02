@@ -1,0 +1,154 @@
+# @babylonjs/lite API: types
+
+<!-- Generated from @babylonjs/lite@1.43.0 by tools/gen-api-index.ts. Do not edit. -->
+
+## Interfaces
+
+- `interface AnimationKeyframe` — A single keyframe on a property animation track.
+- `interface ArcRotateKeyboardMappings` — Keyboard direction mappings, matched against `KeyboardEvent.code`.
+- `interface ArcRotateKeyboardOptions` — Configuration for opt-in arc-rotate keyboard controls.
+- `interface ArcRotatePointerMappings` — Optional mappings for non-touch pointer buttons.
+- `interface AudioSignal<T>` — Public read surface of a signal — consumers can only subscribe.
+- `interface CharacterCollisionEvent` — Collision event fired by `PhysicsCharacterController.onTriggerCollisionObservable` for every dynamic body the character pushes during a step.
+- `interface CharacterSurfaceInfo` — Surface information returned by `PhysicsCharacterController.checkSupport`.
+- `interface CsmRefitDecision` — Decision for one frame.
+- `interface CustomShaderTexture` — One extra texture bound after the atlas.
+- `interface DrawBinding` — A per-pass draw binding produced by `Renderable.bind(engine, target)`.
+- `interface DrawUpdateContext` — Dynamic per-pass data available before a binding draws.
+- `interface EffectBindingLayout` — Describes a single bind-group entry (binding slot, kind, and type details) for an effect wrapper.
+- `interface FgAccessor` — A resolved JSON-pointer accessor onto a scene object property.
+- `interface FgBlockShape` — The shape a def declares when a block is instantiated.
+- `interface FgCapabilities` — Scene-owned capabilities a block may invoke WITHOUT a scene reference.
+- `interface FgDataSocket` — A data input/output port — plain data.
+- `interface FgSignalSocket` — A control-flow (signal) port — plain data.
+- `interface GamepadButtonState` — One copied gamepad button; independent of the browser's live object.
+- `interface GaussianPointSplattingProgress` — Accumulation progress for the most recently rendered view.
+- `interface GaussianSplatStreamStats`
+- `interface GeometryRendererTextureDescription` — One MRT color attachment requested by the user.
+- `interface GlowColor` — Reusable glow color; native callbacks mutate these fields rather than allocating colors.
+- `interface GltfMetadata` — glTF-specific metadata exposed on Lite scene objects.
+- `interface ImageProcessingConfig` — Image processing configuration.
+- `interface IParentable` — Any object that can be attached to a parent in the scene hierarchy.
+- `interface LiteMetadata` — User metadata bag shared by public Lite objects.
+- `interface MainBus` — A main audio bus.
+- `interface MaterialPlugin` — Plain-data material plugin.
+- `interface MaterialVariantData` — Full variant data for a loaded glTF asset.
+- `interface MeshGeometryRange` — A contiguous range in the complete replacement arrays, in vertices or index elements (not bytes).
+- `interface MeshGPU` — Opaque GPU geometry handle (user never touches these).
+- `interface MeshLoDMetadata` — Immutable provenance and hierarchy summary parsed from the `.mlod` header.
+- `interface MeshLoDRequestOptions` — Per-request fetch overrides applied to every range request for one asset.
+- `interface NavcatNode` — Borrowed node view, valid only during the synchronous query callback.
+- `interface NavcatPathPoint` — Caller-owned left-handed straight-path point.
+- `interface NodeInputHandle` — A live handle to one named Node Material input (uniform or texture).
+- `interface OffMeshConnection` — Off-mesh connection (teleport segment) baked into the navmesh.
+- `interface PbrLocalEnvironmentProbeGridOptions`
+- `interface PickDiscardRule` — Optional GPU-side discard rule for `pickAsync`.
+- `interface PickIgnore`
+- `interface PluginSamplerDecl` — A texture + sampler pair contributed by a plugin.
+- `interface PluginTextureBinding` — A texture binding emitted by `MaterialPlugin.bindTextures`.
+- `interface PluginUboField` — A custom uniform contributed by a plugin.
+- `interface PluginVaryingDecl` — A custom floating-point vertex-to-fragment varying contributed by a plugin.
+- `interface PointerDragEndEvent` — Event raised when the active pointer drag is released or cancelled.
+- `interface PointerDragMoveEvent` — Event raised for each pointer move while a drag is active.
+- `interface PointerDragStartEvent` — Event raised when a pointer drag begins on one of the registered colliders.
+- `interface PostProcessTaskSettings` — Shared user-facing settings for a post-process pass: source/target textures, sampling, alpha mode, viewport, and clear.
+- `interface PrePassRenderable` — Something that runs before the main render pass (shadow maps, compute, etc.).
+- `interface PropertyAnimationTrack` — A compiled animation track: a sampler plus the metadata needed to evaluate and write its property.
+- `interface RenderingContext` — Minimal surface an engine sees for anything it renders. Alias of `RenderingContext_2`.
+- `interface RenderShaderDepthOptions` — Depth state of a `RenderShader`.
+- `interface RenderShaderTargetOptions` — Per-color-target state of a `RenderShader`.
+- `interface RenderTargetSignature` — Signature of a render target's attachment set — enough to key a GPURenderPipeline.
+- `interface RenderTaskGpuTiming` — GPU time measured for one frame-graph task in one rendered frame.
+- `interface SceneChangeEvent` — A committed scene-membership change.
+- `interface SceneRenderableChangeEvent<T>` — A committed membership change in one of a scene's custom-renderable collections.
+- `interface SceneUniformUpdater` — Updatable scene uniforms — called once per frame before any draw calls.
+- `interface SerializedEditorBlock`
+- `interface SerializedEditorConnection`
+- `interface SerializedEditorContext`
+- `interface SerializedEditorGraph`
+- `interface ShaderDefine` — A resolved WGSL preprocessor define (name + value).
+- `interface ShaderSamplerDecl` — A sampler declaration: WGSL identifier and the bound texture's sample type.
+- `interface ShaderUniformDecl` — A custom uniform declaration: WGSL identifier, type, and optional default.
+- `interface ShadowTask extends Task` — Scene-owned frame-graph task that schedules shadow-map generation across the scene's shadow generators.
+- `interface SpriteFrame` — A single frame in an atlas.
+- `interface SsaoTemporalOptions`
+- `interface StencilState` — Optional stencil-test state baked into a material's main-pass pipeline.
+- `interface TargetedAnimation` — Lightweight public description of one target affected by an animation group.
+- `interface TextureCapabilities`
+- `interface TextureSamplerMetadata`
+- `interface ThicknessProps` — Thickness sub-feature.
+- `interface ThinInstanceData` — CPU-side data backing a thin-instanced mesh: world matrices, optional colors, and GPU sync state.
+- `interface TintProps` — Tint sub-feature.
+- `interface TranslucencyProps` — Translucency sub-feature.
+- `interface UsdDiagnostics` — Import diagnostics.
+- `interface UsdProgress` — Progress of a USD import.
+- `interface UsdStatistics` — Native source counts; material subsets can produce additional Lite meshes.
+- `interface UsdTimings` — Native extraction durations, in milliseconds.
+- `interface VatClip` — Where one clip landed in the baked texture: its first row, its frame count, and its native fps.
+- `interface Vec4` — 4-component vector (homogeneous coords, quaternion, tangent)
+- `interface XrButtonState` — State of a single controller button/trigger for the current frame.
+- `interface XrGpuBinding` — The draft WebGPU XR binding: creates compositor layers backed by WebGPU textures and hands out per-view sub-images each frame.
+- `interface XrGpuBindingConstructor` — Constructor shape of the global `XRGPUBinding`, present only on UAs that implement the draft binding.
+- `interface XrGpuProjectionLayerInit` — Init dictionary for `XrGpuBinding.createProjectionLayer`.
+- `interface XrGpuSubImage extends XRSubImage` — A per-view sub-image of an XR layer: the WebGPU textures (and viewport) the app renders one eye into for the current frame.
+
+## Types
+
+- `type AnimationKeyframeValue = number | readonly number[]` — A keyframe value: a single scalar or a fixed-length tuple of components (e.g. a vector or quaternion).
+- `type ArcRotatePointerAction = "rotate" | "pan"` — Camera gesture assigned to an arc-rotate pointer button.
+- `type AudioEngineState = "running" | "suspended" | "closed" | "interrupted"` — Audio context state, mirroring the Web Audio `AudioContextState` plus `"interrupted"`.
+- `type AudioRampShape = "none" | "linear" | "exponential" | "logarithmic"` — Ramp shape used when changing an audio parameter (volume, pan, position…).
+- `type AudioVisualizerMode = "bars" | "waveform" | "both"` — What to draw in the visualizer.
+- `type BillboardBlendMode = BillboardBlendDescriptor` — Blend mode for a billboard sprite system — a pure-data descriptor value.
+- `type BillboardCustomTexture = CustomShaderTexture` — One extra texture bound after the atlas (group 1, bindings 3, 5, 7, …).
+- `type BillboardDepthMode = "transparent" | "cutout"` — Depth/blend pipeline path used by a billboard system: alpha-blended `transparent` or alpha-tested `cutout`.
+- `type BillboardOrientation = "facing" | "axis-locked"` — How a billboard orients itself: `facing` always faces the camera, `axis-locked` rotates only around a fixed axis.
+- `type ComputeSamplerType = "filtering" | "non-filtering" | "comparison"` — Sampler layout type used by compute binding validation.
+- `type ComputeStorageBufferRange = ComputeBufferRange<StorageBuffer>` — Optional static range of a storage allocation.
+- `type ComputeStorageTextureFormat = ComputeStorageTexture2DOptions["format"]` — Storage formats implemented by the first compute texture surface.
+- `type ComputeStorageTextureViewDimension = "1d" | "2d" | "2d-array" | "3d"` — Storage texture view dimensions supported by WGSL.
+- `type ComputeTextureSampleType = "float" | "unfilterable-float" | "depth" | "sint" | "uint"` — Sample type declared for a 2D texture binding.
+- `type ComputeUniformBufferRange = ComputeBufferRange<UniformBuffer>` — Optional static range of a uniform allocation.
+- `type ComputeUniformMatrixType = 'mat${2 | 3 | 4}x${2 | 3 | 4}<${"f32" | "f16"}>'` — Matrix types supported by typed compute-uniform writers.
+- `type ComputeUniformScalarType = "f32" | "u32" | "i32" | "f16"` — Scalar types supported by typed compute-uniform writers.
+- `type ComputeUniformType = ComputeUniformScalarType | ComputeUniformVectorType | ComputeUniformMatrixType` — WGSL host-shareable types supported by typed compute-uniform writers.
+- `type ComputeUniformVectorType = 'vec${2 | 3 | 4}<${ComputeUniformScalarType}>'` — Vector types supported by typed compute-uniform writers.
+- `type DepthPyramidReduce = "min" | "max"` — How each coarser pyramid level combines its four child texels.
+- `type EffectBindingKind = "uniform" | "texture" | "sampler"` — Kind of GPU binding an effect exposes: a uniform buffer, a sampled texture, or a sampler.
+- `type GaussianSplatStreamPhase = "bootstrap" | "streaming" | "idle" | "budget-limited" | "error" | "disposed"`
+- `type GlowEmissiveColorSelector = (mesh: Mesh, material: Material, result: GlowColor) => void` — Source-surface color override.
+- `type GlowEmissiveTextureSelector = (mesh: Mesh, material: Material) => Texture2D | null` — Returning null explicitly suppresses the material's emissive texture.
+- `type GlyphBounds = { readonly xMin: number; readonly yMin: number; readonly xMax: number; readonly yMax: number; }` — Axis-aligned glyph extents in font units, used to size the rendered quad and spatial curve bands.
+- `type GridVec3 = readonly [number, number, number]` — A 3-component color/vector expressed as a readonly tuple.
+- `type GsFragmentSlot = "GS_FRAGMENT_DEFINITIONS" | "GS_FRAGMENT_MAIN_BEGIN" | "GS_FRAGMENT_BEFORE_FRAGCOLOR" | "GS_FRAGMENT_MAIN_END"` — Names of the four WGSL slots a `GsShaderFragment` may inject into the Gaussian-splat fragment shader.
+- `type ImageProcessingSource = Texture2D | RenderTarget | (() => Texture2D | RenderTarget | null | undefined)` — Source of the color image to post-process: a texture, a render target, or a getter returning one (resolved each record).
+- `type MaterialPluginPoint = "CUSTOM_FRAGMENT_DEFINITIONS" | "CUSTOM_FRAGMENT_MAIN_BEGIN" | "CUSTOM_FRAGMENT_UPDATE_ALPHA" | "CUSTOM_FRAGMENT_UPDATE_DIFFUSE" | "…` — BJS-compatible injection-point names accepted by `MaterialPlugin.getCustomCode`.
+- `type MeshLoDAssetState = "loading" | "ready" | "recovering" | "failed" | "disposed"`
+- `type MeshLoDErrorCode = "MLOD_INVALID_OPTION" | "MLOD_ABORTED" | "MLOD_DISPOSED" | "MLOD_HTTP_STATUS" | "MLOD_HTTP_RANGE" | "MLOD_HTTP_ENCODING" | "MLOD_TRUNCA…` — Stable v1 MeshLoD error codes.
+- `type PbrLocalEnvironmentProbe = PbrLocalEnvironmentProbeBase & ({ /** Box projection and influence are the backward-compatible default. */ readonly shape?: "bo…`
+- `type PickVertexDataAttribute = "normal" | "uv" | "uv2" | "tangent" | "color"` — Existing regular-mesh vertex buffers a pick-discard rule can project into `PickDiscardInput.vertexData`.
+- `type PlacedGlyph = { readonly glyphId: number; /** Pixel position of glyph baseline origin. */ readonly x: number; readonly y: number; /** Optional per-glyph c…` — Positioned glyph instance in pixel space, usually produced by layout before being packed into a `GlyphRun`.
+- `type PluginVaryingType = "f32" | "vec2f" | "vec3f" | "vec4f" | "vec2<f32>" | "vec3<f32>" | "vec4<f32>"` — A custom vertex-to-fragment varying contributed by a plugin.
+- `type PostProcessAlphaMode = 0 | 1 | 2 | 7` — Output blend mode: `0` opaque, `1` additive, `2` premultiplied, `7` non-premultiplied alpha.
+- `type PostProcessSamplingMode = "nearest" | "linear"` — Source sampling filter for a post-process pass.
+- `type PropertyAnimationInterpolation = "linear" | "step"` — Interpolation mode between keyframes: smooth `"linear"` or hold-previous `"step"`.
+- `type RenderPassExecuteFunc = (pass: GPURenderPassEncoder) => number` — Body of a render pass — receives the live render-pass encoder and returns the number of draws issued.
+- `type RenderTaskGpuTimingStatus = "unsupported" | "disabled" | "pending" | "available" | "error"` — Availability / lifecycle state for per-frame-graph-task GPU timings.
+- `type ShaderAttributeName = "position" | "normal" | "uv" | "uv2" | "tangent" | "color" | "joints" | "weights" | "joints1" | "weights1"` — Vertex attribute names a ShaderMaterial can bind.
+- `type ShaderDefineMap = Readonly<Record<string, ShaderDefineValue>>` — Map of WGSL preprocessor define names to their values.
+- `type ShaderDefineValue = boolean | number` — Value of a WGSL preprocessor define — boolean toggle or numeric constant.
+- `type ShaderSamplerOption = string | ShaderSamplerDecl` — A sampler entry: either a bare sampler name or an explicit declaration.
+- `type ShaderSystemUniformName = "world" | "view" | "projection" | "viewProjection" | "worldView" | "worldViewProjection" | "cameraPosition" | "screenSize" | "al…` — Built-in uniform names automatically populated by the renderer each frame (transforms, camera position, screen size, alpha cutoff).
+- `type ShaderUniformOption = ShaderSystemUniformName | ShaderUniformDecl` — A uniform entry: either a system uniform name or an explicit custom declaration.
+- `type ShaderUniformType = "f32" | "u32" | "i32" | "vec2<f32>" | "vec3<f32>" | "vec4<f32>" | "mat4x4<f32>"` — WGSL scalar/vector/matrix types supported for ShaderMaterial uniforms.
+- `type Sprite2DCustomTexture = CustomShaderTexture` — One extra texture bound after the atlas.
+- `type Sprite2DDepthMode = "none" | "test" | "test-write"` — Depth participation.
+- `type SpriteBlendMode = SpriteBlendDescriptor` — Output blend mode for a sprite layer — a pure-data descriptor value.
+- `type SpriteSampling = "linear" | "nearest"` — Texture sampling mode for a sprite atlas.
+- `type SsaoQuality = "low" | "medium" | "high" | "ultra"` — Fixed spatial sampling presets, independent of temporal history and resolution.
+- `type TrianglePickingPredicate = (p0: Point3, p1: Point3, p2: Point3, ray: Ray, i0: number, i1: number, i2: number) => boolean` — Decide whether a triangle participates in a precise ray pick.
+- `type XrControllerMeshFactory = (engine: EngineContext, scene: SceneContext, handedness: XrHandedness) => Mesh` — Builds the mesh drawn for one controller.
+- `type XrHandJointMeshFactory = (engine: EngineContext, scene: SceneContext, handedness: XrHandedness) => Mesh` — Builds the mesh drawn for one hand joint.
+- `type XrReferenceSpaceType = "viewer" | "local" | "local-floor" | "bounded-floor" | "unbounded"` — Reference-space type for an XR session.
+- `type XrTargetRayMode = "gaze" | "tracked-pointer" | "screen" | "transient-pointer"` — Target-ray mode of an XR input source.
+

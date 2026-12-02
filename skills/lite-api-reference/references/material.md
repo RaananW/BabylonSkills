@@ -1,0 +1,281 @@
+# @babylonjs/lite API: material
+
+<!-- Generated from @babylonjs/lite@1.43.0 by tools/gen-api-index.ts. Do not edit. -->
+
+## Functions
+
+- `bakeStdPluginMaterial(mat: StandardMaterialProps | null | undefined, scene: SceneContext): void` — Bake a Standard material's plugin signature and prepare its uniforms.
+- `buildDdsSkyboxRenderable(scene: SceneContext, skyHalfSize: number, rootPosition: [number, number, number], primaryColor: [number, number, number], skyboxTextureUrl?: string, enableNoise?: boolean): Promise<Renderable>` — Build a DDS cube skybox as a complete Renderable (order 0).
+- `clearPbrLocalEnvironment(material: PbrMaterialProps): void` — Clear an opt-in local environment assignment from a PBR material.
+- `createGridMaterial(options?: GridMaterialOptions): ShaderMaterial` — Create a Babylon.js-equivalent `GridMaterial`: an unlit, procedural object-space grid built on top of `createShaderMaterial`.
+- `createLineMaterial(options?: LineMaterialOptions): LineMaterial` — Create an unlit line-list material.
+- `createMaterialView(source: Material, renderFeatures: MaterialRenderFeatures): MaterialView` — Create a material view that references source state and overrides render features exactly.
+- `createNodeMaterialBlockLoader(blocks: readonly NodeMaterialBlock[]): NonNullable<ParseNodeMaterialOptions["blockLoader"]>` — Create a graph-specific loader without retaining the general block registry.
+- `createNodeNoColorMaterialView(source: NodeMaterial): MaterialView` — Create a no-color view over a NodeMaterial source.
+- `createPbrLocalEnvironmentProbeSet(scene: SceneContext, options: PbrLocalEnvironmentProbeSetOptions): PbrLocalEnvironmentProbeSet` — Create a scene-owned local-probe texture array and shared uniform buffer.
+- `createPbrMaterial(props?: Partial<PbrMaterialProps>): PbrMaterialProps` — Create a PbrMaterialProps with optional overrides.
+- `createPbrNoColorMaterialView(source: PbrMaterialProps): MaterialView` — Create a no-color view over a PBR source material.
+- `createShaderMaterial(options: ShaderMaterialOptions): ShaderMaterial` — Create a ShaderMaterial from WGSL sources and declarations, validating attributes, uniforms, samplers, and defines.
+- `createShaderNoColorMaterialView(source: ShaderMaterial): MaterialView` — Create a no-colour view over a ShaderMaterial source, used by the shadow caster pass.
+- `createShaderNormalMaterialView(source: ShaderMaterial, config?: ShaderNormalViewConfig): MaterialView` — Wrap a ShaderMaterial as a normal-buffer view.
+- `createStandardMaterial(): StandardMaterialProps` — Create StandardMaterial with Babylon defaults.
+- `createStandardNoColorMaterialView(source: StandardMaterialProps): MaterialView` — Create a no-color view over a Standard source material.
+- `enableAsyncShaderPipelineCompilation(engine: EngineContext): void` — Opt in to preparing ShaderMaterial render pipelines during scene registration.
+- `enableBentNormals(): void` — Enable bent-normal reflection occlusion (`PbrMaterialProps.bentNormalTexture`).
+- `enableMaterialPlugins(scene: SceneContext): void` — Enable material-plugin support for `scene`.
+- `enableMaterialStencil(): void` — Enable per-material stencil state for Standard, PBR, and Shader materials.
+- `enableMaterialTracking(material: Material & { specularPower?: unknown; }): Promise<void>` — Enable automatic dirty tracking on a PBR or Standard material.
+- `enableMaterialUvTransform(material: Partial<PbrMaterialProps>): boolean` — Opt a PBR or Standard material into per-texture UV transforms ahead of need.
+  - `enableMaterialUvTransform(material: StandardMaterialProps): boolean`
+- `enablePbrLightmap(): Promise<void>` — Enable PBR lightmap support.
+- `enablePbrLocalCubemap(options?: PbrLocalCubemapInitOptions): Promise<void>` — Enable bounded single-probe projection and initialize fragment-weighted probe arrays.
+- `enablePbrMaterialPluginVertexData(): void` — Enable PBR material plugins that declare custom varyings or vertex-visible uniforms, textures, and samplers.
+- `enableShaderMaterialFinalColor(material: ShaderMaterial): void` — Add a pipeline-specialized `getFinalColor(input)` helper to one ShaderMaterial.
+- `enableShaderMaterialInstanceWorld(material: ShaderMaterial): void` — Add a pipeline-specialized `getFinalWorld(input)` helper to one ShaderMaterial.
+- `enableShaderMaterialPipelineSharing(): void` — Share layouts, shader modules and pipelines between every ShaderMaterial, including materials and material views created after the first scene build.
+- `enableShaderMaterialUniformCaching(): void` — Enable cached serialization plans for ShaderMaterial system and custom uniform blocks.
+- `enableShaderMaterialVisiblePacketUpdates(material: ShaderMaterial): void` — Defer hidden packets' system-uniform and resource updates for one ShaderMaterial.
+- `enableShaderUniformRangeUpdates(scene: SceneContext, material: ShaderMaterial): void` — Opt one ShaderMaterial into direct packed-value landing and one ranged upload before each frame.
+- `enableStandardSkeleton(): void` — Enable four/eight-influence skeletal skinning for Standard meshes.
+- `enableStandardUvOffset(): void` — Enable `StandardMaterialProps.uvOffset` reads.
+- `enableStandardVertexColors(): void` — Enable RGBA mesh vertex colors for StandardMaterial.
+- `getGaussianSplattingMaxPartCount(engine: EngineContext): number` — Maximum Gaussian-splat compound parts supported by the engine's uniform-buffer limit.
+- `getGaussianSplattingPartIndexVaryingDeclaration(wgsl: boolean): string`
+- `getMaterialFamily(material: Material): string | undefined` — Public, read-only material-family discriminator.
+- `getMaterialSource(material: Material): Material`
+- `getMaterialTextures(material: Material): readonly Texture2D[]` — Gets the non-null 2D textures currently bound by a material.
+- `getPbrAlphaCutoff(material: PbrMaterialProps): number | undefined`
+- `getPbrAnisotropy(material: PbrMaterialProps): Readonly<AnisotropyProps> | undefined`
+- `getPbrClearCoat(material: PbrMaterialProps): Readonly<ClearCoatProps> | undefined`
+- `getPbrDispersion(material: PbrMaterialProps): number | undefined`
+- `getPbrEmissiveColor(material: PbrMaterialProps): readonly [number, number, number] | undefined`
+- `getPbrIridescence(material: PbrMaterialProps): Readonly<IridescenceProps> | undefined`
+- `getPbrLocalEnvironmentProbeGridCell(set: PbrLocalEnvironmentProbeSet, position: readonly [number, number, number]): PbrLocalEnvironmentProbeGridCell` — Resolve the voxel and probe indices used by a world-space point.
+- `getPbrMetallicReflectance(material: PbrMaterialProps): Readonly<MetallicReflectanceOptions> | undefined`
+- `getPbrSheen(material: PbrMaterialProps): Readonly<SheenProps> | undefined`
+- `getPbrSubsurface(material: PbrMaterialProps): Readonly<SubSurfaceProps> | undefined`
+- `getPbrTransmission(material: PbrMaterialProps): Readonly<RefractionProps> | undefined`
+- `getPbrUnlit(material: PbrMaterialProps): readonly [number, number, number] | undefined`
+- `getShaderExternalTexture(material: ShaderMaterial, name: string): ExternalTexture | null` — Get the external texture currently bound to a declared external-texture slot.
+- `getShaderTexture(material: ShaderMaterial, name: string): Texture2D | null` — Get the texture currently bound to a declared sampler, preserving wrapper identity.
+- `getShaderUniform(material: ShaderMaterial, name: string): number | Float32Array` — Get a declared uniform's current value.
+- `getShadowOnly(material: PbrMaterialProps): PbrShadowOnly | undefined`
+- `getStandardAmbientTexture(material: StandardMaterialProps): Texture2D | null | undefined`
+- `getStandardBumpTexture(material: StandardMaterialProps): Texture2D | null | undefined`
+- `getStandardEmissiveTexture(material: StandardMaterialProps): Texture2D | null | undefined`
+- `getStandardLightmapTexture(material: StandardMaterialProps): Texture2D | null | undefined`
+- `getStandardOpacityTexture(material: StandardMaterialProps): Texture2D | null | undefined`
+- `getStandardReflectionCubeTexture(material: StandardMaterialProps): CubeTexture | null | undefined`
+- `getStandardReflectionTexture(material: StandardMaterialProps): Texture2D | null | undefined`
+- `getStandardSpecularTexture(material: StandardMaterialProps): Texture2D | null | undefined`
+- `hasMaterialUvTransform(material: Material): boolean` — Return whether a material source has opted into per-texture UV transforms.
+- `isMaterialView(material: Material): material is MaterialView`
+- `isNodeMaterial(material: Material): material is NodeMaterial` — TypeScript type guard: narrows a `Material` to `NodeMaterial` when it belongs to the node family (see `getMaterialFamily`).
+- `isPbrGammaAlbedo(material: PbrMaterialProps): boolean`
+- `isPbrMaterial(material: Material): material is PbrMaterialProps` — TypeScript type guard: narrows a `Material` to `PbrMaterialProps` when it belongs to the PBR family (see `getMaterialFamily`).
+- `isPbrSkybox(material: PbrMaterialProps): boolean`
+- `isShaderMaterial(material: Material): material is ShaderMaterial` — TypeScript type guard: narrows a `Material` to `ShaderMaterial` when it belongs to the shader family (see `getMaterialFamily`).
+- `isStandardMaterial(material: Material): material is StandardMaterialProps` — TypeScript type guard: narrows a `Material` to `StandardMaterialProps` when it belongs to the standard family (see `getMaterialFamily`).
+- `loadNodeBlockEmitterWithGeometry(className: string): Promise<BlockEmitter>` — Resolve a node-block emitter, including the geometry-renderer terminal (`GeometryTextureOutputBlock`).
+- `markMaterialUboDirty(materialOrView: Material): void` — Mark a material source (or one of its views) as needing UBO re-upload.
+- `parseNodeMaterialFromSnippet(engine: EngineContext, snippetId: string, options?: ParseNodeMaterialOptions): Promise<NodeMaterial>` — Parse a Babylon NME graph (by snippet ID or inline JSON), emit WGSL, compile the GPU pipeline, and return a ready-to-render `NodeMaterial`.
+- `prepareShaderMaterialPipeline(engine: EngineContext, material: ShaderMaterial, layout: ShaderMaterialPipelineLayout, target: RenderTarget | RenderTask, mesh?: Mesh): Promise<void>` — Prepare one ShaderMaterial pipeline for a known Lite target before its first draw.
+- `prepareShaderMaterialPipelineForTask(task: RenderTask, material: ShaderMaterial, layout: ShaderMaterialPipelineLayout, mesh?: Mesh): Promise<void>` — Prepare one ShaderMaterial pipeline for a RenderTask using the task's exact attachment signature.
+- `rebuildMaterial(scene: SceneContext, materialOrView: Material, options?: RebuildMaterialOptions): void | Promise<void>` — Rebuild renderables whose pipeline/bind-group feature state depends on a material.
+- `reconcileMaterialPlugins(scene: SceneContext, material: Material): Promise<void>` — Reconcile a plugin material after its shader-affecting state changes in a live scene.
+- `releaseMaterialViewGpu(engine: EngineContext, view: MaterialView): void` — Abandon a ShaderMaterial view after detaching all its draws.
+- `setLineMaterialColor(material: LineMaterial, color: Color4): void` — Update the uniform color used by a non-vertex-colored line material.
+- `setPbrAlphaCutoff(mat: Partial<PbrMaterialProps>, alphaCutOff: number): void` — Enable alpha testing on `mat`: fragments whose base-color alpha (× material alpha) is below `alphaCutOff` are discarded.
+- `setPbrAnisotropy(mat: Partial<PbrMaterialProps>, anisotropy: AnisotropyProps): void` — Add anisotropy (direction-dependent specular highlight stretching) to `mat`.
+- `setPbrClearCoat(mat: Partial<PbrMaterialProps>, clearCoat: ClearCoatProps): void` — Add a glossy transparent clearcoat top layer (car paint, lacquer) to `mat`.
+- `setPbrDispersion(mat: Partial<PbrMaterialProps>, dispersion: number): void` — Add chromatic dispersion to `mat`'s refraction: the refracted ray is split into per-RGB indices of refraction.
+- `setPbrEmissive(mat: Partial<PbrMaterialProps>, color: [number, number, number]): void` — Set the linear-RGB emissive color on `mat` (values may exceed 1.0 for HDR emissive, e.g.
+- `setPbrEnvironment(material: PbrMaterialProps, environment: EnvironmentTextures): void` — Override the environment used by one PBR material without parallax correction.
+- `setPbrGammaAlbedo(mat: Partial<PbrMaterialProps>): void` — Enable sRGB base-color decoding on `mat` (raises the albedo texture/factor to gamma 2.2 before lighting).
+- `setPbrIridescence(mat: Partial<PbrMaterialProps>, iridescence: IridescenceProps): void` — Add a thin-film iridescence layer (soap-bubble / oil-slick hue shift) to `mat`.
+- `setPbrLightmap(material: PbrMaterialProps, texture: Texture2D, options?: PbrLightmapOptions): void` — Assign a baked lightmap to a PBR material.
+- `setPbrLocalEnvironment(material: PbrMaterialProps, environment: EnvironmentTextures, options: PbrLocalEnvironmentOptions): void` — Assign one bounded local environment to a PBR material.
+- `setPbrLocalEnvironmentProbeDebug(set: PbrLocalEnvironmentProbeSet, enabled: boolean): void` — Replace local-probe PBR output with the probes' per-fragment blended debug colors.
+- `setPbrLocalEnvironmentProbeSet(material: PbrMaterialProps, set: PbrLocalEnvironmentProbeSet): void` — Assign a fragment-blended probe set to a PBR material.
+- `setPbrMetallicReflectance(mat: Partial<PbrMaterialProps>, options: MetallicReflectanceOptions): void` — Apply dielectric reflectance controls to `mat`.
+- `setPbrParallaxOcclusion(material: PbrMaterialProps, props: ParallaxOcclusionProps | null): void` — Enable independent contact-refinement POM, or disable it with null.
+- `setPbrSheen(mat: Partial<PbrMaterialProps>, sheen: SheenProps): void` — Add a soft velvet-like sheen layer (fabric, cloth) to `mat`.
+- `setPbrSkybox(mat: Partial<PbrMaterialProps>): void` — Turn `mat` into a skybox material that samples the scene IBL cubemap along the view direction (use on a large camera-centred box).
+- `setPbrSubsurface(mat: Partial<PbrMaterialProps>, subsurface: SubSurfaceProps): void` — Add subsurface translucency (thin-surface diffuse transmission) to `mat`.
+- `setPbrTransmission(mat: Partial<PbrMaterialProps>, refraction: RefractionProps): void` — Make `mat` a transmissive (refractive) surface: the renderer grabs the opaque scene colour mid-pass and the material refracts it, per `KHR_materials_transmission` + `_volume` + `_ior`.
+- `setPbrUnlit(mat: Partial<PbrMaterialProps>, unlitColor?: [number, number, number]): void` — Make `mat` unlit: the base color is output directly, bypassing all lighting, IBL, and tonemap (matches `KHR_materials_unlit`).
+- `setShaderAttributeFormats(material: ShaderMaterial, formats: ShaderAttributeFormats): void` — Declare non-canonical vertex formats for a material's attributes — e.g. a `float32x4` position whose `.w` carries packed per-vertex data, arriving in WGSL as `input.position : vec4<f32>`.
+- `setShaderExternalTexture(material: ShaderMaterial, name: string, texture: ExternalTexture | null): void` — Bind (or clear) a caller-owned video external texture.
+- `setShaderFloat(material: ShaderMaterial, name: string, value: number): void` — Set a declared `f32` uniform.
+- `setShaderMatrix(material: ShaderMaterial, name: string, value: Float32Array | Mat4): void` — Set a declared `mat4x4<f32>` uniform.
+- `setShaderStorageBuffer(material: ShaderMaterial, name: string, buffer: StorageBuffer | null): void` — Bind (or clear) a declared read-only storage buffer.
+- `setShaderTexture(material: ShaderMaterial, name: string, texture: Texture2D | null): void` — Bind (or clear) the texture for a declared sampler, enforcing that depth and non-depth samplers receive a matching `Texture2D`.
+- `setShaderUniform(material: ShaderMaterial, name: string, value: ShaderUniformValue): void` — Set a declared uniform's value, validating its element count against the declared type and bumping the material's UBO version.
+- `setShaderVector3(material: ShaderMaterial, name: string, value: readonly [number, number, number]): void` — Set a declared `vec3<f32>` uniform.
+- `setShadowCasterMaterial(material: Material, casterMaterial: Material | null): void` — Sets the material a mesh's shadow is cast through, instead of a depth-only view of `material` itself.
+- `setShadowOnly(mat: Partial<PbrMaterialProps>, options?: ShadowOnlyOptions): void` — Turn `mat` into a shadow-only receiver: the surface is invisible except where a shadow is cast on it, where it appears in `options.color` (black by default).
+- `setStandardAmbientTexture(mat: StandardMaterialProps, texture: Texture2D | null): void` — Set the ambient/occlusion texture on `mat`, which multiplies the final diffuse contribution.
+- `setStandardBumpTexture(mat: StandardMaterialProps, texture: Texture2D | null): void` — Set the bump/normal-map texture on `mat`.
+- `setStandardEmissiveTexture(mat: StandardMaterialProps, texture: Texture2D | null): void` — Set the emissive texture on `mat`; its sample is added to `mat.emissiveColor`.
+- `setStandardLightmapTexture(mat: StandardMaterialProps, texture: Texture2D | null): void` — Set the lightmap texture on `mat`.
+- `setStandardOpacityTexture(mat: StandardMaterialProps, texture: Texture2D | null): void` — Set the opacity texture on `mat`, which multiplies alpha.
+- `setStandardParallaxOcclusion(material: StandardMaterialProps, props: ParallaxOcclusionProps | null): void` — Enable independent contact-refinement POM on Standard surface textures, or disable it with null.
+- `setStandardReflectionCubeTexture(mat: StandardMaterialProps, texture: CubeTexture | null): void` — Set the cube reflection texture on `mat` (environment reflection sampled along the view-reflection vector).
+- `setStandardReflectionTexture(mat: StandardMaterialProps, texture: Texture2D | null): void` — Set the 2D spherical reflection texture on `mat`.
+- `setStandardSpecularTexture(mat: StandardMaterialProps, texture: Texture2D | null): void` — Set the specular texture on `mat`.
+
+## Constants
+
+- `const AcesToneMapping: ToneMapping` — ACES Fitted tone mapping (Babylon.js `TONEMAPPING_ACES`).
+- `const GAUSSIAN_SPLATTING_MAX_PART_COUNT`
+- `const MAX_PBR_LOCAL_ENVIRONMENT_CANDIDATES: number` — Maximum probes evaluated per fragment.
+- `const MAX_PBR_LOCAL_ENVIRONMENT_PROBES: number` — Maximum probe records that fit in the WebGPU-guaranteed 64 KiB uniform binding.
+- `const NeutralToneMapping: ToneMapping` — Khronos PBR Neutral tone mapping (Babylon.js `TONEMAPPING_KHR_PBR_NEUTRAL`).
+- `const nodeAddBlock: NodeMaterialBlock` — Lazily loaded AddBlock implementation.
+- `const nodeAmbientOcclusionBlock: NodeMaterialBlock` — Lazily loaded AmbientOcclusionBlock implementation.
+- `const nodeAnisotropyBlock: NodeMaterialBlock` — Lazily loaded AnisotropyBlock implementation.
+- `const nodeArcTan2Block: NodeMaterialBlock` — Lazily loaded ArcTan2Block implementation.
+- `const nodeBiPlanarBlock: NodeMaterialBlock` — Lazily loaded BiPlanarBlock implementation.
+- `const nodeBonesBlock: NodeMaterialBlock` — Lazily loaded BonesBlock implementation.
+- `const nodeClampBlock: NodeMaterialBlock` — Lazily loaded ClampBlock implementation.
+- `const nodeClearCoatBlock: NodeMaterialBlock` — Lazily loaded ClearCoatBlock implementation.
+- `const nodeClipPlanesBlock: NodeMaterialBlock` — Lazily loaded ClipPlanesBlock implementation.
+- `const nodeCloudBlock: NodeMaterialBlock` — Lazily loaded CloudBlock implementation.
+- `const nodeColorConverterBlock: NodeMaterialBlock` — Lazily loaded ColorConverterBlock implementation.
+- `const nodeColorMergerBlock: NodeMaterialBlock` — Lazily loaded ColorMergerBlock implementation.
+- `const nodeColorSplitterBlock: NodeMaterialBlock` — Lazily loaded ColorSplitterBlock implementation.
+- `const nodeConditionalBlock: NodeMaterialBlock` — Lazily loaded ConditionalBlock implementation.
+- `const nodeCrossBlock: NodeMaterialBlock` — Lazily loaded CrossBlock implementation.
+- `const nodeCurveBlock: NodeMaterialBlock` — Lazily loaded CurveBlock implementation.
+- `const nodeDebugBlock: NodeMaterialBlock` — Lazily loaded NodeMaterialDebugBlock implementation.
+- `const nodeDerivativeBlock: NodeMaterialBlock` — Lazily loaded DerivativeBlock implementation.
+- `const nodeDesaturateBlock: NodeMaterialBlock` — Lazily loaded DesaturateBlock implementation.
+- `const nodeDiscardBlock: NodeMaterialBlock` — Lazily loaded DiscardBlock implementation.
+- `const nodeDistanceBlock: NodeMaterialBlock` — Lazily loaded DistanceBlock implementation.
+- `const nodeDivideBlock: NodeMaterialBlock` — Lazily loaded DivideBlock implementation.
+- `const nodeDotBlock: NodeMaterialBlock` — Lazily loaded DotBlock implementation.
+- `const nodeElbowBlock: NodeMaterialBlock` — Lazily loaded ElbowBlock implementation.
+- `const nodeFogBlock: NodeMaterialBlock` — Lazily loaded FogBlock implementation.
+- `const nodeFragCoordBlock: NodeMaterialBlock` — Lazily loaded FragCoordBlock implementation.
+- `const nodeFragDepthBlock: NodeMaterialBlock` — Lazily loaded FragDepthBlock implementation.
+- `const nodeFragmentOutputBlock: NodeMaterialBlock` — Lazily loaded FragmentOutputBlock implementation.
+- `const nodeFresnelBlock: NodeMaterialBlock` — Lazily loaded FresnelBlock implementation.
+- `const nodeFrontFacingBlock: NodeMaterialBlock` — Lazily loaded FrontFacingBlock implementation.
+- `const nodeGeometryTextureOutputBlock: NodeMaterialBlock` — Lazily loaded GeometryTextureOutputBlock implementation.
+- `const nodeGradientBlock: NodeMaterialBlock` — Lazily loaded GradientBlock implementation.
+- `const nodeHeightToNormalBlock: NodeMaterialBlock` — Lazily loaded HeightToNormalBlock implementation.
+- `const nodeImageProcessingBlock: NodeMaterialBlock` — Lazily loaded ImageProcessingBlock implementation.
+- `const nodeImageSourceBlock: NodeMaterialBlock` — Lazily loaded ImageSourceBlock implementation.
+- `const nodeInputBlock: NodeMaterialBlock` — Lazily loaded InputBlock implementation.
+- `const nodeInstancesBlock: NodeMaterialBlock` — Lazily loaded InstancesBlock implementation.
+- `const nodeIridescenceBlock: NodeMaterialBlock` — Lazily loaded IridescenceBlock implementation.
+- `const nodeLengthBlock: NodeMaterialBlock` — Lazily loaded LengthBlock implementation.
+- `const nodeLerpBlock: NodeMaterialBlock` — Lazily loaded LerpBlock implementation.
+- `const nodeLightBlock: NodeMaterialBlock` — Lazily loaded LightBlock implementation.
+- `const nodeLightInformationBlock: NodeMaterialBlock` — Lazily loaded LightInformationBlock implementation.
+- `const nodeLoopBlock: NodeMaterialBlock` — Lazily loaded LoopBlock implementation.
+- `const nodeMatrixBuilder: NodeMaterialBlock` — Lazily loaded MatrixBuilder implementation.
+- `const nodeMatrixDeterminantBlock: NodeMaterialBlock` — Lazily loaded MatrixDeterminantBlock implementation.
+- `const nodeMatrixSplitterBlock: NodeMaterialBlock` — Lazily loaded MatrixSplitterBlock implementation.
+- `const nodeMatrixTransposeBlock: NodeMaterialBlock` — Lazily loaded MatrixTransposeBlock implementation.
+- `const nodeMaxBlock: NodeMaterialBlock` — Lazily loaded MaxBlock implementation.
+- `const nodeMeshAttributeExistsBlock: NodeMaterialBlock` — Lazily loaded MeshAttributeExistsBlock implementation.
+- `const nodeMinBlock: NodeMaterialBlock` — Lazily loaded MinBlock implementation.
+- `const nodeModBlock: NodeMaterialBlock` — Lazily loaded ModBlock implementation.
+- `const nodeMorphTargetsBlock: NodeMaterialBlock` — Lazily loaded MorphTargetsBlock implementation.
+- `const nodeMultiplyBlock: NodeMaterialBlock` — Lazily loaded MultiplyBlock implementation.
+- `const nodeNegateBlock: NodeMaterialBlock` — Lazily loaded NegateBlock implementation.
+- `const nodeNLerpBlock: NodeMaterialBlock` — Lazily loaded NLerpBlock implementation.
+- `const nodeNormalBlendBlock: NodeMaterialBlock` — Lazily loaded NormalBlendBlock implementation.
+- `const nodeNormalizeBlock: NodeMaterialBlock` — Lazily loaded NormalizeBlock implementation.
+- `const nodeOneMinusBlock: NodeMaterialBlock` — Lazily loaded OneMinusBlock implementation.
+- `const nodeOppositeBlock: NodeMaterialBlock` — Lazily loaded OppositeBlock implementation.
+- `const nodePannerBlock: NodeMaterialBlock` — Lazily loaded PannerBlock implementation.
+- `const nodePbrMetallicRoughnessBlock: NodeMaterialBlock` — Lazily loaded PBRMetallicRoughnessBlock implementation.
+- `const nodePbrMetallicRoughnessBlockFull: NodeMaterialBlock` — Lazily loaded PBRMetallicRoughnessBlock__full implementation.
+- `const nodePerturbNormalBlock: NodeMaterialBlock` — Lazily loaded PerturbNormalBlock implementation.
+- `const nodePosterizeBlock: NodeMaterialBlock` — Lazily loaded PosterizeBlock implementation.
+- `const nodePowBlock: NodeMaterialBlock` — Lazily loaded PowBlock implementation.
+- `const nodeRandomNumberBlock: NodeMaterialBlock` — Lazily loaded RandomNumberBlock implementation.
+- `const nodeReciprocalBlock: NodeMaterialBlock` — Lazily loaded ReciprocalBlock implementation.
+- `const nodeReflectBlock: NodeMaterialBlock` — Lazily loaded ReflectBlock implementation.
+- `const nodeReflectionBlock: NodeMaterialBlock` — Lazily loaded ReflectionBlock implementation.
+- `const nodeReflectionTextureBaseBlock: NodeMaterialBlock` — Lazily loaded ReflectionTextureBaseBlock implementation.
+- `const nodeReflectionTextureBlock: NodeMaterialBlock` — Lazily loaded ReflectionTextureBlock implementation.
+- `const nodeRefractBlock: NodeMaterialBlock` — Lazily loaded RefractBlock implementation.
+- `const nodeRefractionBlock: NodeMaterialBlock` — Lazily loaded RefractionBlock implementation.
+- `const nodeRemapBlock: NodeMaterialBlock` — Lazily loaded RemapBlock implementation.
+- `const nodeReplaceColorBlock: NodeMaterialBlock` — Lazily loaded ReplaceColorBlock implementation.
+- `const nodeRotate2dBlock: NodeMaterialBlock` — Lazily loaded Rotate2dBlock implementation.
+- `const nodeScaleBlock: NodeMaterialBlock` — Lazily loaded ScaleBlock implementation.
+- `const nodeScreenSizeBlock: NodeMaterialBlock` — Lazily loaded ScreenSizeBlock implementation.
+- `const nodeScreenSpaceBlock: NodeMaterialBlock` — Lazily loaded ScreenSpaceBlock implementation.
+- `const nodeShadowMapBlock: NodeMaterialBlock` — Lazily loaded ShadowMapBlock implementation.
+- `const nodeSheenBlock: NodeMaterialBlock` — Lazily loaded SheenBlock implementation.
+- `const nodeSimplexPerlin3DBlock: NodeMaterialBlock` — Lazily loaded SimplexPerlin3DBlock implementation.
+- `const nodeSmoothStepBlock: NodeMaterialBlock` — Lazily loaded SmoothStepBlock implementation.
+- `const nodeStepBlock: NodeMaterialBlock` — Lazily loaded StepBlock implementation.
+- `const nodeStorageReadBlock: NodeMaterialBlock` — Lazily loaded StorageReadBlock implementation.
+- `const nodeStorageWriteBlock: NodeMaterialBlock` — Lazily loaded StorageWriteBlock implementation.
+- `const nodeSubSurfaceBlock: NodeMaterialBlock` — Lazily loaded SubSurfaceBlock implementation.
+- `const nodeSubtractBlock: NodeMaterialBlock` — Lazily loaded SubtractBlock implementation.
+- `const nodeTBNBlock: NodeMaterialBlock` — Lazily loaded TBNBlock implementation.
+- `const nodeTeleportInBlock: NodeMaterialBlock` — Lazily loaded NodeMaterialTeleportInBlock implementation.
+- `const nodeTeleportOutBlock: NodeMaterialBlock` — Lazily loaded NodeMaterialTeleportOutBlock implementation.
+- `const nodeTextureBlock: NodeMaterialBlock` — Lazily loaded TextureBlock implementation.
+- `const nodeTransformBlock: NodeMaterialBlock` — Lazily loaded TransformBlock implementation.
+- `const nodeTrigonometryBlock: NodeMaterialBlock` — Lazily loaded TrigonometryBlock implementation.
+- `const nodeTriPlanarBlock: NodeMaterialBlock` — Lazily loaded TriPlanarBlock implementation.
+- `const nodeTwirlBlock: NodeMaterialBlock` — Lazily loaded TwirlBlock implementation.
+- `const nodeVectorMergerBlock: NodeMaterialBlock` — Lazily loaded VectorMergerBlock implementation.
+- `const nodeVectorSplitterBlock: NodeMaterialBlock` — Lazily loaded VectorSplitterBlock implementation.
+- `const nodeVertexOutputBlock: NodeMaterialBlock` — Lazily loaded VertexOutputBlock implementation.
+- `const nodeViewDirectionBlock: NodeMaterialBlock` — Lazily loaded ViewDirectionBlock implementation.
+- `const nodeVoronoiNoiseBlock: NodeMaterialBlock` — Lazily loaded VoronoiNoiseBlock implementation.
+- `const nodeWaveBlock: NodeMaterialBlock` — Lazily loaded WaveBlock implementation.
+- `const nodeWorleyNoise3DBlock: NodeMaterialBlock` — Lazily loaded WorleyNoise3DBlock implementation.
+- `const StandardToneMapping: ToneMapping` — Default tone mapping: Babylon.js `TONEMAPPING_STANDARD` (exponential).
+
+## Interfaces
+
+- `interface AnisotropyProps` — Anisotropy layer properties.
+- `interface ClearCoatProps` — Clearcoat layer properties.
+- `interface ExternalTexture` — A caller-owned video source imported as a WebGPU external texture during rendering.
+- `interface GridMaterialOptions` — Options for `createGridMaterial`.
+- `interface IridescenceProps` — Iridescence thin-film properties.
+- `interface LineMaterial extends ShaderMaterial` — Unlit ShaderMaterial configured for WebGPU line-list rendering.
+- `interface LineMaterialOptions` — Options for the unlit material used by line-list meshes.
+- `interface Material` — Base material interface — the polymorphic anchor shared by every concrete material kind (Standard, PBR, Shader, Node).
+- `interface MaterialRenderFeatures` — Exact material render-feature override used by MaterialView.
+- `interface MaterialView extends Material` — A lightweight render view over an editable source material.
+- `interface MetallicReflectanceOptions` — Options for `setPbrMetallicReflectance`.
+- `interface NodeMaterial extends Material` — A compiled Node Material (Babylon NME graph).
+- `interface NodeMaterialBlock` — One explicitly selected, lazily loaded Node Material block implementation.
+- `interface ParallaxOcclusionProps` — Independently implemented contact-refinement parallax occlusion mapping.
+- `interface ParseNodeMaterialOptions` — Options for `parseNodeMaterialFromSnippet()`.
+- `interface PbrLightmapOptions` — Options for `setPbrLightmap`.
+- `interface PbrLocalCubemapInitOptions`
+- `interface PbrLocalEnvironmentProbeGridCell`
+- `interface PbrLocalEnvironmentProbeSet`
+- `interface PbrLocalEnvironmentProbeSetOptions`
+- `interface PbrMaterialProps extends Material` — User-facing properties for a physically based (metallic-roughness) material.
+- `interface PbrShadowOnly`
+- `interface RebuildMaterialOptions`
+- `interface RefractionProps` — Refraction sub-feature (KHR_materials_transmission + _volume + _ior).
+- `interface Renderable` — Something that draws itself into a render pass.
+- `interface ShaderMaterial extends Material` — A custom WGSL material: compiled from user-supplied vertex/fragment sources with declared attributes, uniforms, samplers, external textures, and defines.
+- `interface ShaderMaterialOptions` — Options describing a ShaderMaterial: WGSL sources, attributes, uniforms, samplers, external textures, defines, and blend/depth state.
+- `interface ShaderNormalViewConfig` — Configuration for `createShaderNormalMaterialView`.
+- `interface ShadowOnlyOptions` — Options for `setShadowOnly`.
+- `interface SheenProps` — Sheen layer properties.
+- `interface StandardMaterialProps extends Material` — StandardMaterial properties — plain data.
+- `interface SubSurfaceProps` — Subsurface configuration.
+- `interface ToneMapping` — Pluggable tone mapping for PBR materials.
+
+## Types
+
+- `type PbrLocalEnvironmentOptions = PbrLocalEnvironmentBaseOptions & ({ /** Box projection is the backward-compatible default. */ readonly shape?: "box"; /** Ful…`
+- `type ShaderAttributeFormats = Partial<Record<ShaderAttributeName, GPUVertexFormat>>` — Per-attribute vertex FORMAT overrides, applied with `setShaderAttributeFormats`.
+- `type ShaderMaterialPipelineLayout = "mesh" | "thin-instances" | "thin-instances-color"` — Logical vertex-input layout for a ShaderMaterial pipeline.
+- `type ShaderUniformValue = number | readonly number[] | Float32Array` — Accepted value shape when setting a ShaderMaterial uniform.
+

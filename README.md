@@ -1,0 +1,73 @@
+# Babylon Skills
+
+Agent Skills for GPU and 3D work on the web. Every skill targets **Babylon Lite**
+(`@babylonjs/lite`) first and **Babylon.js** (`@babylonjs/core`) only when Lite can't do the job.
+
+The skills use the open [Agent Skills](https://agentskills.io) format: one folder per skill with a
+`SKILL.md` and optional `references/` and `assets/`. Each tool loads them its own way, and the
+entry points below are generated from the same source.
+
+> **Status: phase 0, pre-release.** The repository owner and the package names
+> (`babylon-skills`, `babylon-skills-mcp`) are provisional and nothing is published to npm yet.
+> In the commands below, replace `OWNER/REPO` with wherever this repository is hosted.
+
+## Skills
+
+<!-- skills:start -->
+| Skill | Engine | Use when |
+|---|---|---|
+| [`babylon-core-rules`](skills/babylon-core-rules/SKILL.md) | Lite + Babylon.js | Writing, reviewing, porting or planning browser 3D graphics, games, visualizations, model viewers, GPU particles, custom shaders or compute shaders, even if the user does not mention Babylon. |
+| [`choose-babylon-engine`](skills/choose-babylon-engine/SKILL.md) | Lite + Babylon.js | Starting a new 3D/WebGPU project, when a requested feature might be missing in Babylon Lite, when WebGL or older-browser support comes up, or when asked whether to migrate between Babylon.js and Babylon Lite. |
+| [`lite-api-reference`](skills/lite-api-reference/SKILL.md) | Babylon Lite | You need to confirm that a Babylon Lite function or option exists, look up its parameters, find the Lite equivalent of a Babylon.js API, or check what a module (camera, material, compute, physics, xr, ...) provides before writing Lite code. |
+| [`lite-getting-started`](skills/lite-getting-started/SKILL.md) | Babylon Lite | Creating a new Babylon Lite project or scene, adding Lite to an existing web app, debugging a Lite scene that renders nothing, or converting a Babylon.js "hello world" to Lite. |
+<!-- skills:end -->
+
+## Install
+
+| Tool | Install as a plugin or extension | Or copy skill folders to |
+|---|---|---|
+| GitHub Copilot CLI | `copilot plugin install OWNER/REPO` | `.github/skills/` (project) or `~/.copilot/skills/` (user) |
+| GitHub Copilot in VS Code | Agent plugin from this repository | `.github/skills/` |
+| Claude Code | `/plugin marketplace add OWNER/REPO`, then `/plugin install babylon-skills@babylon-skills` | `.claude/skills/` or `~/.claude/skills/` |
+| OpenAI Codex | — | `.agents/skills/` or `~/.agents/skills/` |
+| Cursor | — | `.agents/skills/` or `.cursor/skills/` |
+| Gemini CLI | `gemini extensions install https://github.com/OWNER/REPO` | `.agents/skills/` or `.gemini/skills/` |
+| Chat assistants without skills | Attach or fetch [`llms-full.txt`](llms-full.txt) (all skills) or [`llms.txt`](llms.txt) (index) | — |
+
+When copying, take whole folders from [`skills/`](skills/). Install at least `babylon-core-rules`,
+because the other skills assume its rules. Skills only refer to each other by name, so any subset
+works.
+
+## How correctness is enforced
+
+Agents copy what skills show them, so every example is checked:
+
+- **Type-checked code.** Every `ts` code block and every `.ts` file in `assets/` is compiled against
+  the pinned `@babylonjs/lite` and `@babylonjs/core` versions (`pnpm check:snippets`).
+- **Generated API facts.** The `lite-api-reference` skill and the Lite feature-status table are
+  generated from the installed package's type definitions (`pnpm gen:api-index`), not written by hand.
+- **Forbidden APIs.** The linter rejects three.js, the `BABYLON` global, raw WebGL/WebGPU setup and
+  Babylon.js idioms in Lite code (`pnpm lint:skills`).
+- **Version ranges.** Each skill declares the engine versions it was verified against. Bumping a
+  pinned engine fails the lint until affected skills are re-verified.
+- **Spec compliance and size budgets.** Frontmatter follows the Agent Skills spec. `SKILL.md` stays
+  under 500 lines and about 5,000 tokens, and links can't point outside their own skill.
+
+## Develop
+
+Requires Node.js 20+ and pnpm.
+
+```bash
+pnpm install
+pnpm check            # typecheck, unit tests, lint, snippet type-check, generated-file drift
+pnpm smoke            # render every skill example with assets/index.html in WebGPU Chrome (needs a GPU)
+pnpm gen:api-index    # regenerate Lite API reference + feature status after bumping @babylonjs/lite
+pnpm build:adapters   # regenerate plugin manifests, GEMINI.md, llms*.txt and the table above
+```
+
+Names, owner and URLs live only in [`config/project.json`](config/project.json). See
+[CONTRIBUTING.md](CONTRIBUTING.md) to add or change a skill.
+
+## License
+
+[Apache-2.0](LICENSE), the same license as Babylon.js and Babylon Lite.

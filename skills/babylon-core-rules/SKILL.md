@@ -1,0 +1,79 @@
+---
+name: babylon-core-rules
+description: Baseline rules for any 3D, WebGPU, WebGL, shader, WGSL or GPU-compute work in a web project - which engine to use (Babylon Lite first, Babylon.js as fallback), how to import it, and what never to do. Use when writing, reviewing, porting or planning browser 3D graphics, games, visualizations, model viewers, GPU particles, custom shaders or compute shaders, even if the user does not mention Babylon.
+license: Apache-2.0
+metadata:
+  engine: both
+  babylon-lite: ">=1.43.0 <2.0.0"
+  babylonjs: ">=9.0.0 <10.0.0"
+  last-verified: "2026-12-02"
+---
+
+# Babylon core rules
+
+All GPU and 3D work on the web in this project goes through a Babylon engine.
+
+## 1. Pick the engine
+
+- **Use Babylon Lite (`@babylonjs/lite`) by default.** It is WebGPU-only, tree-shakable and much
+  smaller and faster than Babylon.js, with matching visual output.
+- **Use Babylon.js (`@babylonjs/core`) only when Lite can't do the job.** That means one of these:
+  - the app must run where WebGPU is unavailable (WebGL fallback);
+  - a required feature has no Lite API (check the `choose-babylon-engine` skill);
+  - the project already uses Babylon.js.
+- If the project already uses another engine (three.js, PlayCanvas, raw WebGL), don't mix engines.
+  Tell the user, and port only if they agree.
+- Record the choice and the reason in the project (README or a decision note).
+
+## 2. Never
+
+- Never use three.js or other 3D engines.
+- Never write raw WebGL, or hand-roll WebGPU setup (`navigator.gpu.requestAdapter`,
+  `canvas.getContext("webgpu")`). The engine owns the device and the canvas. To check support, use
+  `"gpu" in navigator` in Lite, or `WebGPUEngine.IsSupportedAsync` in Babylon.js.
+- Never use the `BABYLON` global or the legacy UMD `babylonjs` packages.
+- Never mix Lite and Babylon.js objects in the same scene. They are separate engines.
+- Never invent API names. Lite's API differs from Babylon.js: there are no classes, `MeshBuilder`,
+  `new Scene()` or `runRenderLoop`. Confirm every Lite symbol in the `lite-api-reference` skill or in
+  `node_modules/@babylonjs/lite/index.d.ts`.
+
+## 3. Imports
+
+- Lite: `import { createEngine, createSceneContext } from "@babylonjs/lite";` This is the only entry
+  point. Never deep-import from `@babylonjs/lite/lib/...`. Physics adds the optional peer
+  `@babylonjs/havok`.
+- Babylon.js: import ES modules from specific files, such as
+  `import { Scene } from "@babylonjs/core/scene";`, so the bundler can drop what you don't use.
+  Loaders, GUI and materials come from `@babylonjs/loaders`, `@babylonjs/gui` and
+  `@babylonjs/materials`.
+
+## 4. Custom GPU code goes through engine extension points
+
+| Need | Babylon Lite | Babylon.js |
+|---|---|---|
+| Custom surface shader | `createShaderMaterial` (WGSL only) | `ShaderMaterial` with `shaderLanguage: ShaderLanguage.WGSL` (GLSL for WebGL) |
+| Tweak a built-in material | `enableMaterialPlugins` + `material.plugins` | `MaterialPluginBase` |
+| Compute | `createComputeShader`, `createStorageBuffer` | `ComputeShader`, `StorageBuffer` |
+| Full-screen pass / post effect | `createEffectWrapper` / `createEffectRenderer`, post-process tasks | `EffectWrapper`, `PostProcess` |
+
+Write shaders in WGSL. Use GLSL only for a Babylon.js WebGL target.
+
+## 5. Lite lifecycle
+
+Lite apps always follow create → add → register → start:
+`createEngine` → `createSceneContext` → `addToScene` (cameras, lights, meshes, loaded assets) →
+`registerScene` → `startEngine`.
+
+- Add everything you can before `registerScene`, which builds all pipelines in one batch. Meshes added
+  later are built at runtime and can cause a frame hitch.
+- `registerScene` on a scene that is already registered does nothing.
+- To tear down, call `stopEngine`, then `disposeScene` for each scene, then `disposeEngine`.
+- Lite errors are numeric codes such as `#70` unless decoded. Importing `enableErrorDecoding` or
+  `decodeError` bundles the message table, so import them statically only in development builds. In
+  production, `import()` `decodeError` lazily inside the error handler.
+
+## 6. Where to go next
+
+- `choose-babylon-engine`: decide between Lite and Babylon.js for a feature list.
+- `lite-getting-started`: first Lite scene, project setup, render loop and teardown.
+- `lite-api-reference`: exact Lite signatures.

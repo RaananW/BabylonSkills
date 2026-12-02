@@ -1,0 +1,89 @@
+/**
+ * Render every skill example that has `assets/index.html` in a real WebGPU browser and check that it
+ * draws something without errors. One browser instance is reused for all examples.
+ *
+ * Env: SMOKE_CHANNEL (default "chrome"; set to "chromium" for Playwright's build), SMOKE_SWIFTSHADER=1 for
+ * GPU-less Linux CI.
+ */
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { chromium, type Browser } from "playwright";
+import { PNG } from "pngjs";
+import { createServer } from "vite";
+import { loadSkills } from "@babylon-skills/shared";
+import { relPath, repoRoot } from "./lib/output.ts";
+
+const TIMEOUT_MS = 20_000;
+const outDir = join(repoRoot, ".cache", "smoke");
+mkdirSync(outDir, { recursive: true });
+
+const targets = loadSkills(join(repoRoot, "skills")).skills.filter((s) => existsSync(join(s.dir, "assets", "index.html")));
+const args = ["--enable-unsafe-webgpu"];
+if (process.env.SMOKE_SWIFTSHADER === "1") args.push("--enable-features=Vulkan", "--use-vulkan=swiftshader", "--use-webgpu-adapter=swiftshader", "--disable-vulkan-surface");
+
+let browser: Browser | undefined;
+let failures = 0;
+try {
+    browser = await chromium.launch({ channel: process.env.SMOKE_CHANNEL ?? "chrome", headless: true, args });
+    const context = await browser.newContext({ viewport: { width: 640, height: 480 } });
+    for (const skill of targets) {
+        const root = join(skill.dir, "assets");
+        const server = await createServer({ root, configFile: false, logLevel: "error", server: { port: 0, strictPort: false } });
+        await server.listen();
+        const url = server.resolvedUrls?.local[0];
+        const page = await context.newPage();
+        const errors: string[] = [];
+        page.on("console", (m) => void (m.type() === "error" && !m.text().startsWith("Failed to load resource") && errors.push(m.text())));
+        page.on("pageerror", (e) => void errors.push(e.message));
+        page.on("response", (r) => void (r.status() >= 400 && !r.url().endsWith("/favicon.ico") && errors.push(`HTTP ${r.status()} ${r.url()}`)));
+        try {
+            if (!url) throw new Error("Vite did not report a URL");
+            await page.goto(url);
+            const hasAdapter = await page.evaluate(async () => "gpu" in navigator && (await navigator.gpu.requestAdapter()) !== null);
+            if (!hasAdapter) throw new Error("This browser has no WebGPU adapter; try SMOKE_SWIFTSHADER=1 or a GPU machine.");
+            const coverage = await waitForDrawing(page, skill.dirName, () => errors.length > 0);
+            if (errors.length) throw new Error(errors.join("\n"));
+            console.log(`ok    ${skill.dirName}  (${(coverage * 100).toFixed(1)}% of the canvas differs from the background)`);
+        } catch (error) {
+            failures++;
+            console.error(`FAIL  ${skill.dirName}  ${(error as Error).message}`);
+        } finally {
+            await page.close();
+            await server.close();
+        }
+    }
+} finally {
+    await browser?.close();
+}
+
+console.log(`Smoke-tested ${targets.length} example(s); screenshots in ${relPath(outDir)}. ${failures} failure(s).`);
+if (failures) process.exit(1);
+
+/** Poll canvas screenshots until a meaningful share of pixels differs from the corner (background) pixel. */
+async function waitForDrawing(page: import("playwright").Page, name: string, aborted: () => boolean): Promise<number> {
+    const canvas = page.locator("canvas").first();
+    const deadline = Date.now() + TIMEOUT_MS;
+    let coverage = 0;
+    while (Date.now() < deadline && !aborted()) {
+        const buffer = await canvas.screenshot();
+        const png = PNG.sync.read(buffer);
+        coverage = differingShare(png);
+        if (coverage > 0.01) {
+            writeFileSync(join(outDir, `${name}.png`), buffer);
+            return coverage;
+        }
+        await page.waitForTimeout(250);
+    }
+    if (aborted()) return coverage;
+    throw new Error(`Nothing was drawn within ${TIMEOUT_MS} ms (${(coverage * 100).toFixed(2)}% of pixels differ from the background).`);
+}
+
+function differingShare(png: PNG): number {
+    const { data, width, height } = png;
+    const [r0, g0, b0] = [data[0]!, data[1]!, data[2]!];
+    let differing = 0;
+    for (let i = 0; i < width * height * 4; i += 4) {
+        if (Math.abs(data[i]! - r0) + Math.abs(data[i + 1]! - g0) + Math.abs(data[i + 2]! - b0) > 24) differing++;
+    }
+    return differing / (width * height);
+}

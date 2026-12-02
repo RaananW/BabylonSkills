@@ -1,0 +1,39 @@
+name: Engine drift
+
+# Re-runs every check against the newest published engines, so breaking API changes surface
+# before anyone bumps the pinned versions. A failure here means skills need re-verification.
+on:
+  schedule:
+    - cron: "17 4 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  latest-engines:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm add -Dw @babylonjs/lite@latest @babylonjs/core@latest
+      - name: Regenerate from the latest engines
+        run: pnpm gen:api-index && pnpm build:adapters
+      - name: Check skills against the latest engines
+        run: pnpm typecheck && pnpm test && pnpm lint:skills && pnpm check:snippets
+      - name: Summarize API changes
+        if: always()
+        run: |
+          {
+            echo "### Engines tested"
+            node -e 'for (const p of ["@babylonjs/lite","@babylonjs/core"]) console.log(`- ${p}@${require(`./node_modules/${p}/package.json`).version}`)'
+            echo "### Generated files that changed"
+            echo '```'
+            git status --short
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

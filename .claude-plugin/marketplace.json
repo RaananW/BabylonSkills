@@ -1,0 +1,18 @@
+{
+    "name": "babylon-skills",
+    "owner": {
+        "name": "Babylon Skills contributors"
+    },
+    "metadata": {
+        "description": "Agent Skills for GPU and 3D work on the web with Babylon Lite (first) and Babylon.js.",
+        "version": "0.1.0"
+    },
+    "plugins": [
+        {
+            "name": "babylon-skills",
+            "description": "Agent Skills for GPU and 3D work on the web with Babylon Lite (first) and Babylon.js.",
+            "version": "0.1.0",
+            "source": "./"
+        }
+    ]
+}

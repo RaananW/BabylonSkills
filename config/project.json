@@ -1,0 +1,19 @@
+{
+    "$comment": "Single source for names, owner and URLs. Owner and package names are provisional; change them here and run `pnpm build:adapters`.",
+    "displayName": "Babylon Skills",
+    "pluginName": "babylon-skills",
+    "marketplaceName": "babylon-skills",
+    "version": "0.1.0",
+    "description": "Agent Skills for GPU and 3D work on the web with Babylon Lite (first) and Babylon.js.",
+    "keywords": ["babylonjs", "babylon-lite", "webgpu", "wgsl", "3d", "gpu", "agent-skills"],
+    "license": "Apache-2.0",
+    "owner": {
+        "name": "Babylon Skills contributors"
+    },
+    "repository": null,
+    "homepage": null,
+    "packages": {
+        "cli": "babylon-skills",
+        "mcp": "babylon-skills-mcp"
+    }
+}

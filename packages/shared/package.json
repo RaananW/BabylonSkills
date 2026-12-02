@@ -1,0 +1,18 @@
+{
+  "name": "@babylon-skills/shared",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Skill parsing, linting, snippet type-checking and API indexing shared by tools, the CLI and the MCP server.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "semver": "^7.8.6",
+    "typescript": "~6.0.3",
+    "yaml": "^2.9.1"
+  },
+  "devDependencies": {
+    "@types/semver": "^7.8.0"
+  }
+}

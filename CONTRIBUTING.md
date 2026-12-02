@@ -109,4 +109,18 @@ excluded there because they need skill re-verification.
 Don't edit these by hand. CI fails when they drift:
 `skills/lite-api-reference/references/*`, `skills/choose-babylon-engine/references/lite-feature-status.md`,
 `plugin.json`, `.claude-plugin/*`, `.github/plugin/marketplace.json`, `gemini-extension.json`,
-`GEMINI.md`, `llms.txt`, `llms-full.txt`, and the skill table in `README.md`.
+`GEMINI.md`, `llms.txt`, `llms-full.txt`, the skill table in `README.md`, and, once the MCP server is
+published, `mcp.json` and `.mcp.json`.
+
+## MCP server
+
+`packages/mcp` reuses `packages/shared`. Its tests (`pnpm test`) also compile, with a real WGSL compiler,
+every Lite shader call in the skills whose WGSL is a static string, so shader examples must build the
+way Lite builds them. `pnpm --filter babylon-skills-mcp build` bundles it to `packages/mcp/dist/` with
+the skills and config.
+
+Plugin manifests don't register the server until it is on npm. To publish, follow the checklist in
+[packages/mcp/README.md](packages/mcp/README.md), then set `"mcpPublished": true` in
+`config/project.json` and run `pnpm build:adapters`. That adds `mcp.json` (Agent Plugins), `.mcp.json`
+(Claude Code) and `mcpServers` in `gemini-extension.json`, all running `npx -y <packages.mcp>@<version>`.
+While it is `false`, `pnpm check:adapters` fails if those files exist.

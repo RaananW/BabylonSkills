@@ -14,6 +14,11 @@ export interface ProjectConfig {
     repository: string | null;
     homepage: string | null;
     packages: { cli: string; mcp: string };
+    /**
+     * True once the MCP server package is on npm. Plugin adapters then register it
+     * (`npx -y <packages.mcp>@<version>`); while false they ship skills only.
+     */
+    mcpPublished?: boolean;
 }
 
 export function loadProjectConfig(repoRoot: string): ProjectConfig {

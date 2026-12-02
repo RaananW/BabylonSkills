@@ -149,7 +149,7 @@ async function runJob(job: Job): Promise<Result> {
     const answer = messages.at(-1) ?? "";
     const toolStarts = events.filter((e) => e.type === "tool.execution_start").map((e) => e.data as { toolName: string; arguments?: { skill?: string } });
     const skillsInvoked = toolStarts.filter((t) => t.toolName === "skill").map((t) => t.arguments?.skill ?? "?");
-    const mcpCalls = toolStarts.map((t) => t.toolName).filter((n) => /babylon_lite_api|validate_babylon_code|recommend_babylon_engine/.test(n));
+    const mcpCalls = toolStarts.map((t) => t.toolName).filter((n) => /babylon_lite_api|validate_babylon_code|validate_wgsl|recommend_babylon_engine/.test(n));
     const result = grade(answer, job.evalCase);
     writeFileSync(join(outDir, `${job.model}--${job.condition}--${job.skill}--${job.evalCase.id}.md`), `# ${job.skill}/${job.evalCase.id} (${job.condition}, ${job.model})\n\n${job.evalCase.prompt}\n\n---\n\n${answer}\n`);
     rmSync(work, { recursive: true, force: true });

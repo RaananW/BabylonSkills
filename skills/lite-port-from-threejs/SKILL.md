@@ -322,6 +322,8 @@ setShaderFloat(stripes, "uTime", 0);
 
 ## Don't
 
+- Don't reach for Babylon.js camera fields such as `minZ`/`maxZ`; Lite cameras use `nearPlane` and
+  `farPlane`.
 - Don't import `three` or keep any three.js code path, including for "unsupported" features.
 - Don't copy three.js coordinates into the default left-handed build without mirroring Z.
 - Don't pass three.js index buffers unchanged in the right-handed build; reverse the winding.

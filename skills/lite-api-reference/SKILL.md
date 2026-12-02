@@ -15,6 +15,39 @@ Babylon Lite has no classes. Everything is a plain data object plus standalone, 
 all imported from the single entry point `@babylonjs/lite`. Its API is not the Babylon.js API, and
 names you remember from Babylon.js are often wrong in Lite.
 
+## The calls agents get wrong most
+
+These shapes differ from Babylon.js and are worth knowing before you search:
+
+```ts
+import {
+    addToScene,
+    createArcRotateCamera,
+    createBox,
+    createEngine,
+    createHemisphericLight,
+    createPbrMaterial,
+    createSceneContext,
+    setPbrEmissive,
+} from "@babylonjs/lite";
+
+async function main(): Promise<void> {
+    const engine = await createEngine(document.getElementById("renderCanvas") as HTMLCanvasElement);
+    const scene = createSceneContext(engine);
+    // Mesh factories: engine first, options second, no name argument.
+    const box = createBox(engine, { size: 1 });
+    // Materials are plain objects; emissive color has its own setter.
+    box.material = createPbrMaterial({ baseColorFactor: [1, 0.5, 0.2, 1] });
+    setPbrEmissive(box.material, [0.2, 0.1, 0]);
+    addToScene(scene, box);
+    // Camera targets are Vec3 objects; light directions and colors are tuples.
+    addToScene(scene, createArcRotateCamera(-Math.PI / 2, 1.2, 5, { x: 0, y: 0, z: 0 }));
+    addToScene(scene, createHemisphericLight([0, 1, 0], 1));
+}
+
+main().catch(console.error);
+```
+
 ## How to look something up
 
 1. Open [references/index.md](references/index.md) to find the module (category) that owns the topic.

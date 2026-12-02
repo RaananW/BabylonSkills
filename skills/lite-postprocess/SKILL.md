@@ -86,11 +86,15 @@ live parameters, call `bloom.updateUniforms()`.
 - `createBloomPostProcessTask`: add blurred highlights back over scene color.
 - `createDepthOfFieldPostProcessTask`: combine scene color with depth and a camera; choose
   `DepthOfFieldBlurLevel`.
-- `createTaaPostProcessTask`: pass the source `RenderTask`; it jitters that task's camera projection
-  and maintains history. The defaults are factor `0.05`, 8 Halton samples, and reset on camera move.
+- `createTaaPostProcessTask({ sourceRenderTask, ... }, engine, scene)`: `sourceRenderTask` is the
+  `RenderTask` that draws the scene into `sourceTexture`; TAA jitters that task's camera projection
+  and maintains history. Optional fields: `factor` (default `0.05`), `samples` (8 Halton samples) and
+  `disableOnCameraMove` (default `true`).
 - `createSmaaPostProcessTask`: run morphological antialiasing near the end of the chain.
 - `createGlowPostProcessTask`: render selected meshes' emissive contribution, blur it, and add it to
   a borrowed color destination.
+- Bloom and glow pick up bright and emissive surfaces. Set a PBR material's emissive color with
+  `setPbrEmissive(material, [r, g, b])`; `createPbrMaterial` has no `emissiveFactor` option.
 - `createSceneSsaoPipeline` + `attachSceneSsaoPipeline`: use the high-level scene-output ambient
   occlusion path.
 - `createSsaoTask`: use the lower-level AO-only output when composing a custom graph. It consumes

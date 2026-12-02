@@ -345,6 +345,39 @@ Babylon Lite has no classes. Everything is a plain data object plus standalone, 
 all imported from the single entry point `@babylonjs/lite`. Its API is not the Babylon.js API, and
 names you remember from Babylon.js are often wrong in Lite.
 
+### The calls agents get wrong most
+
+These shapes differ from Babylon.js and are worth knowing before you search:
+
+```ts
+import {
+    addToScene,
+    createArcRotateCamera,
+    createBox,
+    createEngine,
+    createHemisphericLight,
+    createPbrMaterial,
+    createSceneContext,
+    setPbrEmissive,
+} from "@babylonjs/lite";
+
+async function main(): Promise<void> {
+    const engine = await createEngine(document.getElementById("renderCanvas") as HTMLCanvasElement);
+    const scene = createSceneContext(engine);
+    // Mesh factories: engine first, options second, no name argument.
+    const box = createBox(engine, { size: 1 });
+    // Materials are plain objects; emissive color has its own setter.
+    box.material = createPbrMaterial({ baseColorFactor: [1, 0.5, 0.2, 1] });
+    setPbrEmissive(box.material, [0.2, 0.1, 0]);
+    addToScene(scene, box);
+    // Camera targets are Vec3 objects; light directions and colors are tuples.
+    addToScene(scene, createArcRotateCamera(-Math.PI / 2, 1.2, 5, { x: 0, y: 0, z: 0 }));
+    addToScene(scene, createHemisphericLight([0, 1, 0], 1));
+}
+
+main().catch(console.error);
+```
+
 ### How to look something up
 
 1. Open [references/index.md](skills/lite-api-reference/references/index.md) to find the module (category) that owns the topic.
@@ -3080,6 +3113,8 @@ setShaderFloat(stripes, "uTime", 0);
 
 ### Don't
 
+- Don't reach for Babylon.js camera fields such as `minZ`/`maxZ`; Lite cameras use `nearPlane` and
+  `farPlane`.
 - Don't import `three` or keep any three.js code path, including for "unsupported" features.
 - Don't copy three.js coordinates into the default left-handed build without mirroring Z.
 - Don't pass three.js index buffers unchanged in the right-handed build; reverse the winding.
@@ -3388,11 +3423,15 @@ live parameters, call `bloom.updateUniforms()`.
 - `createBloomPostProcessTask`: add blurred highlights back over scene color.
 - `createDepthOfFieldPostProcessTask`: combine scene color with depth and a camera; choose
   `DepthOfFieldBlurLevel`.
-- `createTaaPostProcessTask`: pass the source `RenderTask`; it jitters that task's camera projection
-  and maintains history. The defaults are factor `0.05`, 8 Halton samples, and reset on camera move.
+- `createTaaPostProcessTask({ sourceRenderTask, ... }, engine, scene)`: `sourceRenderTask` is the
+  `RenderTask` that draws the scene into `sourceTexture`; TAA jitters that task's camera projection
+  and maintains history. Optional fields: `factor` (default `0.05`), `samples` (8 Halton samples) and
+  `disableOnCameraMove` (default `true`).
 - `createSmaaPostProcessTask`: run morphological antialiasing near the end of the chain.
 - `createGlowPostProcessTask`: render selected meshes' emissive contribution, blur it, and add it to
   a borrowed color destination.
+- Bloom and glow pick up bright and emissive surfaces. Set a PBR material's emissive color with
+  `setPbrEmissive(material, [r, g, b])`; `createPbrMaterial` has no `emissiveFactor` option.
 - `createSceneSsaoPipeline` + `attachSceneSsaoPipeline`: use the high-level scene-output ambient
   occlusion path.
 - `createSsaoTask`: use the lower-level AO-only output when composing a custom graph. It consumes
@@ -3499,7 +3538,9 @@ objects as plain data, assign materials to meshes, and add the objects with `add
 
 ### Choose a procedural mesh factory
 
-Import every factory from the `@babylonjs/lite` package root.
+Import every factory from the `@babylonjs/lite` package root. Every factory takes the engine first and an
+options object second, with no name argument: `createBox(engine, { size: 1 })`, not
+`createBox("box", { size: 1 })`.
 
 | Shape | Factory | Common options |
 |---|---|---|
@@ -3625,6 +3666,9 @@ async function pickAt(scene: SceneContext, x: number, y: number): Promise<void> 
     disposePicker(picker);
 }
 ```
+
+`pickedMesh` is `Mesh | GaussianSplattingMesh | null`. Before passing it to a function that takes a
+`Mesh` (for example to change its material), narrow it: `if (hit.pickedMesh && "material" in hit.pickedMesh)`.
 
 Enable detailed picking before calls that need `faceId`, barycentric coordinates, interpolated
 normals, or UV helpers. Dispose the picker when its scene or interaction ends.

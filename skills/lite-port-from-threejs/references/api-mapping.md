@@ -46,7 +46,7 @@ resolve condition (see SKILL.md section 2). Add every Lite object with `addToSce
 
 | three.js | Babylon Lite | Notes |
 |---|---|---|
-| `new PerspectiveCamera(fovDeg, aspect, near, far)` | `createFreeCamera(position, target)` or `createArcRotateCamera(...)`; set `fov = fovDeg * Math.PI / 180`, `nearPlane`, `farPlane` | Vertical FOV in both. Aspect is automatic. |
+| `new PerspectiveCamera(fovDeg, aspect, near, far)` | `createFreeCamera(position, target)` or `createArcRotateCamera(...)`; set `fov = fovDeg * Math.PI / 180`, `nearPlane`, `farPlane` | Vertical FOV in both. Aspect is automatic. Lite uses `nearPlane`/`farPlane`, not Babylon.js `minZ`/`maxZ`. |
 | `camera.position.set` + `camera.lookAt(t)` | `createFreeCamera({ x, y, z }, { x, y, z })` | `Vec3` objects. |
 | `new OrthographicCamera(l, r, t, b, near, far)` | `enableOrthographicCamera(camera, { halfHeight: (t - b) / 2 })` | Left/right follow the aspect when omitted. |
 | `new OrbitControls(camera, canvas)` + `controls.target` | `createArcRotateCamera(alpha, beta, radius, target)` + `attachControl(camera, canvas, scene)` | Convert position with `alpha = atan2(dz, dx)`, `beta = acos(dy / radius)`. |

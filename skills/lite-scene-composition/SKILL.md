@@ -15,7 +15,9 @@ objects as plain data, assign materials to meshes, and add the objects with `add
 
 ## Choose a procedural mesh factory
 
-Import every factory from the `@babylonjs/lite` package root.
+Import every factory from the `@babylonjs/lite` package root. Every factory takes the engine first and an
+options object second, with no name argument: `createBox(engine, { size: 1 })`, not
+`createBox("box", { size: 1 })`.
 
 | Shape | Factory | Common options |
 |---|---|---|
@@ -141,6 +143,9 @@ async function pickAt(scene: SceneContext, x: number, y: number): Promise<void> 
     disposePicker(picker);
 }
 ```
+
+`pickedMesh` is `Mesh | GaussianSplattingMesh | null`. Before passing it to a function that takes a
+`Mesh` (for example to change its material), narrow it: `if (hit.pickedMesh && "material" in hit.pickedMesh)`.
 
 Enable detailed picking before calls that need `faceId`, barycentric coordinates, interpolated
 normals, or UV helpers. Dispose the picker when its scene or interaction ends.

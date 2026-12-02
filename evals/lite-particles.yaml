@@ -1,0 +1,35 @@
+skill: lite-particles
+cases:
+  - id: campfire-snippet
+    prompt: >
+      Add a campfire effect to my Babylon Lite scene from a Node Particle Editor snippet the artist
+      saved, emitting at the fire pit position, and make sure it renders even if the graph's texture
+      fails to download.
+    expect:
+      engine: lite
+      uses: [parseNodeParticleSetFromSnippet, registerNodeParticleSet]
+  - id: trail-follows-mesh
+    prompt: >
+      In Babylon Lite I have the JSON of a node particle graph and a ship mesh that moves every frame.
+      Build the particles so the emitter follows the ship instead of staying where it was created.
+    expect:
+      engine: lite
+      uses: [parseNodeParticleSource]
+      usesAny:
+        - [buildNodeParticleSetWithEmitterProvider, withNodeParticleEmitterProvider]
+  - id: stop-and-drain
+    prompt: >
+      My Babylon Lite smoke effect is built from a node particle graph and already registered with the
+      scene. When the player leaves the area, stop emitting new smoke but let the existing puffs fade
+      out naturally, and restart it when they come back.
+    expect:
+      engine: lite
+      uses: [stopParticleSystem, startParticleSystem]
+  - id: multiply-blend
+    prompt: >
+      A node particle graph for darkening soot uses the Multiply blend mode, but in my Babylon Lite scene
+      it looks additive and glows. Load it so the blending matches the Babylon.js editor.
+    expect:
+      engine: lite
+      usesAny:
+        - [buildNodeParticleSetWithBlendModes, enableNodeParticleBlendModes]

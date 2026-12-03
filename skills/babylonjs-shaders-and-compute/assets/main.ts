@@ -7,6 +7,7 @@ import { WebGPUEngine } from "@babylonjs/core/Engines/webgpuEngine";
 import { ShaderLanguage } from "@babylonjs/core/Materials/shaderLanguage";
 import { ShaderMaterial } from "@babylonjs/core/Materials/shaderMaterial";
 import { RawTexture } from "@babylonjs/core/Materials/Textures/rawTexture";
+import { Texture } from "@babylonjs/core/Materials/Textures/texture";
 import { Color3, Color4 } from "@babylonjs/core/Maths/math.color";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { CreateGround } from "@babylonjs/core/Meshes/Builders/groundBuilder";
@@ -126,6 +127,9 @@ export function createWaveMaterial(scene: Scene): ShaderMaterial {
     // A procedural 2x2 checker; NEAREST keeps the squares sharp when the UVs repeat it.
     const pixels = new Uint8Array([235, 235, 235, 255, 60, 70, 90, 255, 60, 70, 90, 255, 235, 235, 235, 255]);
     const checker = RawTexture.CreateRGBATexture(pixels, 2, 2, scene, false, false, Constants.TEXTURE_NEAREST_SAMPLINGMODE);
+    // RawTexture defaults to CLAMP addressing; tiling with `vUV * 8.0` needs WRAP.
+    checker.wrapU = Texture.WRAP_ADDRESSMODE;
+    checker.wrapV = Texture.WRAP_ADDRESSMODE;
     material.setTexture("checker", checker);
     material.setColor3("tint", new Color3(0.35, 0.75, 1.0));
     material.setVector3("lightDirection", new Vector3(0.4, 1.0, 0.3));

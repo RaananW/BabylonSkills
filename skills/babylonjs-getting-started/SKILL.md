@@ -229,6 +229,15 @@ engine.dispose();            // stops the render loop, disposes every scene, rel
 
 Call `scene.dispose()` alone to drop one scene and keep the engine.
 
+## Where to go next
+
+- `babylonjs-asset-loading`: asset containers, loader options, Draco/KTX2/meshopt decoders,
+  environments, splats and export.
+- `babylonjs-materials-lighting`: PBR, textures, image-based lighting, lights and shadows.
+- `babylonjs-shaders-and-compute`: WGSL/GLSL shader materials, material plugins, Node Material, compute.
+- `babylonjs-performance`: instancing, freezing, LOD, snapshot rendering and measuring.
+- `babylonjs-gui`, `babylonjs-xr` and `babylonjs-features-not-in-lite` for UI, WebXR and features Lite lacks.
+
 ## Don't
 
 - Don't import from `@babylonjs/core` (the root) or `@babylonjs/core/Legacy/legacy`. Use deep paths.

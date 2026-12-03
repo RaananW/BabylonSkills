@@ -78,7 +78,8 @@ Lite apps always follow create → add → register → start:
 - `lite-getting-started`: first Lite scene, project setup, render loop and teardown.
 - `lite-api-reference`: exact Lite signatures.
 - `lite-debugging` and `lite-testing`: error codes, Inspector Lite, and CI/screenshot tests.
-- `babylonjs-getting-started`: Babylon.js setup when Lite can't do the job.
+- `babylonjs-getting-started`: Babylon.js setup when Lite can't do the job, or the project already uses
+  Babylon.js. Its "Where to go next" lists the other `babylonjs-*` skills.
 
 ## Available skills
 

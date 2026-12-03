@@ -79,7 +79,10 @@ async function main(): Promise<void> {
         addToScene(scene, mesh);
     }
 
-    const rounded = createMeshFromCsg(engine, csgIntersect(createCsgFromMesh(box), createCsgFromMesh(sphere)), "rounded");
+    // BSP CSG recurses per polygon split; dense inputs overflow the browser stack, so keep them low-poly.
+    const lowPolySphere = createSphere(engine, { diameter: 2.6, segments: 12 });
+    const rounded = createMeshFromCsg(engine, csgIntersect(createCsgFromMesh(box), createCsgFromMesh(lowPolySphere)), "rounded");
+    disposeMeshGpu(lowPolySphere);
     rounded.material = bodyMaterial;
     rounded.position.x = 1.6;
     addToScene(scene, rounded);

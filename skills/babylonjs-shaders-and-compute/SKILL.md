@@ -382,6 +382,8 @@ pass without a camera, use `EffectWrapper` and `EffectRenderer` from
 
 ## Don't
 
+- Don't tile a `RawTexture` (or other procedural texture) by scaling UVs without setting
+  `wrapU`/`wrapV` to `Texture.WRAP_ADDRESSMODE`; `RawTexture` defaults to clamp, which smears the edge texel.
 - Don't recommend Babylon.js shaders for a new WebGPU-only project; use the Lite skills above.
 - Don't give a `WebGPUEngine` GLSL by default, and don't give `Engine` (WebGL) WGSL. Choose with
   `engine.isWebGPU`.

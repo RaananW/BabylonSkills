@@ -40,6 +40,9 @@ inputs well. It keeps material slots, so each source can keep its own material.
 Use **CSG** (BSP) for small inputs when the operation must be synchronous or you want no WASM
 download. It splits polygons along the other solid's planes, so output size and run time grow
 quickly with input density. It returns one mesh, so assign one material to the result.
+Its BSP tree is built recursively, so dense inputs overflow the JavaScript call stack: intersecting a
+2-unit box with a 48-segment sphere throws `RangeError: Maximum call stack size exceeded` in Chrome,
+while 32 segments works. Use CSG2 for anything denser.
 
 ## CSG2: box minus sphere with two materials
 
@@ -128,3 +131,4 @@ Add the returned meshes with `addToScene`. They aren't added for you, and neithe
 - Don't forget `disposeCsg2`; Manifold memory isn't garbage collected.
 - Don't index `createMeshesFromCsg2` results by slot number; match the `_sub<slot>` suffix.
 - Don't expect CSG2 to run in a Node or null-engine test.
+- Don't feed dense meshes (for example spheres above ~32 segments) to the BSP CSG; use CSG2.

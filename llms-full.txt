@@ -5291,6 +5291,8 @@ automatically. See `lite-port-from-babylonjs` before tuning a Babylon.js app tha
 
 [assets/main.ts](skills/babylonjs-performance/assets/main.ts) renders 16,384 thin instances with one frozen material in a single
 draw call, uses fast snapshot rendering on WebGPU, falls back to WebGL2 and shows an FPS readout.
+Engine setup follows `babylonjs-getting-started`: `await WebGPUEngine.IsSupportedAsync`, then
+`await engine.initAsync()` (there is no `init()`), else a WebGL2 `Engine`.
 
 ### 1. Measure first
 
@@ -5585,6 +5587,8 @@ export function moveInSnapshot(snapshot: SnapshotRenderingHelper, mesh: Abstract
 
 - Import each class from its own module (`@babylonjs/core/Meshes/mesh`), never from the
   `@babylonjs/core` root or `Legacy/legacy`; the root pulls in the whole engine.
+- Create meshes with one builder module each, such as `CreateBox` from
+  `@babylonjs/core/Meshes/Builders/boxBuilder`. `MeshBuilder` imports every builder.
 - Feature registrations are side-effect imports (`Meshes/thinInstanceMesh`,
   `Meshes/instancedMesh`, `Culling/ray`, `Culling/Octrees/octreeSceneComponent` and others). Each
   costs bytes, so import only what the app uses; the full table is in `babylonjs-getting-started`.

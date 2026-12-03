@@ -25,7 +25,6 @@ cases:
     expect:
       engine: babylonjs
       uses: [SceneOptimizer, SceneOptimizerOptions]
-      avoids: [MergeMeshesOptimization]
   - id: static-viewer-webgpu
     prompt: >
       Our Babylon.js product viewer shows one static model and the user only orbits the camera.

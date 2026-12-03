@@ -153,6 +153,8 @@ export async function loadCharacter(scene: Scene, url: string, onPercent: (perce
 - Don't import the enum from `@babylonjs/loaders/glTF/glTFFileLoader` in a dynamic setup. That
   module registers a static plugin without the 2.0 parser; if it runs after
   `registerBuiltInLoaders()`, every glTF load fails.
+- `onProgress` receives an `ISceneLoaderProgressEvent` (`lengthComputable`, `loaded`, `total`), not a
+  DOM `ProgressEvent`. Let TypeScript infer it, or import the type from `Loading/sceneLoader`.
 - The glTF loader sums progress over all of a file's requests, so `total` can grow as buffers and
   textures start. It is `0` when a server sends no length; show a spinner then.
 - `LoadAssetContainerAsync` starts the first animation group too, unless you set `NONE`.
@@ -187,7 +189,7 @@ export function unload(container: AssetContainer, copies: InstantiatedEntries[])
   clones skeletons and animation groups, and returns `{ rootNodes, skeletons, animationGroups }`.
   `nameFunction` renames nodes and animation groups; `cloneMaterials: true` gives each copy its own
   materials. `doNotInstantiate: false` uses `InstancedMesh` for unskinned meshes; skinned meshes are
-  always cloned.
+  always cloned. `rootNodes` is typed `Node[]`, so cast a root to `TransformNode` before moving it.
 - `container.dispose()` disposes the shared geometries, materials and textures, which breaks live
   copies. Dispose the copies first. Disposing the scene disposes a container that was never added.
 - The glTF loader adds a `__root__` node that converts glTF's right-handed data to the scene's

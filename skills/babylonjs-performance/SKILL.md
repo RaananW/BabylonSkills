@@ -94,7 +94,8 @@ export function fillThinInstances(mesh: Mesh, count: number): void {
         colors.set([Math.random(), Math.random(), Math.random(), 1], i * 4);
     }
     mesh.thinInstanceSetBuffer("matrix", matrices, 16);
-    mesh.thinInstanceSetBuffer("color", colors, 4); // per-instance color for Standard and PBR materials
+    // Per-instance color for Standard and PBR materials; no material flag is needed (there is no `useVertexColor`).
+    mesh.thinInstanceSetBuffer("color", colors, 4);
 }
 ```
 

@@ -59,8 +59,10 @@ export function listSkillFiles(skill: Skill): string[] {
     const walk = (dir: string): void => {
         for (const entry of readdirSync(dir, { withFileTypes: true })) {
             const full = join(dir, entry.name);
-            if (entry.isDirectory()) walk(full);
-            else out.push(relative(skill.dir, full).split(sep).join("/"));
+            // Tool caches (.cache, node_modules) can appear next to assets; they're never skill content.
+            if (entry.isDirectory()) {
+                if (!entry.name.startsWith(".") && entry.name !== "node_modules") walk(full);
+            } else out.push(relative(skill.dir, full).split(sep).join("/"));
         }
     };
     walk(skill.dir);

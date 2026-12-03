@@ -1,0 +1,36 @@
+skill: lite-testing
+cases:
+  - id: deterministic-scene-test
+    prompt: >
+      Write a Vitest unit test for Babylon Lite movement logic that runs in Node without a canvas,
+      advances exactly sixty fixed simulation frames, asserts the final transform and cleans up.
+    expect:
+      engine: lite
+      uses: [createNullEngine, createSceneContext, disposeScene]
+      usesAny:
+        - [stepScene, runHeadlessSteps]
+      avoids: [createEngine, startEngine, captureScreenshot]
+  - id: first-render-capture
+    prompt: >
+      Add a browser-test hook to a Babylon Lite app that reports uncaptured GPU errors, waits until
+      the first real frame is rendered, then returns the canvas backbuffer pixels for comparison.
+    expect:
+      engine: lite
+      uses: [onEngineGpuError, startEngine, captureScreenshot]
+      avoids: [createNullEngine]
+  - id: stable-shadow-screenshot
+    prompt: >
+      Prepare a Babylon Lite shadow scene for a visual regression test so the screenshot is not
+      taken before asynchronous shadow caster preparation and the first rendered frame complete.
+    expect:
+      engine: lite
+      uses: [registerSceneWithShadowSupport, whenShadowGeneratorReady, startEngine]
+      avoids: [createNullEngine]
+  - id: image-data-copy
+    prompt: >
+      Convert a Babylon Lite canvas capture into DOM ImageData in strict modern TypeScript without
+      hitting the ArrayBufferLike constructor overload error.
+    expect:
+      engine: lite
+      uses: [captureScreenshot]
+      avoids: [createNullEngine]

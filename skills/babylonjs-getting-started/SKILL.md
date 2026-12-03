@@ -1,11 +1,11 @@
 ---
 name: babylonjs-getting-started
-description: Set up a Babylon.js (@babylonjs/core) app for the cases Babylon Lite can't handle - tree-shakable deep imports and the side-effect imports Babylon.js 9 needs, a WebGPU engine with WebGL2 fallback, scene, camera, light, mesh and material, glTF loading through @babylonjs/loaders, the render loop, resizing and disposal. Use when an app must run without WebGPU, needs a feature that has no Babylon Lite API, or already uses Babylon.js, and when a Babylon.js scene renders nothing, meshes are invisible, picking or animations silently do nothing, or a loader can't find a plugin.
+description: Set up a Babylon.js (@babylonjs/core) app for the cases Babylon Lite can't handle - tree-shakable deep imports and the side-effect imports Babylon.js 9 needs, a WebGPU engine with WebGL2 fallback, scene, camera, light, mesh and material, glTF loading through @babylonjs/loaders, the render loop, resizing, disposal and opening the Inspector. Use when an app must run without WebGPU, needs a feature that has no Babylon Lite API, or already uses Babylon.js, and when a Babylon.js scene renders nothing, meshes are invisible, picking or animations silently do nothing, or a loader can't find a plugin, or when debugging a Babylon.js scene with the Inspector.
 license: Apache-2.0
 metadata:
   engine: babylonjs
   babylonjs: ">=9.38.0 <10.0.0"
-  last-verified: "2026-12-02"
+  last-verified: "2026-12-03"
 ---
 
 # Getting started with Babylon.js
@@ -24,7 +24,7 @@ Otherwise use Babylon Lite and the `lite-getting-started` skill. For features Li
 
 ```bash
 npm install --save-exact @babylonjs/core @babylonjs/loaders
-# only if needed: @babylonjs/gui @babylonjs/materials
+# only if needed: @babylonjs/gui @babylonjs/materials @babylonjs/inspector
 ```
 
 - Keep every `@babylonjs/*` package (except `@babylonjs/havok`) on the same exact version.
@@ -189,7 +189,38 @@ export async function addModel(scene: Scene, url: string): Promise<void> {
   environment (`scene.environmentTexture`), for example a prefiltered `.env` file you host loaded
   with `CubeTexture.CreateFromPrefilteredData` from `@babylonjs/core/Materials/Textures/cubeTexture`.
 
-## 7. Teardown (single-page apps, hot reload, tests)
+## 7. Open the Inspector in development
+
+The full Inspector's root entry point exports `ShowInspector(scene, options)`. It returns a token
+whose async `dispose()` hides the UI. Load it only behind a compile-time development flag so React,
+Fluent UI and the Inspector stay out of production output:
+
+```ts
+import type { Scene } from "@babylonjs/core/scene";
+
+declare const __DEV__: boolean;
+
+export async function showInspector(scene: Scene): Promise<() => Promise<void>> {
+    if (!__DEV__) {
+        return async () => {};
+    }
+
+    const { ShowInspector } = await import("@babylonjs/inspector");
+    const inspector = ShowInspector(scene, { layoutMode: "overlay" });
+    return async () => {
+        if (!inspector.isDisposed) {
+            await inspector.dispose();
+        }
+    };
+}
+```
+
+Keep `@babylonjs/inspector` on the same exact 9.x version as `@babylonjs/core`. The root entry also
+attaches Inspector v2 to `scene.debugLayer` for backward compatibility, but prefer `ShowInspector`
+for an explicit token and deterministic async cleanup. The `Inspector.Show(scene, options)` class
+and `scene.debugLayer.show()` still work but are deprecated compatibility paths.
+
+## 8. Teardown (single-page apps, hot reload, tests)
 
 ```ts no-check
 resizeObserver.disconnect(); // and remove any window listeners you added
@@ -210,5 +241,6 @@ Call `scene.dispose()` alone to drop one scene and keep the engine.
 - Don't use `WebGPUEngine` without awaiting `initAsync()`, or `IsSupportedAsync` without `await`.
 - Don't use `SceneLoader.ImportMesh` or `SceneLoader.Append` in new code; use `ImportMeshAsync`,
   `LoadAssetContainerAsync` or `AppendSceneAsync`.
+- Don't statically import `@babylonjs/inspector` in production entry code.
 - Don't write `canvas.getContext("webgl2")` or `navigator.gpu.requestAdapter()` yourself. The
   engine owns the canvas.

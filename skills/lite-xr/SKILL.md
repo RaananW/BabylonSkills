@@ -17,7 +17,7 @@ so it degrades cleanly, and say so to the user:
 
 - If the app must run in headsets **today**, use Babylon.js WebXR
   (`WebXRDefaultExperience.CreateAsync` from `@babylonjs/core/XR/webXRDefaultExperience`, on WebGL).
-  That is a valid reason to choose Babylon.js; see `choose-babylon-engine`.
+  That is a valid reason to choose Babylon.js; see `babylonjs-xr` and `choose-babylon-engine`.
 - If the app is Lite-first and XR is optional, gate the XR button on `isXrSessionSupported` and keep
   the normal canvas experience working.
 

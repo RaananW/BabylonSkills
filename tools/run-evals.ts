@@ -117,7 +117,7 @@ async function runJob(job: Job): Promise<Result> {
     const home = join(work, "home");
     mkdirSync(join(project, "node_modules", "@babylonjs"), { recursive: true });
     mkdirSync(home);
-    const packages = ["lite", "core", "gui", "loaders", "materials", "havok"];
+    const packages = ["lite", "core", "gui", "loaders", "materials", "inspector", "havok"];
     for (const pkg of packages) symlinkSync(join(repoRoot, "node_modules", "@babylonjs", pkg), join(project, "node_modules", "@babylonjs", pkg));
     symlinkSync(join(repoRoot, "node_modules", "@webgpu"), join(project, "node_modules", "@webgpu"));
     writeFileSync(join(project, "package.json"), JSON.stringify({ name: "app", private: true, type: "module", dependencies: Object.fromEntries(packages.map((pkg) => [`@babylonjs/${pkg}`, "*"])) }, null, 2));

@@ -10,8 +10,12 @@ import { repoRoot } from "./lib/output.ts";
 const MIN_CASES = 3;
 const evalsDir = join(repoRoot, "evals");
 const { skills } = loadSkills(join(repoRoot, "skills"));
-const liteExports = new Set(buildApiIndex(join(repoRoot, "node_modules", "@babylonjs", "lite")).entries.map((e) => e.name));
-const BABYLONJS_PACKAGES = ["core", "gui", "loaders", "materials"];
+// Lite cases may also use Inspector Lite (`@babylonjs/inspector/lite`), the one non-Lite entry point Lite code may import.
+const liteExports = new Set([
+    ...buildApiIndex(join(repoRoot, "node_modules", "@babylonjs", "lite")).entries.map((e) => e.name),
+    ...collectPackageExportNames(join(repoRoot, "node_modules", "@babylonjs", "inspector", "lib", "lite")),
+]);
+const BABYLONJS_PACKAGES = ["core", "gui", "loaders", "materials", "inspector"];
 let babylonjsExports: Set<string> | undefined;
 /** Scanning every Babylon.js declaration file takes a moment, so do it only when a case needs it. */
 const getBabylonjsExports = (): Set<string> =>
@@ -34,7 +38,7 @@ for (const skill of skills) {
             const lite = c.expect.engine === "lite";
             const exports = lite ? liteExports : getBabylonjsExports();
             const unknown = expectedSymbols(c.expect).filter((s) => !exports.has(s));
-            const source = lite ? "@babylonjs/lite" : `@babylonjs/{${BABYLONJS_PACKAGES.join(",")}}`;
+            const source = lite ? "@babylonjs/lite (or @babylonjs/inspector/lite)" : `@babylonjs/{${BABYLONJS_PACKAGES.join(",")}}`;
             if (unknown.length) problems.push(`evals/${skill.dirName}.yaml ${c.id}: not ${source} exports: ${unknown.join(", ")}`);
         }
     } catch (error) {

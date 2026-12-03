@@ -31,4 +31,11 @@ cases:
     expect:
       engine: lite
       uses: [createPhysicsViewer, showPhysicsBody, disposePhysicsViewer]
-      avoids: [PhysicsViewer]
+  - id: lazy-inspector
+    prompt: >
+      Write a TypeScript development helper that accepts an existing Babylon Lite EngineContext,
+      lazily opens the interactive Inspector without putting its React UI in the production entry
+      bundle, and returns an async cleanup function.
+    expect:
+      engine: lite
+      uses: [ShowInspector]

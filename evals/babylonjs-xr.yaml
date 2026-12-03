@@ -1,0 +1,36 @@
+skill: babylonjs-xr
+cases:
+  - id: vr-room-teleport-controls
+    prompt: >
+      Add headset support to our existing Babylon.js showroom. Users should get an enter/exit button,
+      point at products with either controller, teleport only on the floor, and rotate in 45-degree
+      steps with the thumbstick. Keep imports tree-shakable and handle unsupported browsers.
+    expect:
+      engine: babylonjs
+      uses: [WebXRDefaultExperience, WebXRSessionManager]
+      avoids: [WebGPUEngine]
+  - id: ar-place-anchored-object
+    prompt: >
+      In our Babylon.js mobile product preview, let the user enter passthrough AR, find a real-world
+      surface and place a model so it remains attached to that location. Treat surface detection and
+      persistent placement as optional device capabilities and use ES module imports.
+    expect:
+      engine: babylonjs
+      uses: [WebXRDefaultExperience, WebXRFeatureName, WebXRHitTest, WebXRAnchorSystem]
+  - id: controller-trigger-thumbstick
+    prompt: >
+      Our Babylon.js VR training app needs to react when either controller trigger is pressed and to
+      read thumbstick movement. Controllers have different profiles, so avoid hard-coding gamepad
+      button indexes. Show the TypeScript event wiring.
+    expect:
+      engine: babylonjs
+      uses: [WebXRDefaultExperience]
+  - id: manual-entry-state-cleanup
+    prompt: >
+      Build a custom accessible HTML button over an existing Babylon.js canvas that enters VR only
+      when supported, changes to Exit while presenting, reports entry failures, and cleans up the XR
+      helper when the app unmounts. The immersive request must preserve the click gesture.
+    expect:
+      engine: babylonjs
+      uses: [WebXRDefaultExperience, WebXRSessionManager, WebXRState]
+

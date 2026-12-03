@@ -5,13 +5,14 @@ license: Apache-2.0
 metadata:
   engine: lite
   babylon-lite: ">=1.43.0 <1.44.0"
-  last-verified: "2026-12-02"
+  last-verified: "2026-12-03"
 ---
 
 # Debugging Babylon Lite
 
-Debug in layers: startup, scene ownership, registration, GPU validation, then device loss. Babylon
-Lite exposes plain state and focused diagnostic functions rather than the Babylon.js Inspector.
+Debug in layers: startup, scene ownership, registration, GPU validation, then device loss. Use
+Inspector Lite for interactive exploration, and use Lite's focused diagnostic functions for errors,
+recovery and subsystem-specific debug geometry.
 
 ## 1. Decode Lite errors
 
@@ -126,20 +127,99 @@ diagnostics around a visible procedural scene.
 
 Render returned debug geometry yourself and dispose the owning viewer or backend.
 
-## 6. Inspector status
+## 6. Use Inspector Lite in development
 
-Babylon Lite 1.43.0 exports no Inspector or debug-layer API. Do not import
-`@babylonjs/inspector`, call `scene.debugLayer.show()`, or mix a Babylon.js Inspector scene with
-Lite objects. Use the plain public state and focused diagnostics above. If an interactive Babylon.js
-Inspector is a hard requirement, choose Babylon.js for that project; see `choose-babylon-engine`.
+Inspector Lite ships from the separate `@babylonjs/inspector/lite` entry point. For the versions
+verified here, install the exact matching packages:
+
+```bash
+npm install --save-exact @babylonjs/lite@1.43.0 @babylonjs/inspector@9.38.0
+```
+
+Inspector Lite requires `@babylonjs/inspector` 9.37.0 or later and a compatible Lite version
+(`^1.39.3` in the package peer declaration). The Inspector package also declares React,
+React DOM, Fluent UI, Babylon.js utility/editor packages and other UI packages as peers. npm 7+
+installs required peers automatically; with a package manager that does not, install every peer it
+reports and keep all `@babylonjs/*` 9.x peers on compatible versions. If TypeScript reports duplicate
+WebXR declarations from Lite and the Inspector's `@babylonjs/core` peer, use `"skipLibCheck": true`;
+application code is still checked.
+
+Pass the **engine**, not a scene, to `ShowInspector`. Register scenes or other rendering contexts
+before opening it so they appear under the Engine root. The returned `LiteInspectorToken` is the
+handle for its lifetime:
+
+- `dispose(): Promise<void>` hides the Inspector and completes asynchronous UI cleanup;
+- `isDisposed` reports whether cleanup has completed;
+- `onDisposed.add(...)` observes disposal;
+- `setAudioEngine(audioEngine)` attaches an existing Lite audio engine; pass `null` to detach it.
+
+Calling `ShowInspector` again for the same engine disposes the previous instance. To show the
+Inspector again after hiding it, call `ShowInspector` again and retain the new token.
+
+Keep the Inspector and its React/Fluent UI dependencies out of production output by guarding the
+dynamic import with a compile-time development constant. Configure the bundler to replace
+`__DEV__` with `false` in production so dead-code elimination removes the import:
+
+```ts
+import type { EngineContext } from "@babylonjs/lite";
+
+declare const __DEV__: boolean;
+
+export async function showLiteInspector(
+    engine: EngineContext,
+    containerElement?: HTMLElement,
+): Promise<() => Promise<void>> {
+    if (!__DEV__) {
+        return async () => {};
+    }
+
+    const { ShowInspector } = await import("@babylonjs/inspector/lite");
+    const inspector = ShowInspector(engine, {
+        layoutMode: "overlay",
+        themeMode: "system",
+        autoResizeEngine: true,
+        ...(containerElement ? { containerElement } : {}),
+    });
+
+    return async () => {
+        if (!inspector.isDisposed) {
+            await inspector.dispose();
+        }
+    };
+}
+```
+
+Useful shared options include:
+
+- `layoutMode: "overlay" | "inline"`; overlay is the default, while inline re-hosts the canvas in
+  the Inspector layout;
+- `containerElement` to choose the host instead of the canvas parent or `document.body`;
+- `autoResizeEngine`, which defaults to `true`;
+- `themeMode: "system" | "light" | "dark"` and `showThemeSelector`;
+- `serviceDefinitions`, `extensionFeeds` and `disableTeachingMoments` for advanced extensions.
+
+Inspector Lite can explore and edit registered scenes, meshes, cameras, lights, materials and
+textures; pick meshes; manipulate supported transforms with gizmos; preview sampleable textures;
+show draw/resource statistics and supported GPU task timings; visualize bounds and physics; and
+capture the presented canvas.
+
+It is not the full Babylon.js Inspector. The Lite entry point has no V1 compatibility APIs, Project
+Authoring, Override Manager, editor handoffs or Inspector CLI integration. It also has no animation
+curve editor, GPU-particle inspection/editor, FPS or CPU frame-step timings, and no full-Inspector
+scene-specific extensibility contracts. Gizmos work only on the engine's primary HTML canvas, bones
+are read-only, and shadow generators currently expose identity information only. Continue to use the
+focused APIs above when those limits matter.
 
 ## Don't
 
 - Don't search only for thrown JavaScript exceptions; subscribe to `onEngineGpuError`.
 - Don't ship static error-message imports unintentionally; dynamically import `decodeError` in
   production error paths.
+- Don't statically import `@babylonjs/inspector/lite` in an application entry point. Gate a dynamic
+  import with a compile-time development flag.
+- Don't import the full `@babylonjs/inspector` entry point for Lite, pass a Lite scene to
+  `ShowInspector`, or call Babylon.js `scene.debugLayer`.
 - Don't assume device recovery covers sprites or text when only scene recovery was enabled.
 - Don't call `forceWebGpuDeviceLossForTesting` outside controlled recovery tests.
-- Don't use Babylon.js `scene.debugLayer`, `Inspector.Show`, `Engine.LastCreatedScene`, or the
-  `BABYLON` global.
+- Don't use `Inspector.Show`, `Engine.LastCreatedScene`, or the `BABYLON` global.
 - Don't debug a complex blank scene all at once. Reduce it to one procedural lit mesh first.

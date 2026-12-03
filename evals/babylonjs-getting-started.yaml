@@ -25,3 +25,12 @@ cases:
     expect:
       engine: babylonjs
       uses: [Engine, Scene]
+  - id: lazy-full-inspector
+    prompt: >
+      Add a TypeScript development helper for an existing Babylon.js Scene that lazy-loads the full
+      interactive Inspector, opens it as an overlay, and returns an async cleanup function. Keep the
+      Inspector UI out of production output.
+    expect:
+      engine: babylonjs
+      uses: [Scene]
+      usesAny: [[ShowInspector, Inspector]]

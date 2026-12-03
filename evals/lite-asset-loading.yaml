@@ -28,3 +28,11 @@ cases:
       engine: lite
       uses: [exportSceneAsGlb]
 
+  - id: stream-huge-mesh
+    prompt: >
+      I converted a 20-million-triangle scanned statue into the clustered level-of-detail container
+      Babylon Lite streams over HTTP range requests. Show it with an opaque PBR material, starting
+      coarse and refining as the camera approaches, and release it when the page unmounts.
+    expect:
+      engine: lite
+      uses: [loadMeshLoD, createMeshLoDInstance, addMeshLoDToScene, disposeMeshLoDAsset]

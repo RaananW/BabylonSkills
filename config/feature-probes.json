@@ -41,6 +41,9 @@
         { "feature": "Decals", "lite": ["createDecal", "createDecalMap"], "babylonjs": "`CreateDecal`, `DecalMapConfiguration`" },
         { "feature": "Follow / Universal cameras", "lite": ["createFollowCamera", "createUniversalCamera"], "babylonjs": "`FollowCamera`, `UniversalCamera` (Lite has `createFreeCamera` and `createArcRotateCamera`)" },
         { "feature": "Mesh LOD", "lite": ["addLodLevel", "setThinInstanceLodPartner"], "babylonjs": "`mesh.addLODLevel`" },
+        { "feature": "Streamed clustered mesh LOD (.mlod)", "lite": ["loadMeshLoD"], "babylonjs": "No streamed clustered LOD; use discrete `mesh.addLODLevel` levels" },
+        { "feature": "Flow graphs (visual scripting)", "lite": ["addFlowGraph", "addFlowGraphEditorJson"], "babylonjs": "`FlowGraphCoordinator`, `ParseFlowGraphAsync`" },
+        { "feature": "glTF KHR_interactivity", "lite": ["runFlowGraphs", "enableFlowGraphPointerPicking"], "babylonjs": "`KHR_interactivity` extension in `@babylonjs/loaders`" },
         { "feature": "Scene serialization", "lite": ["serializeScene"], "babylonjs": "`SceneSerializer`" },
         { "feature": "Accessibility tree for 3D content", "lite": ["createSceneAccessibility"], "babylonjs": "HTML twin / accessibility in `@babylonjs/accessibility`" }
     ]

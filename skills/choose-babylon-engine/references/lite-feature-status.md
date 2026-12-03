@@ -46,5 +46,8 @@ Checked against the public exports of `@babylonjs/lite@1.43.0`. "Available" mean
 | Decals | No Lite API found | — | `CreateDecal`, `DecalMapConfiguration` |
 | Follow / Universal cameras | No Lite API found | — | `FollowCamera`, `UniversalCamera` (Lite has `createFreeCamera` and `createArcRotateCamera`) |
 | Mesh LOD | Available | `setThinInstanceLodPartner` | `mesh.addLODLevel` |
+| Streamed clustered mesh LOD (.mlod) | Available | `loadMeshLoD` | No streamed clustered LOD; use discrete `mesh.addLODLevel` levels |
+| Flow graphs (visual scripting) | Available | `addFlowGraph`, `addFlowGraphEditorJson` | `FlowGraphCoordinator`, `ParseFlowGraphAsync` |
+| glTF KHR_interactivity | Available | `runFlowGraphs`, `enableFlowGraphPointerPicking` | `KHR_interactivity` extension in `@babylonjs/loaders` |
 | Scene serialization | No Lite API found | — | `SceneSerializer` |
 | Accessibility tree for 3D content | Available | `createSceneAccessibility` | HTML twin / accessibility in `@babylonjs/accessibility` |

@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>Babylon Lite flow graph</title>
+        <style>
+            html,
+            body,
+            #renderCanvas {
+                width: 100%;
+                height: 100%;
+                margin: 0;
+                overflow: hidden;
+            }
+            #renderCanvas {
+                display: block;
+                touch-action: none;
+            }
+            #controls {
+                position: absolute;
+                top: 12px;
+                left: 12px;
+                display: flex;
+                gap: 8px;
+            }
+        </style>
+    </head>
+    <body>
+        <canvas id="renderCanvas"></canvas>
+        <div id="controls">
+            <button type="button" data-speed="0" disabled>Stop</button>
+            <button type="button" data-speed="1" disabled>Slow</button>
+            <button type="button" data-speed="4" disabled>Fast</button>
+        </div>
+        <script type="module" src="./main.ts"></script>
+    </body>
+</html>

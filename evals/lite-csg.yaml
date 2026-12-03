@@ -1,0 +1,26 @@
+skill: lite-csg
+cases:
+  - id: carve-hole
+    prompt: >
+      In Babylon Lite, cut a spherical hollow out of a box so the result is one solid mesh, and give
+      the carved surface a different material from the outside of the box. Release any native
+      memory the boolean operation uses.
+    expect:
+      engine: lite
+      uses: [initializeCsg2Async, createCsg2FromMesh, csg2Subtract, createMeshesFromCsg2, disposeCsg2]
+  - id: merge-solids
+    prompt: >
+      Merge a cylinder and a box into a single watertight Babylon Lite mesh with one material, using
+      the robust boolean library, and position the merged result next to the originals.
+    expect:
+      engine: lite
+      uses: [initializeCsg2Async, createCsg2FromMesh, csg2Add, disposeCsg2]
+      usesAny: [[createMeshFromCsg2, createMeshesFromCsg2]]
+  - id: sync-boolean
+    prompt: >
+      I need a quick synchronous boolean intersection of two low-poly Babylon Lite meshes during scene
+      setup, with no WebAssembly download at all.
+    expect:
+      engine: lite
+      uses: [createCsgFromMesh, csgIntersect, createMeshFromCsg]
+      avoids: [initializeCsg2Async]

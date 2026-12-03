@@ -420,7 +420,7 @@ don't edit them by hand.
 
 # Skill: lite-asset-loading
 
-> Load, attach and export Babylon Lite assets - glTF/GLB from URLs or bytes, decoder-backed glTF features, .env/DDS/HDR/procedural image-based lighting, cube skyboxes, USD/USDZ, Gaussian splats and streams, .babylon scenes, and GLB export. Use when importing models, drag-and-drop files, configuring Draco or meshopt, adding an environment, streaming splats, disposing USD resources, or downloading a Lite scene as GLB.
+> Load, attach and export Babylon Lite assets - glTF/GLB from URLs or bytes, decoder-backed glTF features, .env/DDS/HDR/procedural image-based lighting, cube skyboxes, USD/USDZ, Gaussian splats and streams, streamed clustered mesh LOD (.mlod), .babylon scenes, and GLB export. Use when importing models, drag-and-drop files, configuring Draco or meshopt, adding an environment, streaming splats or huge static meshes, disposing USD resources, or downloading a Lite scene as GLB.
 
 ## Asset loading and export
 
@@ -559,6 +559,44 @@ idempotent and releases the container's resource claims.
 Classic splat loaders attach directly to the scene; do not pass their returned mesh to
 `addToScene` again.
 
+#### Streamed clustered mesh LOD (`.mlod`)
+
+For very large static meshes, such as scanned statues or terrain, MeshLoD streams a clustered LOD
+hierarchy: a coarse version renders first, then finer clusters load as the camera gets closer, with
+one indirect draw per asset and material. Convert each glTF primitive offline to `.mlod` with
+`mesh-lod-tool` from MegameshCLI. Files store geometry only, so the app supplies the material and
+transform.
+
+```ts
+import { addMeshLoDToScene, createMeshLoDInstance, createPbrMaterial, isMeshLoDError, loadMeshLoD, type EngineContext, type SceneContext } from "@babylonjs/lite";
+
+export async function addStatue(engine: EngineContext, scene: SceneContext) {
+    try {
+        // Resolves once metadata and the coarse pages are on the GPU; finer pages stream later.
+        const asset = await loadMeshLoD(engine, "/models/statue.mlod", { screenSpaceError: 2 });
+        const material = createPbrMaterial({ baseColorFactor: [0.82, 0.8, 0.75, 1], roughnessFactor: 0.7 });
+        const instance = createMeshLoDInstance(asset, material, { name: "statue" });
+        instance.position.y = 1;
+        addMeshLoDToScene(scene, instance); // before registerScene
+        return asset;
+    } catch (error) {
+        if (isMeshLoDError(error)) console.error(error.code, error.url);
+        throw error;
+    }
+}
+```
+
+- Serve `.mlod` with HTTP byte ranges and no `Content-Encoding` (gzip or brotli breaks it).
+- Pages decode with the meshopt decoder, loaded from `setMeshoptBaseUrl` (the Babylon CDN by
+  default).
+- Only opaque PBR metallic-roughness materials work; anything else throws
+  `MLOD_UNSUPPORTED_MATERIAL`.
+- Add each new asset/material pair before `registerScene`. Remove instances with
+  `removeMeshLoDFromScene`, then release the asset with `disposeMeshLoDAsset`.
+- Tune with `setMeshLoDScreenSpaceError`, `setMeshLoDCacheBudget`, `setMeshLoDStreamingPaused` and
+  `getMeshLoDDiagnostics`. Conversion, serving, options, materials and error codes are in
+  [references/mesh-lod.md](skills/lite-asset-loading/references/mesh-lod.md).
+
 #### `.babylon`
 
 `loadBabylon(engine, url, options?)` returns an `AssetContainer`. Options can limit `maxMeshes` or
@@ -607,6 +645,8 @@ CPU geometry was updated too. It embeds texture readbacks as PNG and returns a
 - Don't call `addToScene` on a mesh returned by `loadSplat`, `loadSOG` or `loadSPZ`; those loaders
   already attach it.
 - Don't dispose a USD container while it is still attached to a scene.
+- Don't serve `.mlod` files compressed, or add a new MeshLoD asset/material pair after
+  `registerScene`.
 
 ---
 
@@ -919,6 +959,135 @@ for raw render-shader draws.
 
 ---
 
+<!-- skills/lite-csg/SKILL.md -->
+
+# Skill: lite-csg
+
+> Combine meshes with constructive solid geometry (CSG) in Babylon Lite - boolean subtract, intersect and union with the robust Manifold-based CSG2 (lazy WASM initialization, material slots, disposal) or the synchronous BSP CSG, plus choosing between them, preparing inputs, materials and normals on results, bundle size and performance. Use when carving holes, cutting one mesh with another, merging solids into one mesh, making rounded or hollow shapes procedurally, building simple level or CAD-like geometry, or porting Babylon.js CSG or CSG2 code to Lite.
+
+## Constructive solid geometry in Babylon Lite
+
+Lite has two CSG implementations. Both read a mesh's retained CPU geometry, bake its current world
+transform into a solid, run boolean operations, and create a new mesh. They aren't classes:
+Babylon.js `CSG.FromMesh` and `CSG2` methods map to standalone functions.
+
+| | CSG2 (Manifold) | CSG (BSP) |
+|---|---|---|
+| Create solid | `createCsg2FromMesh(mesh, slot?)` | `createCsgFromMesh(mesh)` |
+| Subtract / intersect / union | `csg2Subtract`, `csg2Intersect`, `csg2Add` | `csgSubtract`, `csgIntersect`, `csgUnion` |
+| To mesh | `createMeshFromCsg2(engine, solid, name?)` or `createMeshesFromCsg2(engine, solid, materials, name?)` | `createMeshFromCsg(engine, solid, name?)` |
+| Setup | `await initializeCsg2Async()` once; `isCsg2Ready()` | none |
+| Cleanup | `disposeCsg2(solid)` for every solid | garbage collected |
+
+### Choose an implementation
+
+Use **CSG2** by default. Manifold produces watertight results and handles dense or coplanar
+inputs well. It keeps material slots, so each source can keep its own material.
+
+- Its runtime (manifold-3d with its WASM embedded as base64) is a lazily imported chunk of about
+  1.5 MB inside `@babylonjs/lite`. It loads on the first `initializeCsg2Async` call, and apps that
+  never call it don't download it. No WASM file or CDN needs hosting.
+- The WASM is fetched from a `data:` URL. A strict Content Security Policy must allow `data:` in
+  `connect-src` and `'wasm-unsafe-eval'` in `script-src`.
+- Inputs must be closed, manifold solids. An open mesh such as a plane, or a mesh with holes, fails
+  with `Error while creating CSG2 from mesh "<name>"` (cause: `Not manifold`). Lite's box, sphere
+  and cylinder factories are closed.
+- It runs in the browser build only; `initializeCsg2Async` fails in Node.
+
+Use **CSG** (BSP) for small inputs when the operation must be synchronous or you want no WASM
+download. It splits polygons along the other solid's planes, so output size and run time grow
+quickly with input density. It returns one mesh, so assign one material to the result.
+
+### CSG2: box minus sphere with two materials
+
+[assets/main.ts](skills/lite-csg/assets/main.ts) is a complete page with this CSG2 cut beside a BSP intersection.
+
+```ts
+import {
+    createBox,
+    createCsg2FromMesh,
+    createMeshesFromCsg2,
+    createSphere,
+    csg2Subtract,
+    disposeCsg2,
+    initializeCsg2Async,
+    type EngineContext,
+    type Material,
+} from "@babylonjs/lite";
+
+export async function carve(engine: EngineContext, body: Material, cutSurface: Material) {
+    await initializeCsg2Async(); // once per app; later calls resolve immediately
+
+    const box = createBox(engine, { size: 2 });
+    const sphere = createSphere(engine, { diameter: 2.6, segments: 48 });
+    sphere.position.y = 0.4; // transforms are baked when the solid is created
+
+    const boxSolid = createCsg2FromMesh(box, 0); // material slot 0
+    const sphereSolid = createCsg2FromMesh(sphere, 1); // material slot 1
+    const result = csg2Subtract(boxSolid, sphereSolid);
+    try {
+        // One mesh per slot present in the result, named "carved_sub0", "carved_sub1".
+        return createMeshesFromCsg2(engine, result, [body, cutSurface], "carved");
+    } finally {
+        [boxSolid, sphereSolid, result].forEach(disposeCsg2);
+    }
+}
+```
+
+Add the returned meshes with `addToScene`. They aren't added for you, and neither are the sources.
+
+### Results, materials and normals
+
+- Result vertices are in world space and the result's own transform is identity. Move the result
+  with its `position`, not by moving the sources afterwards.
+- Positions, normals and UVs come from the sources and are interpolated across cut edges. CSG2
+  results give every triangle its own three vertices, so they shade faceted where sources were flat.
+- `createMeshFromCsg2` and `createMeshFromCsg` return a mesh with no material. Set
+  `mesh.material` before adding it.
+- `createMeshesFromCsg2` needs a material for every slot index present in the result. It sorts the
+  meshes by slot, but a slot that contributes no triangles is skipped, so find meshes by their
+  `_sub<slot>` name suffix rather than by array position. Slots are integers from 0 to 65535.
+- **CSG2 subtraction keeps the cutter's original normals**, so the carved surface shades inside
+  out. Flip that slot's normals with `getMeshGeometry` and `updateMeshGeometry` (see
+  `flipNormals` in the asset). The BSP CSG flips them for you, and union and intersection don't
+  need the fix.
+- An empty CSG2 result, for example the intersection of solids that don't touch, makes
+  `createMeshFromCsg2` throw `#639` ("Manifold has 0 vertices"); `createMeshesFromCsg2` returns an
+  empty array.
+
+### Prepare and clean up inputs
+
+- Sources need retained CPU positions, normals and indices. Lite's mesh factories and the glTF
+  loader keep them. Otherwise CSG throws `#627`-`#629` (BSP) or `#633`-`#635` (CSG2).
+- Sources don't need to be in the scene. If you only built them for CSG, release their GPU buffers
+  with `disposeMeshGpu(mesh)` after creating the solids. A disposed mesh can't be added later.
+- If a source has a parent, its full world transform is baked in.
+- Call `disposeCsg2` on every CSG2 solid, including intermediate results, once you no longer need
+  it. A disposed solid throws `#632` when used. Use `try/finally` so a failed operation doesn't leak
+  WASM memory.
+
+### Performance
+
+- Do CSG once at load or in response to an edit, never every frame. Each call rebuilds the solids
+  and allocates a new GPU mesh.
+- Reuse a solid for several operations instead of recreating it from the mesh.
+- Keep sphere and cylinder segment counts modest: both implementations scale with triangle count,
+  and the BSP CSG scales much worse.
+- For an interactive edit, replace the previous result with `removeFromScene` and `disposeMeshGpu`
+  before adding the new one.
+
+### Don't
+
+- Don't call CSG2 functions before `initializeCsg2Async()` resolves; they throw `#631`.
+- Don't use Babylon.js `CSG`, `CSG2`, `InitializeCSG2Async` or `MeshBuilder` in a Lite scene.
+- Don't import `manifold-3d` or host `manifold.wasm` yourself; Lite bundles the runtime.
+- Don't feed open meshes (planes, single-sided shells) to CSG2.
+- Don't forget `disposeCsg2`; Manifold memory isn't garbage collected.
+- Don't index `createMeshesFromCsg2` results by slot number; match the `_sub<slot>` suffix.
+- Don't expect CSG2 to run in a Node or null-engine test.
+
+---
+
 <!-- skills/lite-debugging/SKILL.md -->
 
 # Skill: lite-debugging
@@ -1140,6 +1309,207 @@ focused APIs above when those limits matter.
 - Don't call `forceWebGpuDeviceLossForTesting` outside controlled recovery tests.
 - Don't use `Inspector.Show`, `Engine.LastCreatedScene`, or the `BABYLON` global.
 - Don't debug a complex blank scene all at once. Reduce it to one procedural lit mesh first.
+
+---
+
+<!-- skills/lite-flow-graph/SKILL.md -->
+
+# Skill: lite-flow-graph
+
+> Run Babylon Lite flow graphs (node-based behavior and visual scripting) - interactive glTF assets with KHR_interactivity, JSON saved by the Babylon.js Flow Graph Editor, graphs built in code with block specs, accessors onto scene objects, custom events between app code and graphs, pointer selection, and starting, ticking, detaching and disposing graphs in the scene loop. Use when loading an interactive glTF or GLB, running an editor-authored graph, driving scene behavior from a data-defined node graph, sending events into or out of a graph, or porting Babylon.js FlowGraph and FlowGraphCoordinator code to Lite.
+
+## Flow graphs in Babylon Lite
+
+A flow graph is a node graph of event, control-flow, math, variable, property and animation
+blocks. Lite runs three kinds of source on one runtime:
+
+| Source | How it reaches the scene |
+|---|---|
+| glTF/GLB with `KHR_interactivity` (or the `BABYLON_flow_graph` extension) | `loadGltf` parses it, `addToScene` runs it |
+| JSON saved by the Babylon.js Flow Graph Editor | `addFlowGraphEditorJson(scene, json, wiring?, options?)` |
+| Blocks described in code | `buildFgGraph(specs, opts?)`, then `addFlowGraph(scene, graph, wiring?)` |
+
+There are no classes, no `FlowGraphCoordinator` and no `scene.getFlowGraph`. A graph never sees the
+scene: it reads and writes scene objects through accessors, plays animations through the
+container's animation groups, and exchanges events on one bus shared by every graph on the scene.
+
+### How graphs ride the scene loop
+
+Adding a graph puts a driver at the front of the scene's before-render callbacks. Each frame it:
+
+1. delivers queued events;
+2. on the graph's first frame, subscribes every event block, then fires start blocks once;
+3. fires tick blocks with `deltaTime` in seconds;
+4. advances pending tasks such as delays and interpolations.
+
+So graphs run only while the engine renders frames (or while `stepScene` drives a null-engine
+scene). Graph blocks run before your `onBeforeRender` callbacks in the same frame. Disposing the
+scene disposes its graphs.
+
+### 1. Interactive glTF
+
+```ts
+import {
+    addToScene,
+    attachControl,
+    createDefaultCamera,
+    createEngine,
+    createSceneContext,
+    enableFlowGraphPointerPicking,
+    loadGltf,
+    registerScene,
+    startEngine,
+} from "@babylonjs/lite";
+
+async function main(): Promise<void> {
+    const canvas = document.getElementById("renderCanvas") as HTMLCanvasElement;
+    const engine = await createEngine(canvas);
+    const scene = createSceneContext(engine);
+
+    const asset = await loadGltf(engine, "/models/interactive.glb");
+    addToScene(scene, asset); // binds and runs every graph in the file
+    attachControl(createDefaultCamera(scene), canvas, scene);
+
+    const runtimes = (await asset.flowGraphRuntimes) ?? [];
+    console.log(`running ${runtimes.length} graph(s)`);
+    await enableFlowGraphPointerPicking(scene); // only needed for select events
+
+    await registerScene(scene);
+    await startEngine(engine);
+}
+
+main().catch(console.error);
+```
+
+- The interactivity loader feature loads lazily when the file declares the extension. There is
+  nothing to enable before loading.
+- `asset.flowGraphs` holds the parsed graphs after loading. `asset.flowGraphRuntimes` is set by
+  `addToScene` and resolves once every runtime is attached.
+- `removeFromScene(scene, asset)` detaches and disposes that asset's runtimes.
+- Select events (`KHR_node_selectability`) need `enableFlowGraphPointerPicking(scene)`. It adds a
+  GPU picker and treats a left-button press and release within 5 px as a select. It respects each
+  node's `selectable` flag and only routes picks to the graphs of the asset that owns the mesh.
+- If the app already picks, skip that call and forward its results with
+  `dispatchFlowGraphPointerPick(scene, pickingInfo)`.
+- An invalid graph is rejected with a console warning while the asset's other graphs still load.
+  Unsupported operations become no-op blocks. Hover events (`KHR_node_hoverability`) have no Lite
+  support.
+- `KHR_interactivity` is a Khronos release candidate. Test real assets in the target version.
+
+### 2. Flow Graph Editor JSON
+
+`addFlowGraphEditorJson` accepts coordinator JSON (with `_flowGraphs`) or a single saved graph. It
+creates one runtime per graph execution context, attaches them all to the scene bus and returns them.
+
+```ts
+import { addFlowGraphEditorJson, type Mesh, type SceneContext } from "@babylonjs/lite";
+
+export async function runEditorGraph(scene: SceneContext, url: string, meshes: readonly Mesh[]) {
+    const json: unknown = await (await fetch(url)).json();
+    return addFlowGraphEditorJson(scene, json, {}, {
+        // Babylon.js saves scene references as { id, name, className, uniqueId }.
+        resolveReference: (ref) => meshes.find((mesh) => mesh.name === (ref.name ?? ref.id)),
+    });
+}
+```
+
+- Lite can't look up Babylon.js scene objects itself. Without `resolveReference`, a reference stays a
+  plain descriptor object and property blocks silently change nothing.
+- Editor get/set property blocks walk dot paths on the resolved object. Use component paths such as
+  `position.y` or `rotation.x`. Replacing a whole Lite `position` object doesn't move the mesh.
+- An editor block class without a Lite block throws `Flow Graph Editor: unsupported block class`
+  (numeric Lite error `#88` unless decoded). Use `parseFlowGraphEditorJson` to validate JSON without
+  attaching it.
+
+### 3. Graphs built in code
+
+[assets/main.ts](skills/lite-flow-graph/assets/main.ts) is a complete page: a code-built graph spins a box, takes speed
+changes from page buttons, and tells the page when it has started.
+
+```ts
+import { addFlowGraph, buildFgGraph, FgBlockType, FgType, type Mesh, type SceneContext } from "@babylonjs/lite";
+
+export async function bobMesh(scene: SceneContext, mesh: Mesh) {
+    const graph = await buildFgGraph([
+        { id: "tick", type: FgBlockType.SceneTick, signalTargets: { out: [{ blockId: "write", socket: "in" }] } },
+        { id: "sin", type: FgBlockType.Sin, dataSources: { a: { blockId: "tick", socket: "timeSinceStart" } } },
+        {
+            id: "write",
+            type: FgBlockType.SetProperty,
+            config: { accessor: "/app/mesh/y", type: FgType.Number },
+            dataSources: { value: { blockId: "sin", socket: "value" } },
+        },
+    ]);
+    return addFlowGraph(scene, graph, {
+        accessors: {
+            "/app/mesh/y": { type: FgType.Number, get: () => mesh.position.y, set: (v) => void (mesh.position.y = v as number) },
+        },
+    });
+}
+```
+
+- A spec has a unique `id` and a `type`; use `FgBlockType` constants. `signalTargets` wires output
+  signals, `dataSources` wires data inputs, and `dataDefaults` supplies unwired input values.
+- Event blocks fire both `out` and `done`. Wire one of them, or the downstream chain runs twice.
+- `GetProperty`, `SetProperty` and `ValueInterpolation` use `config.accessor`, a key in
+  `wiring.accessors`. Each accessor is `{ type, get, set? }`. A missing accessor, a read-only
+  accessor or a type mismatch fires `error` instead of `out`.
+- Declare variables with `buildFgGraph(specs, { variables: { name: { type, value } } })`. Read and
+  write them with `GetVariable` or `SetVariable` and `config: { variable: "name" }`, or inspect
+  `runtime.context.userVariables`.
+- Durations are seconds (`SetDelay`, `Throttle`, `ValueInterpolation`). `SetDelay` fires `out`
+  immediately and `done` when the delay ends.
+- Block sockets and config keys are listed in [references/blocks.md](skills/lite-flow-graph/references/blocks.md).
+- A custom block is an `FgBlockDef` (`type`, `build`, and `execute`, `updateOutputs` or `onTick`).
+  Pass it in both `buildFgGraph(specs, { defs })` and `addFlowGraph(scene, graph, { defs })`.
+- `buildFgGraph` rejects unknown block types (`#117`). Lite loads block code lazily, so an app
+  without flow graphs pays nothing.
+
+### 4. Events between the app and graphs
+
+```ts
+import { dispatchFlowGraphEvent, FgEventType, flowGraphBus, subscribeFgEvent, type SceneContext } from "@babylonjs/lite";
+
+export function wireGameEvents(scene: SceneContext): () => void {
+    // App -> graph: matched by ReceiveCustomEvent config { eventId: "open", valueNames: ["door"] }.
+    document.getElementById("open")?.addEventListener("click", () => dispatchFlowGraphEvent(scene, "open", { door: 2 }));
+
+    // Graph -> app: SendCustomEvent publishes { eventName, values } on the shared scene bus.
+    return subscribeFgEvent(flowGraphBus(scene), FgEventType.CustomEvent, (payload) => {
+        if (payload.eventName === "scored") console.log(payload.values);
+    });
+}
+```
+
+- `dispatchFlowGraphEvent` delivers immediately to receivers that are already subscribed. Receivers
+  subscribe on the graph's first frame, so an event sent before that is lost. Send events from user
+  input or after the first frame, or call `startFlowGraph(runtime)` first.
+- Custom events reach every graph on the scene, so graphs can talk to each other.
+- Detaching the last graph clears the scene bus and its app subscriptions. Subscribe again after
+  adding a new graph.
+
+### 5. Stop, restart and dispose
+
+- `detachFlowGraph(scene, runtime)` removes and disposes one runtime: it cancels pending delays and
+  interpolations and drops its subscriptions. A disposed runtime can't restart. To restart, call
+  `addFlowGraph(scene, runtime.graph, wiring)` again; variables start from their initial values.
+- `flowGraphRuntimes(scene)` lists the attached runtimes.
+- `stopEngine` stops ticking every graph along with rendering. Disposing the scene disposes them.
+- For a custom loop without a scene, use `createFgRuntime(graph, wiring)`, `startFlowGraph`,
+  `tickFlowGraph(runtime, deltaMs)` and `disposeFlowGraph`.
+
+### Don't
+
+- Don't use Babylon.js `FlowGraph`, `FlowGraphCoordinator`, `ParseFlowGraphAsync` or block classes.
+  Lite blocks are plain specs plus `FgBlockType` names.
+- Don't call `runFlowGraphs` for a glTF container that you already passed to `addToScene`; that
+  attaches its graphs twice.
+- Don't dispatch custom events before graphs have started and expect them to arrive.
+- Don't wire both `out` and `done` of an event block to the same chain.
+- Don't expect select events without `enableFlowGraphPointerPicking` or your own
+  `dispatchFlowGraphPointerPick`, or on meshes that didn't come from the interactive glTF.
+- Don't load editor JSON that references scene objects without a `resolveReference` callback.
+- Don't pass milliseconds to graph durations; they are seconds.
 
 ---
 

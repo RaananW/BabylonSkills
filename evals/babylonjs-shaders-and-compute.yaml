@@ -29,10 +29,11 @@ cases:
       uses: [ComputeShader, StorageBuffer, UniformBuffer]
   - id: node-graph-offline
     prompt: >
-      We designed a material in the Babylon.js Node Material Editor and saved its JSON into our
-      bundle. Load it onto a mesh in our Babylon.js WebGPU scene without contacting the snippet
-      server, make sure every block in the graph deserializes, and have it compile to the engine's
-      native shader language.
+      We designed a material in the Babylon.js Node Material Editor. Our level loader already hands
+      the exported graph JSON to our setup code as a parsed object. Write the TypeScript function that
+      takes that object, the scene and a mesh, and applies the material in our Babylon.js WebGPU app
+      without contacting the snippet server. Every block in the graph must deserialize, and the
+      material must compile to the engine's native shader language.
     expect:
       engine: babylonjs
       uses: [NodeMaterial]

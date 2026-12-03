@@ -55,6 +55,8 @@ describe("forbidden APIs", () => {
 
     it("allows @babylonjs/havok in Lite code and ignores line comments", () => {
         expect(ids('import HavokPhysics from "@babylonjs/havok";\n// not MeshBuilder.CreateBox', "lite")).toEqual([]);
+        expect(ids('import { ShowInspector } from "@babylonjs/inspector/lite";', "lite")).toEqual([]);
+        expect(ids('import { ShowInspector } from "@babylonjs/inspector";', "lite")).toEqual(["lite-no-babylonjs-imports"]);
     });
 
     it("resolves the block engine from attributes, then the skill, then imports", () => {

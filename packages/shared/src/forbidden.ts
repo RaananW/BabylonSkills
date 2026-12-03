@@ -43,8 +43,8 @@ export const FORBIDDEN_RULES: readonly ForbiddenRule[] = [
     },
     {
         id: "lite-no-babylonjs-imports",
-        pattern: /\bfrom\s*["']@babylonjs\/(?!lite["']|havok["'])[^"']+["']/,
-        message: "Lite code must import from `@babylonjs/lite` (plus optional `@babylonjs/havok`), not other @babylonjs packages.",
+        pattern: /\bfrom\s*["']@babylonjs\/(?!lite["']|havok["']|inspector\/lite["'])[^"']+["']/,
+        message: "Lite code must import from `@babylonjs/lite` (plus optional `@babylonjs/havok`, or `@babylonjs/inspector/lite` for Inspector Lite), not other @babylonjs packages.",
         engines: ["lite"],
     },
     {

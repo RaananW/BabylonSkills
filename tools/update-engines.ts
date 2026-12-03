@@ -71,7 +71,7 @@ if (bumped.length === 0) {
 
 const oldLite = buildApiIndex(liteDir);
 // Babylon.js add-on packages release in lockstep with @babylonjs/core and must stay on the same version.
-const COMPANIONS: Record<string, string[]> = { babylonjs: ["@babylonjs/gui", "@babylonjs/loaders", "@babylonjs/materials"] };
+const COMPANIONS: Record<string, string[]> = { babylonjs: ["@babylonjs/gui", "@babylonjs/loaders", "@babylonjs/materials", "@babylonjs/inspector"] };
 const specs = bumped.flatMap((e) => [e.pkg, ...(COMPANIONS[e.key] ?? []).filter((p) => readInstalledVersion(repoRoot, p))].map((p) => `${p}@${target[e.key]}`));
 execFileSync("pnpm", ["add", "-Dw", "--save-exact", ...specs], { cwd: repoRoot, stdio: "inherit" });
 // The MCP server ships the pinned Lite as its fallback when a project has none.

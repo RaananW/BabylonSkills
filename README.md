@@ -47,6 +47,7 @@ entry points below are generated from the same source.
 | [`babylonjs-gui`](skills/babylonjs-gui/SKILL.md) | Babylon.js | Adding menus, HUDs, health bars, name tags, in-world screens or VR-friendly controls to a Babylon.js scene, when GUI clicks or mesh labels don't work, or when a Babylon Lite app needs UI. |
 | [`babylonjs-materials-lighting`](skills/babylonjs-materials-lighting/SKILL.md) | Babylon.js | A Babylon.js scene looks flat, too dark or washed out, PBR objects look black or mirror-like, textures look wrong, shadows are missing, clipped, blocky or acne-covered, or when lighting a Babylon.js product viewer, game or architectural scene. |
 | [`babylonjs-performance`](skills/babylonjs-performance/SKILL.md) | Babylon.js | A Babylon.js scene has low FPS, too many draw calls, many copies of one object, slow startup or a large bundle, or when tuning a Babylon.js WebGPU or WebGL app for production. |
+| [`babylonjs-shaders-and-compute`](skills/babylonjs-shaders-and-compute/SKILL.md) | Babylon.js | A Babylon.js project needs a custom shader or material, a shader that works on both WebGPU and WebGL, code injected into a built-in material, a Node Material Editor graph, GPU compute or a custom fullscreen effect. |
 | [`babylonjs-xr`](skills/babylonjs-xr/SKILL.md) | Babylon.js | Adding immersive-vr or immersive-ar to a Babylon.js scene, targeting current WebXR headsets, placing AR content, handling XR controllers or testing XR without hardware. |
 <!-- skills:end -->
 

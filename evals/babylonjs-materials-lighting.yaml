@@ -1,0 +1,45 @@
+skill: babylonjs-materials-lighting
+cases:
+  - id: product-viewer-pbr-environment
+    prompt: >
+      Our product configurator already runs on Babylon.js (@babylonjs/core) because it has to support
+      WebGL-only tablets. The brushed-gold watch case and the red leather strap look flat and the gold
+      is almost black. Make the materials physically based, light them with our hosted
+      /env/studio.env file, and add filmic tone mapping. TypeScript with tree-shakable imports.
+    expect:
+      engine: babylonjs
+      uses: [PBRMaterial, ImageProcessingConfiguration]
+      usesAny: [[CubeTexture, HDRCubeTexture]]
+  - id: sun-shadows-existing-scene
+    prompt: >
+      In our existing Babylon.js village scene, add a sun that makes the houses and trees cast soft
+      shadows onto the terrain. Right now nothing casts shadows at all. TypeScript, ES module
+      imports from @babylonjs/core.
+    expect:
+      engine: babylonjs
+      uses: [DirectionalLight]
+      usesAny: [[ShadowGenerator, CascadedShadowGenerator]]
+  - id: open-world-cascaded-shadows
+    prompt: >
+      Our open-world Babylon.js game needs sharp shadows near the player and still some shadows on
+      distant hills, without shimmering when the camera moves. The scene is lit by one directional
+      sun light. Write the TypeScript shadow setup.
+    expect:
+      engine: babylonjs
+      uses: [CascadedShadowGenerator]
+  - id: car-paint-and-cloth
+    prompt: >
+      We're building a car configurator in Babylon.js. Make the body paint look like glossy lacquered
+      metallic paint with a separate shiny top layer, and the seats like soft velvet fabric. Show the
+      TypeScript material setup.
+    expect:
+      engine: babylonjs
+      uses: [PBRMaterial]
+  - id: offline-editor-grid
+    prompt: >
+      Our Babylon.js level editor must work offline in a locked-down intranet. Add an infinite-looking
+      editor floor with major and minor grid lines and a soft ambient environment without loading
+      anything from the internet. TypeScript.
+    expect:
+      engine: babylonjs
+      uses: [GridMaterial]

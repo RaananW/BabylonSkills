@@ -1,6 +1,6 @@
 ---
 name: lite-asset-loading
-description: Load, attach and export Babylon Lite assets - glTF/GLB from URLs or bytes, decoder-backed glTF features, .env/DDS/HDR/procedural image-based lighting, cube skyboxes, USD/USDZ, Gaussian splats and streams, .babylon scenes, and GLB export. Use when importing models, drag-and-drop files, configuring Draco or meshopt, adding an environment, streaming splats, disposing USD resources, or downloading a Lite scene as GLB.
+description: Load, attach and export Babylon Lite assets - glTF/GLB from URLs or bytes, decoder-backed glTF features, .env/DDS/HDR/procedural image-based lighting, cube skyboxes, USD/USDZ, Gaussian splats and streams, streamed clustered mesh LOD (.mlod), .babylon scenes, and GLB export. Use when importing models, drag-and-drop files, configuring Draco or meshopt, adding an environment, streaming splats or huge static meshes, disposing USD resources, or downloading a Lite scene as GLB.
 license: Apache-2.0
 metadata:
   engine: lite
@@ -145,6 +145,44 @@ idempotent and releases the container's resource claims.
 Classic splat loaders attach directly to the scene; do not pass their returned mesh to
 `addToScene` again.
 
+### Streamed clustered mesh LOD (`.mlod`)
+
+For very large static meshes, such as scanned statues or terrain, MeshLoD streams a clustered LOD
+hierarchy: a coarse version renders first, then finer clusters load as the camera gets closer, with
+one indirect draw per asset and material. Convert each glTF primitive offline to `.mlod` with
+`mesh-lod-tool` from MegameshCLI. Files store geometry only, so the app supplies the material and
+transform.
+
+```ts
+import { addMeshLoDToScene, createMeshLoDInstance, createPbrMaterial, isMeshLoDError, loadMeshLoD, type EngineContext, type SceneContext } from "@babylonjs/lite";
+
+export async function addStatue(engine: EngineContext, scene: SceneContext) {
+    try {
+        // Resolves once metadata and the coarse pages are on the GPU; finer pages stream later.
+        const asset = await loadMeshLoD(engine, "/models/statue.mlod", { screenSpaceError: 2 });
+        const material = createPbrMaterial({ baseColorFactor: [0.82, 0.8, 0.75, 1], roughnessFactor: 0.7 });
+        const instance = createMeshLoDInstance(asset, material, { name: "statue" });
+        instance.position.y = 1;
+        addMeshLoDToScene(scene, instance); // before registerScene
+        return asset;
+    } catch (error) {
+        if (isMeshLoDError(error)) console.error(error.code, error.url);
+        throw error;
+    }
+}
+```
+
+- Serve `.mlod` with HTTP byte ranges and no `Content-Encoding` (gzip or brotli breaks it).
+- Pages decode with the meshopt decoder, loaded from `setMeshoptBaseUrl` (the Babylon CDN by
+  default).
+- Only opaque PBR metallic-roughness materials work; anything else throws
+  `MLOD_UNSUPPORTED_MATERIAL`.
+- Add each new asset/material pair before `registerScene`. Remove instances with
+  `removeMeshLoDFromScene`, then release the asset with `disposeMeshLoDAsset`.
+- Tune with `setMeshLoDScreenSpaceError`, `setMeshLoDCacheBudget`, `setMeshLoDStreamingPaused` and
+  `getMeshLoDDiagnostics`. Conversion, serving, options, materials and error codes are in
+  [references/mesh-lod.md](references/mesh-lod.md).
+
 ### `.babylon`
 
 `loadBabylon(engine, url, options?)` returns an `AssetContainer`. Options can limit `maxMeshes` or
@@ -193,4 +231,6 @@ CPU geometry was updated too. It embeds texture readbacks as PNG and returns a
 - Don't call `addToScene` on a mesh returned by `loadSplat`, `loadSOG` or `loadSPZ`; those loaders
   already attach it.
 - Don't dispose a USD container while it is still attached to a scene.
+- Don't serve `.mlod` files compressed, or add a new MeshLoD asset/material pair after
+  `registerScene`.
 

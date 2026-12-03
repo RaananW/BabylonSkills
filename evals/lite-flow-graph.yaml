@@ -1,0 +1,32 @@
+skill: lite-flow-graph
+cases:
+  - id: interactive-glb
+    prompt: >
+      Load a GLB in Babylon Lite whose behavior is embedded with the glTF KHR_interactivity
+      extension, run that behavior, and make clicking the model's selectable parts trigger the
+      select events the file defines.
+    expect:
+      engine: lite
+      uses: [loadGltf, addToScene, enableFlowGraphPointerPicking]
+  - id: editor-json
+    prompt: >
+      Our designer saved a behavior graph from the Babylon.js Flow Graph Editor as JSON. Run it in a
+      Babylon Lite scene, mapping the graph's references to the scene's meshes by name.
+    expect:
+      engine: lite
+      uses: [addFlowGraphEditorJson]
+  - id: code-built-graph
+    prompt: >
+      Without a visual editor, describe a small Babylon Lite behavior node graph in TypeScript that
+      runs every frame and moves a mesh up and down over time, then attach it to the scene.
+    expect:
+      engine: lite
+      uses: [buildFgGraph, addFlowGraph, FgBlockType]
+  - id: app-graph-events
+    prompt: >
+      In a Babylon Lite app with running behavior graphs, send a named message with a numeric
+      payload into the graphs when an HTML button is pressed, and run app code whenever a graph
+      emits its own "levelComplete" message.
+    expect:
+      engine: lite
+      uses: [dispatchFlowGraphEvent, subscribeFgEvent, flowGraphBus]

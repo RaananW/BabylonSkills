@@ -1,0 +1,44 @@
+skill: babylonjs-performance
+cases:
+  - id: many-colored-copies
+    prompt: >
+      Our existing Babylon.js city visualizer must draw about 20,000 identical building blocks, each
+      with its own position, height and color, without tanking the frame rate. The blocks never move
+      after loading. Write the TypeScript with tree-shakable imports.
+    expect:
+      engine: babylonjs
+      uses: [Matrix]
+      avoids: [InstancedMesh]
+  - id: diagnostics-overlay
+    prompt: >
+      Add a small diagnostics overlay to our Babylon.js app that shows frames per second, draw calls
+      per frame, CPU time spent rendering the scene and, when the browser can measure it, GPU frame
+      time. The app uses WebGPU with a WebGL fallback. TypeScript, ES module imports.
+    expect:
+      engine: babylonjs
+      uses: [SceneInstrumentation, EngineInstrumentation]
+  - id: adaptive-quality-keep-meshes
+    prompt: >
+      Our Babylon.js game runs badly on low-end laptops. Lower the quality automatically, one step at
+      a time (shadows first, then post effects, then render resolution), until it holds 45 fps.
+      Gameplay code keeps references to every mesh, so nothing may be merged or deleted.
+    expect:
+      engine: babylonjs
+      uses: [SceneOptimizer, SceneOptimizerOptions]
+      avoids: [MergeMeshesOptimization]
+  - id: static-viewer-webgpu
+    prompt: >
+      Our Babylon.js product viewer shows one static model and the user only orbits the camera.
+      On WebGPU, cut the per-frame JavaScript cost as far as possible, but keep the WebGL fallback
+      working and let us move a part of the model now and then.
+    expect:
+      engine: babylonjs
+      uses: [SnapshotRenderingHelper, WebGPUEngine]
+  - id: static-walkthrough-cpu
+    prompt: >
+      A Babylon.js architectural walkthrough has about 3,000 meshes that never move and never change
+      material, and the profiler shows most frame time is CPU work in scene.render(). Reduce that
+      per-frame CPU cost without parts of the building disappearing when the camera turns around.
+    expect:
+      engine: babylonjs
+      uses: [Scene]

@@ -8,7 +8,6 @@ cases:
     expect:
       engine: lite
       uses: [loadGltf, addToScene, enableFlowGraphPointerPicking]
-      avoids: [runFlowGraphs]
   - id: editor-json
     prompt: >
       Our designer saved a behavior graph from the Babylon.js Flow Graph Editor as JSON. Run it in a

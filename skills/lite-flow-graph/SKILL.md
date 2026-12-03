@@ -97,8 +97,8 @@ import { addFlowGraphEditorJson, type Mesh, type SceneContext } from "@babylonjs
 export async function runEditorGraph(scene: SceneContext, url: string, meshes: readonly Mesh[]) {
     const json: unknown = await (await fetch(url)).json();
     return addFlowGraphEditorJson(scene, json, {}, {
-        // Babylon.js saves scene references as { id, name, className, uniqueId }.
-        resolveReference: (ref) => meshes.find((mesh) => mesh.name === (ref.name ?? ref.id)),
+        // Babylon.js saves scene references as { id, name, className, uniqueId }; fields are `unknown`.
+        resolveReference: (ref) => meshes.find((mesh) => mesh.name === String(ref.name ?? ref.id)),
     });
 }
 ```

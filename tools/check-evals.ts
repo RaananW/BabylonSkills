@@ -15,7 +15,7 @@ const liteExports = new Set([
     ...buildApiIndex(join(repoRoot, "node_modules", "@babylonjs", "lite")).entries.map((e) => e.name),
     ...collectPackageExportNames(join(repoRoot, "node_modules", "@babylonjs", "inspector", "lib", "lite")),
 ]);
-const BABYLONJS_PACKAGES = ["core", "gui", "loaders", "materials", "inspector"];
+const BABYLONJS_PACKAGES = ["core", "gui", "loaders", "materials", "inspector", "serializers"];
 let babylonjsExports: Set<string> | undefined;
 /** Scanning every Babylon.js declaration file takes a moment, so do it only when a case needs it. */
 const getBabylonjsExports = (): Set<string> =>

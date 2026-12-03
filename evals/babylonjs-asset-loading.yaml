@@ -1,0 +1,44 @@
+skill: babylonjs-asset-loading
+cases:
+  - id: spawn-and-unload-copies
+    prompt: >
+      Our Babylon.js furniture planner downloads a chair .glb once and must place twenty copies around
+      the room, each with its own position and its own idle animation. Later the user clears the room
+      and every copy must be released without leaking GPU memory. Use tree-shakable ES module imports.
+    expect:
+      engine: babylonjs
+      uses: [LoadAssetContainerAsync]
+      avoids: [SceneLoader]
+  - id: dropped-file-and-cached-bytes
+    prompt: >
+      In our existing Babylon.js model viewer, users can drop a .glb file onto the page, and we also
+      reopen models that we cached as raw bytes in IndexedDB. Load either kind, show a percentage while
+      loading, and replace the previous model. TypeScript.
+    expect:
+      engine: babylonjs
+      usesAny: [[LoadAssetContainerAsync, ImportMeshAsync, AppendSceneAsync]]
+      avoids: [SceneLoader]
+  - id: offline-compressed-models
+    prompt: >
+      Our Babylon.js product viewer runs on a factory intranet with no internet access. The glTF models
+      use Draco geometry compression and KTX2 textures. Make every decoder load from our own web server
+      and load a model from /models/pump.glb.
+    expect:
+      engine: babylonjs
+      usesAny: [[Tools, DracoDecoder, KhronosTextureContainer2], [LoadAssetContainerAsync, ImportMeshAsync, AppendSceneAsync]]
+  - id: studio-lighting-and-export
+    prompt: >
+      Light our Babylon.js configurator with a studio environment that we host as a prefiltered
+      environment file so the PBR materials get reflections, and add a button that saves the current
+      configured product as a single binary glTF file for download.
+    expect:
+      engine: babylonjs
+      uses: [CubeTexture, GLTF2Export]
+  - id: shoe-colorways
+    prompt: >
+      Our shoe model's glTF file stores several colorways that share one mesh. In our Babylon.js store
+      page, load it and add buttons that switch between the colorways without reloading the model.
+    expect:
+      engine: babylonjs
+      uses: [KHR_materials_variants]
+      usesAny: [[LoadAssetContainerAsync, ImportMeshAsync, AppendSceneAsync]]

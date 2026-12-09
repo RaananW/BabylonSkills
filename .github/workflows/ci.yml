@@ -41,7 +41,7 @@ jobs:
           SMOKE_SWIFTSHADER: "1"
           SMOKE_TIMEOUT_MS: "30000"
       - if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: smoke-screenshots
           path: .cache/smoke/

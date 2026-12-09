@@ -2,7 +2,7 @@
  * Render every skill example that has `assets/index.html` in a real WebGPU browser and check that it
  * draws something without errors. One browser instance is reused for all examples.
  *
- * Env: SMOKE_CHANNEL (default "chrome"; set to "chromium" for Playwright's build), SMOKE_TIMEOUT_MS (default
+ * Env: SMOKE_CHANNEL (default "chrome"; "chromium" or "headless-shell" for Playwright's builds), SMOKE_TIMEOUT_MS (default
  * 20000; software rendering in CI is much slower), SMOKE_SWIFTSHADER=1 for
  * GPU-less Linux CI.
  */
@@ -37,7 +37,9 @@ let browser: Browser | undefined;
 let failures = 0;
 let adapterLogged = false;
 try {
-    browser = await chromium.launch({ channel: process.env.SMOKE_CHANNEL ?? "chrome", headless: true, args });
+    // "headless-shell" selects Playwright's chrome-headless-shell, whose screenshots of WebGPU canvases are reliable in CI.
+    const channel = process.env.SMOKE_CHANNEL ?? "chrome";
+    browser = await chromium.launch({ channel: channel === "headless-shell" ? undefined : channel, headless: true, args });
     const context = await browser.newContext({ viewport: { width: 640, height: 480 } });
     for (const skill of targets) {
         const root = join(skill.dir, "assets");
@@ -92,9 +94,16 @@ async function waitForDrawing(page: import("playwright").Page, name: string, abo
     const deadline = Date.now() + TIMEOUT_MS;
     let coverage = 0;
     while (Date.now() < deadline && !aborted()) {
-        const buffer = await canvas.screenshot();
-        const png = PNG.sync.read(buffer);
-        coverage = differingShare(png);
+        let buffer = await canvas.screenshot();
+        coverage = differingShare(PNG.sync.read(buffer));
+        if (coverage <= 0.01) {
+            // Chromium's new headless mode can return a blank page screenshot of a WebGPU canvas on Linux CI
+            // while the canvas itself holds the frame, so also read the canvas pixels directly.
+            const dataUrl = (await canvas.evaluate("(c) => c.toDataURL('image/png')")) as string;
+            const direct = Buffer.from(dataUrl.slice(dataUrl.indexOf(",") + 1), "base64");
+            const directCoverage = differingShare(PNG.sync.read(direct));
+            if (directCoverage > coverage) [buffer, coverage] = [direct, directCoverage];
+        }
         if (coverage > 0.01) {
             writeFileSync(join(outDir, `${name}.png`), buffer);
             return coverage;

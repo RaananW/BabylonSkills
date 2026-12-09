@@ -5,7 +5,7 @@ license: Apache-2.0
 metadata:
   engine: lite
   babylon-lite: ">=1.43.0 <1.44.0"
-  last-verified: "2026-12-03"
+  last-verified: "2026-12-09"
 ---
 
 # Testing Babylon Lite applications
@@ -151,6 +151,12 @@ Choose one capture boundary:
 - `page.screenshot()` also includes HTML overlays, so use it only when those overlays are part of
   the expected result.
 
+On Linux CI, Playwright screenshots of a WebGPU canvas taken from the `chromium` channel (Chromium's
+new headless mode) can come back blank even though the frame rendered: the canvas's own pixels
+(`captureScreenshot`, or `toDataURL()` in the page) are correct. Launch Playwright's
+`chrome-headless-shell` instead (the default when no `channel` is given; install it with
+`playwright install --with-deps chromium-headless-shell`), or capture through `captureScreenshot`.
+
 With TypeScript 5.7 and newer, the DOM `ImageData` constructor requires an
 `ArrayBuffer`-backed array while `Screenshot.data` is typed with `ArrayBufferLike`. Copy it:
 
@@ -239,7 +245,7 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm exec playwright install --with-deps chromium-headless-shell
       - run: pnpm build
       - run: |
           pnpm preview --host 127.0.0.1 > preview.log 2>&1 &

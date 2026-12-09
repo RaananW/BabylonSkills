@@ -23,7 +23,7 @@ jobs:
       - run: pnpm check
 
   smoke:
-    # Renders every skill example (assets/index.html) in headless Chromium with WebGPU on
+    # Renders every skill example (assets/index.html) in chrome-headless-shell with WebGPU on
     # SwiftShader (software Vulkan), so no GPU is needed. One browser is reused for all examples.
     runs-on: ubuntu-latest
     steps:
@@ -34,12 +34,12 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm exec playwright install --with-deps chromium-headless-shell
       - run: pnpm smoke
         env:
-          SMOKE_CHANNEL: chromium
+          SMOKE_CHANNEL: headless-shell
           SMOKE_SWIFTSHADER: "1"
-          SMOKE_TIMEOUT_MS: "90000"
+          SMOKE_TIMEOUT_MS: "30000"
       - if: always()
         uses: actions/upload-artifact@v4
         with:

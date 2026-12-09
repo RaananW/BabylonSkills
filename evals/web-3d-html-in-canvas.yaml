@@ -1,0 +1,28 @@
+skill: web-3d-html-in-canvas
+cases:
+  - id: html-panel-on-3d-mesh
+    prompt: Render a live CSS-styled HTML dashboard element onto a 3D plane mesh in a WebGPU scene, wait until the first texture upload succeeds, and clean up the hosted element on dispose.
+    expect:
+      engine: lite
+      uses: [createEngine, createHtmlTexture, whenHtmlTextureReady, disposeHtmlTexture]
+      usesAny:
+        - [createPlane, createBox]
+        - [createPbrMaterial, createStandardMaterial]
+  - id: capability-check-and-manual-refresh
+    prompt: Check whether native HTML-in-Canvas is supported on the current WebGPU engine, create a manually refreshed HTML texture with SVG fallback enabled, and trigger an update after changing the element text.
+    expect:
+      engine: lite
+      uses: [createHtmlTexture, isHtmlInCanvasSupported, requestHtmlTextureUpdate]
+      avoids: [updateHtmlTexture]
+  - id: polyfill-opt-in
+    prompt: Lazily install the HTML-in-Canvas polyfill only when the browser lacks native HTML-in-Canvas support, and return a cleanup function that uninstalls it when active.
+    expect:
+      engine: lite
+      uses: [hasNativeSupport, install, uninstall]
+  - id: webgl-fallback-mesh-ui
+    prompt: Add a rich 2D UI panel onto a 3D plane in an app that must support WebGL2 browsers without HTML-in-Canvas.
+    expect:
+      engine: babylonjs
+      uses: [AdvancedDynamicTexture]
+      usesAny:
+        - [MeshBuilder, CreatePlane]

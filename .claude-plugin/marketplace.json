@@ -1,17 +1,17 @@
 {
-    "name": "babylon-skills",
+    "name": "web3d-skills",
     "owner": {
         "name": "Raanan Weber",
         "url": "https://github.com/RaananW"
     },
     "metadata": {
-        "description": "Agent Skills for GPU and 3D work on the web with Babylon Lite (first) and Babylon.js.",
+        "description": "Agent Skills for 3D, WebGPU, HTML-in-Canvas and GPU-presented web experiences, powered by Babylon Lite, Babylon.js and Underglass.",
         "version": "0.1.0"
     },
     "plugins": [
         {
-            "name": "babylon-skills",
-            "description": "Agent Skills for GPU and 3D work on the web with Babylon Lite (first) and Babylon.js.",
+            "name": "web3d-skills",
+            "description": "Agent Skills for 3D, WebGPU, HTML-in-Canvas and GPU-presented web experiences, powered by Babylon Lite, Babylon.js and Underglass.",
             "version": "0.1.0",
             "source": "./"
         }

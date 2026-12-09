@@ -1,13 +1,14 @@
-# Babylon Skills
+# Web3D Skills
 
-Agent Skills for GPU and 3D work on the web. Every skill targets **Babylon Lite**
-(`@babylonjs/lite`) first and **Babylon.js** (`@babylonjs/core`) only when Lite can't do the job.
+Agent Skills for 3D, WebGPU, HTML-in-Canvas and GPU-presented experiences on the web. Every skill
+targets **Babylon Lite** (`@babylonjs/lite`) first, **Babylon.js** (`@babylonjs/core`) when Lite
+can't do the job, and **Underglass** (`@underglass/*`) for GPU-presented HTML/React interfaces.
 
 The skills use the open [Agent Skills](https://agentskills.io) format: one folder per skill with a
 `SKILL.md` and optional `references/` and `assets/`. Each tool loads them its own way, and the
 entry points below are generated from the same source.
 
-> **Status: pre-release.** The npm packages (`babylon-skills`, `babylon-skills-mcp`) are not published
+> **Status: pre-release.** The npm packages (`web3d-skills`, `web3d-skills-mcp`) are not published
 > yet; install from GitHub as shown below.
 
 ## Skills
@@ -17,6 +18,12 @@ entry points below are generated from the same source.
 |---|---|---|
 | [`babylon-core-rules`](skills/babylon-core-rules/SKILL.md) | Lite + Babylon.js | Writing, reviewing, porting or planning browser 3D graphics, games, visualizations, model viewers, GPU particles, custom shaders or compute shaders, even if the user does not mention Babylon. |
 | [`choose-babylon-engine`](skills/choose-babylon-engine/SKILL.md) | Lite + Babylon.js | Starting a new 3D/WebGPU project, when a requested feature might be missing in Babylon Lite, when WebGL or older-browser support comes up, or when asked whether to migrate between Babylon.js and Babylon Lite. |
+| [`web-3d-app-integration`](skills/web-3d-app-integration/SKILL.md) | Lite + Babylon.js | Adding a 3D viewer or canvas to a SPA or marketing page, fixing React StrictMode double-mount leaks, adding loading/fallback UX, pausing off-screen rendering, or optimizing mobile battery and memory. |
+| [`web-3d-controls-and-cameras`](skills/web-3d-controls-and-cameras/SKILL.md) | Lite + Babylon.js | Building a 3D product viewer, walkthrough, game controller, hotspot camera tour, or fixing awkward camera feel, clipping under the floor, or input leaks. |
+| [`web-3d-html-in-canvas`](skills/web-3d-html-in-canvas/SKILL.md) | Lite + Babylon.js | Putting real HTML dashboards, typography, forms, SVG, or rich UI panels onto 3D screens, monitors, cards, or curved meshes in a web 3D scene, or when deciding between HTML-in-Canvas textures, Underglass GPU-presented UIs, and plain DOM overlays. |
+| [`web-3d-large-worlds-and-crowds`](skills/web-3d-large-worlds-and-crowds/SKILL.md) | Lite + Babylon.js | Building a 3D map, globe, digital twin, open world, stadium or city crowd, or walkthrough of a real-world 3D scan, or when objects jitter far from the origin or many animated characters tank FPS. |
+| [`web-3d-underglass-ui`](skills/web-3d-underglass-ui/SKILL.md) | Lite + Babylon.js | Building shader-driven or 3D-tilted interactive web UIs, GPU-accelerated React/Vue apps, or custom WGSL effects over real HTML controls. |
+| [`web-3d-visual-polish`](skills/web-3d-visual-polish/SKILL.md) | Lite + Babylon.js | A 3D scene looks plastic, flat, washed out or floating, when adding atmospheric fog, sunlight shafts, floor reflections or live screens/video, or when elevating a working 3D prototype to production visual quality. |
 | [`lite-animation`](skills/lite-animation/SKILL.md) | Babylon Lite | Playing imported clips, animating object properties, synchronizing animation to the scene loop, blending character motion, posing bones, or driving facial and shape-key morphs. |
 | [`lite-api-reference`](skills/lite-api-reference/SKILL.md) | Babylon Lite | You need to confirm that a Babylon Lite function or option exists, look up its parameters, find the Lite equivalent of a Babylon.js API, or check what a module (camera, material, compute, physics, xr, ...) provides before writing Lite code. |
 | [`lite-asset-loading`](skills/lite-asset-loading/SKILL.md) | Babylon Lite | Importing models, drag-and-drop files, configuring Draco or meshopt, adding an environment, streaming splats or huge static meshes, disposing USD resources, or downloading a Lite scene as GLB. |
@@ -58,15 +65,15 @@ The quickest way is the installer CLI ([`packages/cli`](packages/cli/README.md),
 the skill folders for every supported tool, or the ones you pick, and never overwrites files you changed:
 
 ```bash
-npx babylon-skills install                    # project scope, all tools
-npx babylon-skills install --target claude --scope user --only "lite-*"
+npx web3d-skills install                    # project scope, all tools
+npx web3d-skills install --target claude --scope user --only "lite-*"
 ```
 
 Until it is on npm, run it from a clone:
 
 ```bash
-git clone https://github.com/RaananW/BabylonSkills && cd BabylonSkills
-pnpm install && pnpm --filter babylon-skills build
+git clone https://github.com/RaananW/Web3DSkills && cd Web3DSkills
+pnpm install && pnpm --filter web3d-skills build
 node packages/cli/dist/main.js install --dir /path/to/your/project
 ```
 
@@ -74,12 +81,12 @@ Or install by hand:
 
 | Tool | Install as a plugin or extension | Or copy skill folders to |
 |---|---|---|
-| GitHub Copilot CLI | `copilot plugin install RaananW/BabylonSkills` | `.github/skills/` (project) or `~/.copilot/skills/` (user) |
+| GitHub Copilot CLI | `copilot plugin install RaananW/Web3DSkills` | `.github/skills/` (project) or `~/.copilot/skills/` (user) |
 | GitHub Copilot in VS Code | Agent plugin from this repository | `.github/skills/` |
-| Claude Code | `/plugin marketplace add RaananW/BabylonSkills`, then `/plugin install babylon-skills@babylon-skills` | `.claude/skills/` or `~/.claude/skills/` |
+| Claude Code | `/plugin marketplace add RaananW/Web3DSkills`, then `/plugin install web3d-skills@web3d-skills` | `.claude/skills/` or `~/.claude/skills/` |
 | OpenAI Codex | — | `.agents/skills/` or `~/.agents/skills/` |
 | Cursor | — | `.agents/skills/` or `.cursor/skills/` |
-| Gemini CLI | `gemini extensions install https://github.com/RaananW/BabylonSkills` | `.agents/skills/` or `.gemini/skills/` |
+| Gemini CLI | `gemini extensions install https://github.com/RaananW/Web3DSkills` | `.agents/skills/` or `.gemini/skills/` |
 | Chat assistants without skills | Attach or fetch [`llms-full.txt`](llms-full.txt) (all skills) or [`llms.txt`](llms.txt) (index) | — |
 
 ### MCP server (optional)
@@ -95,7 +102,7 @@ prompts (start a Lite scene, port from Babylon.js or three.js, write a WGSL mate
 matching skills. Until it is published, run it from a clone:
 
 ```json
-{ "mcpServers": { "babylon-skills": { "command": "<clone>/node_modules/.bin/tsx", "args": ["<clone>/packages/mcp/src/main.ts", "--project", "<your project>"] } } }
+{ "mcpServers": { "web3d-skills": { "command": "<clone>/node_modules/.bin/tsx", "args": ["<clone>/packages/mcp/src/main.ts", "--project", "<your project>"] } } }
 ```
 
 The plugin manifests register the server only after it is published (`"mcpPublished": true` in

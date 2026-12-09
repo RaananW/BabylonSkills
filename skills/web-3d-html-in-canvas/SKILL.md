@@ -1,0 +1,284 @@
+---
+name: web-3d-html-in-canvas
+description: Render live, CSS-styled HTML and DOM elements directly onto 3D surfaces and WebGPU textures using the WICG HTML-in-Canvas API (`content="drawable"`, `paint` events, `drawElementImageToTexture`), Babylon Lite's `createHtmlTexture`, `@underglass/html-in-canvas-polyfill`, and safe SVG/Babylon.js fallbacks. Use when putting real HTML dashboards, typography, forms, SVG, or rich UI panels onto 3D screens, monitors, cards, or curved meshes in a web 3D scene, or when deciding between HTML-in-Canvas textures, Underglass GPU-presented UIs, and plain DOM overlays.
+license: Apache-2.0
+metadata:
+  engine: both
+  babylon-lite: ">=1.44.0 <1.45.0"
+  babylonjs: ">=9.39.0 <9.40.0"
+  last-verified: "2026-12-09"
+---
+
+# HTML-in-Canvas: Live HTML on 3D Surfaces
+
+The **WICG HTML-in-Canvas** standard lets the browser rasterize real, CSS-styled DOM subtrees
+directly into a WebGPU texture—preserving Flexbox, Grid, complex typography, international text
+shaping, SVG, and CSS variables without hand-drawing text on a 2D `<canvas>`.
+
+Use Babylon Lite (`@babylonjs/lite`) by default for WebGPU apps (`createHtmlTexture`). Fall back
+to Babylon.js (`@babylonjs/core` + `@babylonjs/gui`) when WebGL2 support is required.
+
+## 1. Choose the right HTML + GPU technique
+
+| Goal | Best tool | Why |
+|---|---|---|
+| Live HTML dashboard, display screen, sign, or card **on a 3D mesh** (perspective, curved, lit, bloomed, or shader-distorted) | **This skill (`createHtmlTexture`)** | Rasterizes any HTML subtree directly into a standard `Texture2D` usable in PBR, Standard, or WGSL shader materials. |
+| Full interactive web app UI (buttons, inputs, focus, native hit-testing, 3D tilt, WGSL effects) **presented on GPU with automatic DOM fallback** | **`web-3d-underglass-ui` (`@underglass/*`)** | Keeps one live React/Vue/DOM tree with native hit-testing, focus, forms, accessibility, and contrast-guarded materials. |
+| Flat 2D HUD, menus, or pinned screen-space tooltips over a 3D viewport | **HTML/CSS overlay** (`lite-ui-and-overlays`) | Zero GPU texture upload cost, crisp native text, and instant accessibility. |
+| In-world 3D UI that must work on **WebGL2 / older Safari** without HTML-in-Canvas | **Babylon.js `AdvancedDynamicTexture.CreateForMesh`** (Section 6) | Pure 2D canvas-backed mesh texture with built-in pointer picking on both WebGL2 and WebGPU. |
+
+## 2. How HTML-in-Canvas works (and how Lite wraps it)
+
+At the browser level (unflagged in Chrome/Edge 157+), HTML-in-Canvas works in four steps:
+
+1. Mark the `<canvas>` with `content="drawable"` so the browser lays out its child elements without
+   painting them on top of the page.
+2. Put a `drawable` attribute on each top-level child element to capture.
+3. Listen for the canvas `paint` event (`ev.changedElements`).
+4. Inside the `paint` listener, call `device.queue.drawElementImageToTexture(...)` to copy the
+   element directly into a `GPUTexture`.
+
+You do **not** wire those raw WebGPU calls by hand. In Babylon Lite, `createHtmlTexture` manages
+the entire lifecycle:
+
+- Sets `canvas.content = "drawable"` (and legacy `canvas.layoutSubtree` on older Chromium builds).
+- Marks the element `drawable` and `inert = true`, and moves it inside the engine's `<canvas>`
+  (remembering its original parent/sibling so `disposeHtmlTexture` restores it cleanly).
+- Subscribes to `paint` events and uploads the element via `drawElementImageToTexture` (with an
+  automatic GPU V-flip when `invertY: true`, the default).
+- When the browser lacks native HTML-in-Canvas, automatically falls back to an SVG
+  `<foreignObject>` snapshot (`useSvgFallback: true` by default) so the 3D surface still renders.
+
+## 3. Put a live HTML panel on a 3D mesh (Babylon Lite)
+
+Pass the `HtmlTexture2D` to `baseColorTexture` and/or `emissiveTexture` on a PBR material, await
+`whenHtmlTextureReady`, and update the DOM whenever data changes.
+
+```ts
+import {
+    AcesToneMapping,
+    addToScene,
+    createArcRotateCamera,
+    createDirectionalLight,
+    createEngine,
+    createHtmlTexture,
+    createPbrMaterial,
+    createPlane,
+    createSceneContext,
+    disposeEngine,
+    disposeHtmlTexture,
+    disposeScene,
+    isHtmlInCanvasSupported,
+    loadProceduralSkyEnvironment,
+    registerScene,
+    requestHtmlTextureUpdate,
+    setPbrEmissive,
+    startEngine,
+    stopEngine,
+    whenHtmlTextureReady,
+} from "@babylonjs/lite";
+
+export async function mountHtmlScreen(canvas: HTMLCanvasElement, panelEl: HTMLElement) {
+    const engine = await createEngine(canvas);
+    const scene = createSceneContext(engine);
+    scene.imageProcessing = {
+        exposure: 1.0,
+        contrast: 1.05,
+        toneMappingEnabled: true,
+        toneMapping: AcesToneMapping,
+    };
+
+    const camera = createArcRotateCamera(-Math.PI / 2, Math.PI / 2.2, 3.2, { x: 0, y: 0, z: 0 });
+    const key = createDirectionalLight([-0.4, -0.8, 0.5], 2.0);
+    await loadProceduralSkyEnvironment(scene, {
+        sunDirection: [0.4, 0.8, -0.5],
+        luminance: 0.9,
+        turbidity: 4.0,
+        rayleigh: 1.8,
+        mieCoefficient: 0.005,
+        mieDirectionalG: 0.8,
+    });
+
+    // Explicit width/height ensures crisp texels even before layout settles.
+    const htmlTex = createHtmlTexture(engine, panelEl, {
+        width: 768,
+        height: 480,
+        autoUpdate: true,
+        useSvgFallback: true,
+    });
+
+    const screenMat = createPbrMaterial({
+        baseColorFactor: [0.08, 0.1, 0.14, 1],
+        baseColorTexture: htmlTex,
+        emissiveTexture: htmlTex,
+        roughnessFactor: 0.28,
+        metallicFactor: 0.05,
+    });
+    setPbrEmissive(screenMat, [0.95, 0.95, 0.95]);
+
+    const screen = createPlane(engine, { width: 2.4, height: 1.5 });
+    screen.material = screenMat;
+
+    addToScene(scene, camera);
+    addToScene(scene, key);
+    addToScene(scene, screen);
+    await registerScene(scene);
+    await whenHtmlTextureReady(htmlTex);
+    startEngine(engine);
+
+    const native = isHtmlInCanvasSupported(engine);
+
+    function setReadout(text: string): void {
+        const valueEl = panelEl.querySelector("[data-readout]");
+        if (valueEl) valueEl.textContent = text;
+        // Native autoUpdate re-paints automatically; call requestHtmlTextureUpdate so
+        // manual mode and the SVG fallback also refresh promptly.
+        if (!native) requestHtmlTextureUpdate(engine, htmlTex);
+    }
+
+    function dispose(): void {
+        stopEngine(engine);
+        disposeHtmlTexture(htmlTex);
+        disposeScene(scene);
+        disposeEngine(engine);
+    }
+
+    return { native, setReadout, dispose };
+}
+```
+
+### Key options on `createHtmlTexture`
+
+- `width`, `height`: texture dimensions in texels (defaults to `element.offsetWidth || 256` and
+  `element.offsetHeight || 256`). Always set explicit sizes when passing a detached or newly
+  created element, and match the mesh's aspect ratio (`width / height`) so text is never stretched.
+- `autoUpdate` (default `true`): on the native path, listens for `paint` events and re-uploads
+  whenever the browser repaints the hosted element. Set `autoUpdate: false` for static signs or
+  cards you refresh only on demand with `requestHtmlTextureUpdate(engine, tex)`.
+- `invertY` (default `true`): keeps HTML text upright under Babylon Lite's Y-up UV convention.
+  Only set `false` if your custom WGSL shader expects top-row-first UVs.
+- `useSvgFallback` (default `true`): renders a static SVG `<foreignObject>` snapshot when the
+  browser lacks native HTML-in-Canvas. Set `false` if you want to fail fast and show a plain DOM
+  fallback instead.
+- `srgb` (default `true`): keep `true` for UI color accuracy; Lite samples sRGB textures linearly
+  for physically based lighting and tone mapping.
+
+## 4. Polyfill support for older Chrome/Edge
+
+For live, continuously updated HTML textures on Chromium browsers that have WebGPU and
+`Element.moveBefore` but do not yet expose native HTML-in-Canvas, install
+`@underglass/html-in-canvas-polyfill` **before** calling `createHtmlTexture`:
+
+```ts
+import { getStatus, hasNativeSupport, install, uninstall } from "@underglass/html-in-canvas-polyfill";
+
+export function ensureHtmlInCanvas(): { native: boolean; polyfilled: boolean; cleanup: () => void } {
+    if (hasNativeSupport()) {
+        return { native: true, polyfilled: false, cleanup: () => {} };
+    }
+    const status = install();
+    const current = getStatus();
+    return {
+        native: status.native,
+        polyfilled: current.polyfilled,
+        cleanup: () => {
+            if (current.polyfilled) uninstall();
+        },
+    };
+}
+```
+
+- `install()` is a no-op when native HTML-in-Canvas is already available, so calling it lazily
+  never overrides the browser's native path.
+- The polyfill requires WebGPU and `Element.moveBefore` (older Chrome/Edge). Browsers without
+  `moveBefore` (such as Safari) do not activate the polyfill; `createHtmlTexture` then uses its
+  built-in SVG fallback or you can branch on `isHtmlInCanvasSupported(engine)`.
+- On the polyfill path, prefer compact, flat DOM subtrees and call `requestHtmlTextureUpdate`
+  only when visible state changes, because CSS snapshot capture is more expensive than native
+  compositor rasterization.
+
+## 5. Spec limits, styling rules, and accessibility
+
+### Read-back-allowed rendering (native spec & security)
+
+Because a GPU texture can be sampled by shaders, the WICG HTML-in-Canvas specification restricts
+capture to **read-back-allowed rendering** to prevent cross-origin leaks:
+
+- **Omitted from capture:** cross-origin `<img>`, `<iframe>`, cross-origin CSS `url()` assets,
+  tainted `<canvas>` elements, system colors/themes, `:visited` link styling, spellcheck squiggles,
+  autofill previews, subpixel antialiasing, video controls/captions, and OS IME popups.
+- **Keep assets same-origin or CORS-enabled:** bundle UI icons as inline `<svg>`, data URIs, or
+  same-origin images with `crossOrigin = "anonymous"`.
+- **SVG fallback styling rule:** when relying on `useSvgFallback: true`, put critical layout and
+  visual styles inline on the panel (or inside a `<style>` element inside the captured subtree).
+  External `<link>` stylesheets and cross-origin images are not serialized by `<foreignObject>`.
+
+### Accessibility and interaction
+
+- `createHtmlTexture` marks the hosted element `inert = true` by default because a texture mapped
+  onto an arbitrary 3D mesh does not automatically project browser hit-testing onto the 3D surface.
+- If the panel conveys important information to users, mirror key state into an accessible DOM
+  summary (or a Babylon Lite `createSceneHtmlTwin` region; see `lite-ui-and-overlays`).
+- If you need **live, clickable, focusable HTML controls** presented through WebGPU with exact
+  native hit-testing and full keyboard/screen-reader accessibility, do not build your own raycast
+  DOM forwarder—use **Underglass** (`web-3d-underglass-ui`).
+
+## 6. WebGL2 / Babylon.js fallback
+
+When an app must support browsers without WebGPU (or cannot rely on HTML-in-Canvas / SVG
+`foreignObject` serialization), use `@babylonjs/gui`'s `AdvancedDynamicTexture.CreateForMesh` in
+Babylon.js (`@babylonjs/core`):
+
+```ts engine="babylonjs"
+import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder";
+import type { Scene } from "@babylonjs/core/scene";
+import { AdvancedDynamicTexture } from "@babylonjs/gui/2D/advancedDynamicTexture";
+import { TextBlock } from "@babylonjs/gui/2D/controls/textBlock";
+
+export function createFallbackScreen(scene: Scene, headline: string) {
+    const plane = MeshBuilder.CreatePlane("screen", { width: 2.4, height: 1.5 }, scene);
+    const adt = AdvancedDynamicTexture.CreateForMesh(plane, 768, 480, true);
+    adt.background = "#0f172a";
+
+    const label = new TextBlock("headline", headline);
+    label.color = "#f8fafc";
+    label.fontSize = 44;
+    adt.addControl(label);
+
+    return { plane, adt, label };
+}
+```
+
+## 7. Pitfalls to avoid
+
+- **Calling `updateHtmlTexture` in `requestAnimationFrame`.** On the native HTML-in-Canvas path,
+  `drawElementImageToTexture` is only valid inside a canvas `paint` event. Application code must
+  call `requestHtmlTextureUpdate(engine, tex)` (which schedules `canvas.requestPaint()`), not
+  `updateHtmlTexture` directly.
+- **Sharing one DOM element across two canvases.** `createHtmlTexture` throws error `#1005` if an
+  element is already hosted by a different `<canvas>`. Clone the markup or create a separate
+  element per canvas.
+- **Passing an `OffscreenCanvas` engine.** `createHtmlTexture` requires a DOM `<canvas>` and throws
+  `#1004` on an `OffscreenCanvas`.
+- **Nested `drawable` descendants.** Per the HTML-in-Canvas spec, a `drawable` descendant inside
+  another `drawable` element is skipped when drawing the ancestor. Keep each captured panel flat.
+- **Forgetting `disposeHtmlTexture`.** Disposing only the scene leaves the element inside the
+  canvas with `inert = true` and `drawable` set. Call `disposeHtmlTexture(tex)` during teardown to
+  restore the element to its original DOM position and attributes.
+- **Aspect-ratio mismatch.** If the texture is `768×480` (16:10) and the 3D plane is `1×1`, text
+  will look squashed. Match `plane.width / plane.height` to `tex.width / tex.height`.
+
+## 8. Runnable example
+
+See `assets/index.html` and `assets/main.ts` for a complete WebGPU studio kiosk displaying a live
+CSS-styled HTML telemetry panel on an angled 3D screen with procedural sky lighting, shadows, and
+live updates.
+
+## 9. Where to go next
+
+- `web-3d-underglass-ui`: full interactive React/Vue/DOM apps presented through WebGPU with native
+  focus, hit-testing, 3D tilt, WGSL effects, and contrast-protected materials.
+- `lite-ui-and-overlays`: HTML/CSS HUD overlays, 3D vector text, sprites, gizmos, and screen-reader
+  HTML twins.
+- `web-3d-visual-polish`: IBL lighting, tone mapping, shadows, and material contrast for 3D scenes.
+- `babylonjs-gui`: `@babylonjs/gui` fullscreen and mesh-projected UI for Babylon.js apps.

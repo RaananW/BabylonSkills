@@ -26,6 +26,7 @@ import {
     diffApiIndexes,
     evaluateProbes,
     listSkillFiles,
+    loadProjectConfig,
     loadSkills,
     readInstalledVersion,
     referencedSymbols,
@@ -76,7 +77,8 @@ const specs = bumped.flatMap((e) => [e.pkg, ...(COMPANIONS[e.key] ?? []).filter(
 execFileSync("pnpm", ["add", "-Dw", "--save-exact", ...specs], { cwd: repoRoot, stdio: "inherit" });
 // The MCP server ships the pinned Lite as its fallback when a project has none.
 const liteSpec = specs.find((s) => s.startsWith("@babylonjs/lite@"));
-if (liteSpec) execFileSync("pnpm", ["--filter", "babylon-skills-mcp", "add", "--save-exact", liteSpec], { cwd: repoRoot, stdio: "inherit" });
+const mcpPkgName = loadProjectConfig(repoRoot).packages.mcp;
+if (liteSpec) execFileSync("pnpm", ["--filter", mcpPkgName, "add", "--save-exact", liteSpec], { cwd: repoRoot, stdio: "inherit" });
 const newLite = buildApiIndex(liteDir);
 const liteDiff = diffApiIndexes(oldLite, newLite);
 const liteChangelog = changelogEntries(readFileSync(join(liteDir, "CHANGELOG.md"), "utf8"), oldLite.version, newLite.version);

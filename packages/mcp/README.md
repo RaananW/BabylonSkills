@@ -1,4 +1,4 @@
-# babylon-skills-mcp
+# web3d-skills-mcp
 
 An MCP server for writing GPU and 3D web code with **Babylon Lite** (`@babylonjs/lite`, preferred) or
 **Babylon.js** (`@babylonjs/core`). It answers from the `@babylonjs/lite` version installed in your
@@ -89,19 +89,19 @@ answer.
 Once published:
 
 ```json
-{ "mcpServers": { "babylon-skills": { "command": "npx", "args": ["-y", "babylon-skills-mcp"] } } }
+{ "mcpServers": { "web3d-skills": { "command": "npx", "args": ["-y", "web3d-skills-mcp"] } } }
 ```
 
 From a clone of the repository (no build needed):
 
 ```json
-{ "mcpServers": { "babylon-skills": { "command": "<clone>/node_modules/.bin/tsx", "args": ["<clone>/packages/mcp/src/main.ts", "--project", "<your project>"] } } }
+{ "mcpServers": { "web3d-skills": { "command": "<clone>/node_modules/.bin/tsx", "args": ["<clone>/packages/mcp/src/main.ts", "--project", "<your project>"] } } }
 ```
 
 Or build it and run the output with plain Node.js 20+:
 
 ```bash
-pnpm --filter babylon-skills-mcp build   # bundles src/ to dist/ and copies skills/ and config/ into it
+pnpm --filter web3d-skills-mcp build   # bundles src/ to dist/ and copies skills/ and config/ into it
 node packages/mcp/dist/main.js --project <your project>
 ```
 

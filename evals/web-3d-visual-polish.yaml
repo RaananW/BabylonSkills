@@ -1,0 +1,36 @@
+skill: web-3d-visual-polish
+cases:
+  - id: procedural-sky-and-tone-mapping
+    prompt: Set up a procedural outdoor sky environment with a matching directional sun light, PCF shadows, and ACES tone mapping before scene registration in Babylon Lite.
+    expect:
+      engine: lite
+      uses:
+        - loadProceduralSkyEnvironment
+        - computeProceduralSkySunColor
+        - AcesToneMapping
+        - createPcfDirectionalShadowGenerator
+        - registerSceneWithShadowSupport
+  - id: volumetric-fog-with-dust-motes
+    prompt: Add sunlit volumetric fog with far-field haze and lit floating dust motes to a Babylon Lite scene, and return a cleanup function that disposes the fog.
+    expect:
+      engine: lite
+      uses:
+        - enableVolumetricFog
+        - enableVolumetricFogFarField
+        - createVolumetricFogDustTask
+        - disposeVolumetricFog
+  - id: zero-copy-video-screen-material
+    prompt: Create a zero-copy WebGPU video screen ShaderMaterial in Babylon Lite from an HTMLVideoElement using externalTextures and WGSL textureSampleBaseClampToEdge.
+    expect:
+      engine: lite
+      uses:
+        - createExternalTexture
+        - createShaderMaterial
+        - setShaderExternalTexture
+  - id: babylonjs-neutral-tone-mapping-and-ssr
+    prompt: Configure color-accurate KHR PBR Neutral tone mapping and screen-space reflections (SSRRenderingPipeline) on a Babylon.js scene.
+    expect:
+      engine: babylonjs
+      uses:
+        - ImageProcessingConfiguration
+        - SSRRenderingPipeline

@@ -1,5 +1,5 @@
 /**
- * Build the package and drive dist/main.js with plain node over stdio, as `npx babylon-skills-mcp` would.
+ * Build the package and drive dist/main.js with plain node over stdio, as `npx web3d-skills-mcp` would.
  * This also proves nothing but protocol messages reaches stdout (the WGSL compiler is native code).
  */
 import { execFileSync } from "node:child_process";

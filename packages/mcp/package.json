@@ -1,12 +1,13 @@
 {
-  "name": "babylon-skills-mcp",
+  "name": "web3d-skills-mcp",
   "version": "0.1.0",
   "private": true,
-  "description": "MCP server for Babylon Skills: version-accurate Babylon Lite API lookup, TypeScript and WGSL validation, skills as resources and workflow prompts.",
+  "description": "MCP server for Web3D Skills: version-accurate Babylon Lite API lookup, TypeScript and WGSL validation, skills as resources and workflow prompts.",
   "type": "module",
   "license": "Apache-2.0",
   "keywords": [
     "mcp",
+    "web3d",
     "babylonjs",
     "babylon-lite",
     "webgpu",
@@ -16,7 +17,7 @@
     "node": ">=20"
   },
   "bin": {
-    "babylon-skills-mcp": "./dist/main.js"
+    "web3d-skills-mcp": "./dist/main.js"
   },
   "exports": {
     ".": "./dist/server.js"

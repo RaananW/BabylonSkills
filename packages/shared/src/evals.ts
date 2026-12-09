@@ -62,9 +62,9 @@ export function expectedSymbols(expect: EvalExpect): string[] {
 }
 
 const CODE_LANGS = new Set(["ts", "typescript", "tsx", "js", "javascript", "mjs"]);
-const IMPORTS_ENGINE = /from\s*["']@babylonjs\//;
+const IMPORTS_ENGINE = /from\s*["'](?:@babylonjs\/|@underglass\/)/;
 
-/** Code blocks from an answer that import a Babylon package; those are the ones graded. */
+/** Code blocks from an answer that import a Babylon or Underglass package; those are the ones graded. */
 export function answerCode(answer: string): string[] {
     return extractCodeBlocks(answer)
         .filter((b) => CODE_LANGS.has(b.lang) && IMPORTS_ENGINE.test(b.code))
@@ -93,9 +93,11 @@ export function gradeAnswer(answer: string, expect: EvalExpect, typecheck: Typec
     const checks: EvalCheck[] = [];
     const wordIn = (symbol: string): boolean => new RegExp(`\\b${symbol.replace(/\$/g, "\\$")}\\b`).test(code);
 
-    checks.push({ name: "has-code", pass: blocks.length > 0, detail: blocks.length ? undefined : "no code block imports a @babylonjs package" });
-    const right = expect.engine === "lite" ? /from\s*["']@babylonjs\/lite["']/ : /from\s*["']@babylonjs\/core(?:\/[^"']*)?["']/;
-    checks.push({ name: "engine", pass: right.test(code), detail: right.test(code) ? undefined : `expected imports from ${expect.engine === "lite" ? "@babylonjs/lite" : "@babylonjs/core"}` });
+    checks.push({ name: "has-code", pass: blocks.length > 0, detail: blocks.length ? undefined : "no code block imports a @babylonjs or @underglass package" });
+    const right = expect.engine === "lite"
+        ? /from\s*["'](?:@babylonjs\/lite|@underglass\/(?:core|react|vue|ui|html-in-canvas-polyfill)(?:\/[^"']*)?)["']/
+        : /from\s*["']@babylonjs\/core(?:\/[^"']*)?["']/;
+    checks.push({ name: "engine", pass: right.test(code), detail: right.test(code) ? undefined : `expected imports from ${expect.engine === "lite" ? "@babylonjs/lite or @underglass/*" : "@babylonjs/core"}` });
 
     const hits = blocks.flatMap((b) => findForbidden(b, expect.engine));
     checks.push({ name: "no-forbidden-apis", pass: hits.length === 0, detail: hits.map((h) => h.rule.id).join(", ") || undefined });

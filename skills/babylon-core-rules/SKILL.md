@@ -85,6 +85,11 @@ Lite apps always follow create → add → register → start:
 ## 6. Where to go next
 
 - `choose-babylon-engine`: decide between Lite and Babylon.js for a feature list.
+- `web-3d-app-integration`, `web-3d-controls-and-cameras`, `web-3d-visual-polish`,
+  `web-3d-large-worlds-and-crowds`, `web-3d-html-in-canvas`, `web-3d-underglass-ui`:
+  engine-agnostic web 3D experience skills covering framework embedding, responsive controls and
+  camera feel, look-dev and atmosphere, large worlds/crowds, HTML-in-Canvas UI on 3D surfaces,
+  and GPU-presented DOM/React interfaces with Underglass.
 - `lite-getting-started`: first Lite scene, project setup, render loop and teardown.
 - `lite-api-reference`: exact Lite signatures.
 - `lite-debugging` and `lite-testing`: error codes, Inspector Lite, and CI/screenshot tests.

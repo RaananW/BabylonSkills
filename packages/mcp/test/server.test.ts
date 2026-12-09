@@ -61,7 +61,7 @@ const FRAGMENT = `struct VertexOutput {
 const MATERIAL = { vertexSource: VERTEX, fragmentSource: FRAGMENT, attributes: ["position", "normal"], uniforms: ["worldViewProjection", { name: "time", type: "f32" }] };
 const EFFECT = "@fragment fn effectFragment(input: EffectVertexOutput) -> @location(0) vec4f { return vec4f(input.uv, 0.0, 1.0); }";
 
-describe("babylon-skills MCP server", () => {
+describe("web3d-skills MCP server", () => {
     it("reports its package version", () => {
         expect(client.getServerVersion()?.version).toBe(serverVersion);
     });

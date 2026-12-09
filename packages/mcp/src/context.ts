@@ -19,7 +19,7 @@ export const serverVersion = (JSON.parse(readFileSync(join(findUp(moduleDir, (di
 function findUp(from: string, match: (dir: string) => boolean): string {
     for (let dir = from; ; dir = dirname(dir)) {
         if (match(dir)) return dir;
-        if (dirname(dir) === dir) throw new Error(`babylon-skills-mcp: no skills/ and config/feature-probes.json above ${from}. Reinstall the package.`);
+        if (dirname(dir) === dir) throw new Error(`web3d-skills-mcp: no skills/ and config/feature-probes.json above ${from}. Reinstall the package.`);
     }
 }
 
@@ -99,7 +99,7 @@ export class ProjectContext {
     /** Directory under which snippets are written, so module resolution finds the same engine copy. */
     snippetCacheDir(): string {
         const base = this.lite.origin === "project" ? this.projectRoot : bundleRoot;
-        return join(base, "node_modules", ".cache", "babylon-skills-mcp");
+        return join(base, "node_modules", ".cache", "web3d-skills-mcp");
     }
 }
 

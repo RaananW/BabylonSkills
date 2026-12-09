@@ -10,6 +10,15 @@ describe("eval grading", () => {
         expect(grade).toMatchObject({ pass: true, score: 1 });
     });
 
+    it("accepts Underglass packages for Lite eval cases", () => {
+        const grade = gradeAnswer(
+            answer('import { createCanvasHosts, mountApplicationModule } from "@underglass/core";\ncreateCanvasHosts;\nmountApplicationModule;'),
+            { engine: "lite", uses: ["createCanvasHosts", "mountApplicationModule"] },
+            noErrors,
+        );
+        expect(grade).toMatchObject({ pass: true, score: 1 });
+    });
+
     it("fails wrong engine, forbidden idioms, type errors and missing APIs", () => {
         const grade = gradeAnswer(
             answer('import { Scene } from "@babylonjs/core/scene";\nconst s = new Scene(engine);'),

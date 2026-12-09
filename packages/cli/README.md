@@ -1,6 +1,6 @@
-# babylon-skills CLI
+# web3d-skills CLI
 
-Installs the Babylon Agent Skills into the folders your coding agent reads skills from. The package ships
+Installs the Web3D Agent Skills into the folders your coding agent reads skills from. The package ships
 a copy of [`skills/`](../../skills/), so it works offline and needs only Node.js 20 or later. It has no
 runtime dependencies.
 
@@ -9,12 +9,12 @@ runtime dependencies.
 > run it from a clone (see [Develop](#develop)).
 
 ```bash
-npx babylon-skills install                       # every skill, for every supported tool, in this project
-npx babylon-skills install --target copilot      # .github/skills only
-npx babylon-skills install --scope user --only "lite-*"
-npx babylon-skills list
-npx babylon-skills update
-npx babylon-skills uninstall
+npx web3d-skills install                       # every skill, for every supported tool, in this project
+npx web3d-skills install --target copilot      # .github/skills only
+npx web3d-skills install --scope user --only "lite-*"
+npx web3d-skills list
+npx web3d-skills update
+npx web3d-skills uninstall
 ```
 
 ## Commands
@@ -63,7 +63,7 @@ and `--target copilot` alone writes `.github/skills`. The table above is in
 
 ## Your changes are safe
 
-Each skill folder the CLI writes to gets a `.babylon-skills-manifest.json` that records the SHA-256 of every
+Each skill folder the CLI writes to gets a `.web3d-skills-manifest.json` that records the SHA-256 of every
 file it installed. Before writing or deleting a file, the CLI compares the file on disk with the manifest:
 
 - A file you edited, or a file the CLI didn't install, is never overwritten or deleted without `--force`.
@@ -90,7 +90,7 @@ is unless you pass `--force` (JSON files only). Files with comments must be edit
 ## Develop
 
 ```bash
-pnpm --filter babylon-skills build                   # copies skills/ into bundle/, compiles src/ to dist/
+pnpm --filter web3d-skills build                   # copies skills/ into bundle/, compiles src/ to dist/
 node packages/cli/dist/main.js install --dir ../my-app
 ```
 

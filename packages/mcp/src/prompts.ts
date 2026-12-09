@@ -17,7 +17,7 @@ interface PromptDef {
 }
 
 const TOOLS_NOTE =
-    "Use the babylon-skills MCP tools while you work: search_babylon_lite_api and get_babylon_lite_api for exact Lite names and options, validate_wgsl for every WGSL shader, and validate_babylon_code on every code block before you present it. Fix everything they report.";
+    "Use the web3d-skills MCP tools while you work: search_babylon_lite_api and get_babylon_lite_api for exact Lite names and options, validate_wgsl for every WGSL shader, and validate_babylon_code on every code block before you present it. Fix everything they report.";
 
 export const PROMPTS: PromptDef[] = [
     {

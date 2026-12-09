@@ -1,21 +1,21 @@
 {
     "$comment": "Single source for names, owner and URLs. Package names are provisional until published to npm; change them here and run `pnpm build:adapters`.",
-    "displayName": "Babylon Skills",
-    "pluginName": "babylon-skills",
-    "marketplaceName": "babylon-skills",
+    "displayName": "Web3D Skills",
+    "pluginName": "web3d-skills",
+    "marketplaceName": "web3d-skills",
     "version": "0.1.0",
-    "description": "Agent Skills for GPU and 3D work on the web with Babylon Lite (first) and Babylon.js.",
-    "keywords": ["babylonjs", "babylon-lite", "webgpu", "wgsl", "3d", "gpu", "agent-skills"],
+    "description": "Agent Skills for 3D, WebGPU, HTML-in-Canvas and GPU-presented web experiences, powered by Babylon Lite, Babylon.js and Underglass.",
+    "keywords": ["web3d", "3d", "webgpu", "wgsl", "gpu", "babylonjs", "babylon-lite", "underglass", "html-in-canvas", "agent-skills"],
     "license": "Apache-2.0",
     "owner": {
         "name": "Raanan Weber",
         "url": "https://github.com/RaananW"
     },
-    "repository": "https://github.com/RaananW/BabylonSkills",
-    "homepage": "https://github.com/RaananW/BabylonSkills",
+    "repository": "https://github.com/RaananW/Web3DSkills",
+    "homepage": "https://github.com/RaananW/Web3DSkills",
     "packages": {
-        "cli": "babylon-skills",
-        "mcp": "babylon-skills-mcp"
+        "cli": "web3d-skills",
+        "mcp": "web3d-skills-mcp"
     },
     "mcpPublished": false
 }

@@ -1,0 +1,26 @@
+skill: web-3d-controls-and-cameras
+cases:
+  - id: bounded-orbit-with-hotspots
+    prompt: >
+      Build a TypeScript 3D product viewer orbit camera that prevents users from clipping below the
+      floor or zooming inside the model, supports arrow-key orbiting, and exposes a function to
+      smoothly fly the camera to a hotspot that yields immediately if the user grabs the canvas.
+    expect:
+      engine: lite
+      uses: [createArcRotateCamera, attachControl, setCameraLimits, enableArcRotateKeyboardControls, interpolateArcRotateCamera]
+  - id: keyboard-pointer-gamepad-input
+    prompt: >
+      Write a TypeScript input controller for a 3D web game that reads physical WASD keys, mouse
+      look deltas reset each frame, and a standard gamepad's left/right sticks with a deadzone,
+      returning a cleanup function.
+    expect:
+      engine: lite
+      uses: [createKeyboardInput, createPointerInput, isKeyboardKeyDown, readGamepad, resetPointerInput, disposeKeyboardInput, disposePointerInput]
+  - id: world-to-screen-callout
+    prompt: >
+      How do I project a 3D world position on a model into canvas-relative CSS pixel coordinates
+      every frame without allocations so I can position an HTML tooltip and hide it when behind
+      the camera? TypeScript.
+    expect:
+      engine: lite
+      uses: [projectWorldToScreenToRef, getViewMatrix, getViewProjectionMatrix, resolveCameraViewport]

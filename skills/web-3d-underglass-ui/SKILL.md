@@ -1,0 +1,363 @@
+---
+name: web-3d-underglass-ui
+description: Build GPU-presented interactive web UIs with Underglass (`@underglass/react`, `@underglass/vue`, `@underglass/core`, `@underglass/ui`, `@underglass/html-in-canvas-polyfill`) on top of WebGPU and HTML-in-Canvas (powered by Babylon Lite). Keeps one live DOM/React/Vue tree with native focus, inputs, forms, selection, accessibility, and automatic plain-DOM fallback while adding GPU motion, 3D perspective tilt, WGSL shader effects, and contrast-protected Strata 3D UI materials. Use when building shader-driven or 3D-tilted interactive web UIs, GPU-accelerated React/Vue apps, or custom WGSL effects over real HTML controls.
+license: Apache-2.0
+metadata:
+  engine: both
+  babylon-lite: ">=1.44.0 <1.45.0"
+  babylonjs: ">=9.39.0 <9.40.0"
+  last-verified: "2026-12-09"
+---
+
+# GPU-Presented Web UI with Underglass
+
+**Underglass** presents your real React, Vue, or plain-DOM interface through a WebGPU canvas
+powered by `@babylonjs/lite` and the WICG **HTML-in-Canvas** API. There is no second UI tree and
+no cloned controls: native focus, typing, forms, text selection, scrollbars, and screen-reader
+semantics stay on your original elements, while the GPU handles composition, motion, 3D tilt,
+WGSL shader effects, and physical surface lighting.
+
+## 1. When to use Underglass vs other 3D UI approaches
+
+| Need | Best skill |
+|---|---|
+| Interactive web UI (buttons, forms, cards, dialogs) presented through WebGPU with 3D tilt, WGSL shaders, and automatic DOM fallback | **This skill (`web-3d-underglass-ui`)** |
+| Live HTML rendered onto an arbitrary **3D mesh** (a monitor, billboard, or curved screen inside a 3D world) | **`web-3d-html-in-canvas`** (`createHtmlTexture`) |
+| Plain HTML/CSS HUD floating over a 3D scene | **`lite-ui-and-overlays`** |
+| In-world 3D UI that must run on **WebGL2 / non-WebGPU browsers** | **`babylonjs-gui`** (`AdvancedDynamicTexture`) |
+
+## 2. The Underglass contract
+
+1. **One real control tree.** Never mirror state into a fake canvas widget. Your React/Vue/DOM
+   elements remain the single source of truth for events, focus, validation, and accessibility.
+2. **Starts in plain DOM; opt into GPU explicitly.** Mounting renders ordinary HTML immediately.
+   Calling `await controller.enable({ whenVisible: true })` runs a functional admission check
+   (capturing and testing a real click on the visible stage) and resolves to
+   `{ mode: "gpu" | "dom", reason }`.
+3. **Never throws for missing support.** If WebGPU or HTML-in-Canvas is unavailable—or if a rule
+   is violated at runtime—Underglass stays in or returns cleanly to plain DOM and reports the
+   exact `reason`.
+4. **Always pair `dispose()`.** Call `await controller.dispose()` then `hosts.remove()` on
+   teardown.
+
+## 3. Install and pick your package
+
+- **React 18.3+ / 19:** `@underglass/react` (re-exports host helpers, `defineEffect`, and core types)
+- **Vue 3.5+:** `@underglass/vue`
+- **Plain DOM / custom framework:** `@underglass/core`
+- **Strata 3D design-language components:** `@underglass/ui` (57 tactile 3D components on top of
+  `@underglass/react` with `relief`, `objects`, and `instrument` materials)
+- **Optional polyfill for older Chrome/Edge:** `@underglass/html-in-canvas-polyfill`
+
+## 4. Mount an interactive app
+
+Create the adapter-owned hosts (`outputCanvas`, `ordinaryHost`, `overlayHost`) inside a sized
+stage element **outside every framework root** using `createCanvasHosts(stage)`.
+
+### React (`@underglass/react`)
+
+```tsx
+import {
+    createCanvasHosts,
+    mountCanvasApp,
+    NativeOverlay,
+    Surface,
+    useGPUHost,
+} from "@underglass/react";
+
+function Dashboard() {
+    const gpu = useGPUHost();
+
+    function tiltCard() {
+        gpu.transition("panel", {
+            keyframes: [
+                { offset: 0, tiltY: 0, perspective: 1400 },
+                { offset: 0.5, tiltY: -12, scaleX: 1.02, scaleY: 1.02, perspective: 1400 },
+                { offset: 1, tiltY: 0, perspective: 1400 },
+            ],
+            timing: { duration: 480, easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
+        });
+    }
+
+    return (
+        <>
+            <Surface
+                id="panel"
+                origin="center"
+                layout={{ x: 24, y: 24, width: 320, padding: 20, gap: 12, direction: "column" }}
+                appearance={{ background: "#0f172a", color: "#f8fafc", radius: 16 }}
+            >
+                <h2>GPU-Presented Panel</h2>
+                <button type="button" onClick={tiltCard}>Tilt in 3D</button>
+            </Surface>
+            <NativeOverlay>
+                {/* Portals <dialog>, popover, and menu popups outside the captured canvas tree. */}
+            </NativeOverlay>
+        </>
+    );
+}
+
+export async function startReactApp(stage: HTMLElement) {
+    const hosts = createCanvasHosts(stage);
+    const controller = mountCanvasApp(
+        {
+            ...hosts,
+            onStatusChange: (status) => {
+                stage.dataset.mode = status.mode;
+            },
+        },
+        <Dashboard />,
+    );
+
+    const outcome = await controller.enable({ whenVisible: true });
+    return {
+        outcome,
+        dispose: async () => {
+            await controller.dispose();
+            hosts.remove();
+        },
+    };
+}
+```
+
+- Use `<Surface id layout appearance transform origin decorative>` for authored layers, or
+  `useSurfaceRef({ id, origin, decorative })` to enroll your own existing element directly without
+  wrapping it in a `<section>`.
+- Use `<Box>` for flow layout inside a layer, `<NativeScroll>` for browser-native scrolling, and
+  `<NativeOverlay>` (or `useNativeOverlayHost()`) for `<dialog>`, `popover`, `contenteditable`,
+  and component-library portals (Radix, Fluent, MUI).
+- In **Vue 3** (`@underglass/vue`), `mountCanvasApp(hosts, App)` mounts a component (with optional
+  `configure(app)` for plugins/Pinia/Router), `useSurfaceRef` returns a template ref, and
+  `<NativeOverlay>` teleports to `overlayHost`.
+
+### Plain DOM (`@underglass/core`)
+
+Use `mountApplicationModule` and `compileStyle` when building without a UI framework:
+
+```ts
+import {
+    compileStyle,
+    createCanvasHosts,
+    mountApplicationModule,
+    type CanvasController,
+} from "@underglass/core";
+
+export async function startDomApp(stage: HTMLElement): Promise<{
+    controller: CanvasController;
+    dispose: () => Promise<void>;
+}> {
+    const hosts = createCanvasHosts(stage);
+    const controller = mountApplicationModule(
+        {
+            ...hosts,
+            onStatusChange: (status) => {
+                stage.dataset.gpuMode = status.mode;
+            },
+        },
+        {
+            mount({ container, enroll }) {
+                const card = document.createElement("section");
+                // Plain-DOM enroll() requires the `drawable` attribute on each enrolled root.
+                card.setAttribute("drawable", "");
+                Object.assign(
+                    card.style,
+                    compileStyle(
+                        { x: 24, y: 24, width: 320, padding: 20, gap: 12, direction: "column" },
+                        { background: "#0f172a", color: "#f8fafc", radius: 16 },
+                        true,
+                    ),
+                );
+                const button = document.createElement("button");
+                button.type = "button";
+                button.textContent = "Pulse 3D Tilt";
+                card.append(button);
+                container.append(card);
+
+                const release = enroll({
+                    id: "card",
+                    element: card,
+                    layout: { x: 24, y: 24, width: 320 },
+                    transform: { tiltY: -8, perspective: 1400 },
+                    origin: "center",
+                });
+
+                const onClick = () => {
+                    controller.transition("card", {
+                        keyframes: [
+                            { offset: 0, tiltY: -8, perspective: 1400 },
+                            { offset: 0.5, tiltY: 10, scaleX: 1.03, scaleY: 1.03, perspective: 1400 },
+                            { offset: 1, tiltY: -8, perspective: 1400 },
+                        ],
+                        timing: { duration: 420, easing: "ease-out" },
+                    });
+                };
+                button.addEventListener("click", onClick);
+
+                return () => {
+                    button.removeEventListener("click", onClick);
+                    release();
+                    card.remove();
+                };
+            },
+        },
+    );
+
+    await controller.enable({ whenVisible: true });
+
+    return {
+        controller,
+        dispose: async () => {
+            await controller.dispose();
+            hosts.remove();
+        },
+    };
+}
+```
+
+## 5. Motion, 3D tilt, and presence
+
+Underglass computes one canonical transform matrix per layer and drives GPU sampling, browser
+native hit-testing, and ordinary DOM CSS from that same matrix:
+
+- **3D tilt with exact hit-testing:** set `tiltX` and/or `tiltY` (up to `±60` degrees) and
+  `perspective` (default `1600` CSS px, minimum `100`). Clicking a button on a tilted card still
+  hits the exact native DOM button.
+- **Imperative transitions:** `controller.transition(id, { keyframes, timing })` animates
+  `x`, `y`, `rotation`, `scaleX`, `scaleY`, `opacity`, `tiltX`, `tiltY`, and `perspective`.
+  `controller.transitionGroup(items, staggerMs)` coordinates up to 8 layers with a shared clock.
+- **Mount/unmount transitions (React):** wrap conditional children in
+  `<Presence id="panel" present={open} enter={...} exit={...} />` so exit motion finishes before
+  unmounting.
+- **Pointer-driven frames:** `controller.setTransform(id, transform)` batches updates per task;
+  remember every omitted channel resets to identity (`0` for offsets/angles, `1` for scale/opacity).
+- **Reduced motion & hidden tabs:** Underglass honors `prefers-reduced-motion` and pauses clocks
+  when the tab is hidden.
+
+## 6. WGSL shader effects and contrast-protected materials
+
+Underglass separates **effects** (which may displace or tint pixels) from **materials** (which
+permanently relight interactive controls without breaking legibility).
+
+### Built-in and custom WGSL effects (`setEffects`)
+
+- **Built-in kinds:** `"ripple"` (`amplitude`: `0..12`), `"chromatic"` (`displacement`: `0..12`),
+  and `"dissolve"` (`amount`: `0..1`, `speed`: `0..4`).
+- **Chain rules:** 1–3 effects per layer; sampling/displacement effects must come before color
+  effects.
+- **Interaction safety:** continuous effects require a `decorative: true` layer
+  (`interaction: "decorative"`). On interactive layers, pass `interaction: "inert"` for brief
+  transitions so displaced pixels never mismatch a clickable control.
+- **Security:** never build `wgsl` strings from user input.
+
+### Contrast-protected interactive materials (`setMaterial`)
+
+Materials run permanently on **interactive** layers because they never displace pixels and the
+runtime clamps interior brightness change to `interior.max` (`0..0.1`), protecting text contrast.
+
+```ts
+import { defineEffect, type CanvasController } from "@underglass/core";
+
+export const shimmerEffect = defineEffect({
+    name: "studio-shimmer",
+    parameters: {
+        strength: { min: 0, max: 1 },
+    },
+    geometry: "color",
+    bounds: "layer",
+    capabilities: ["webgpu"],
+    wgsl: `
+        let uv = local / max(extent, vec2f(1.0));
+        let wave = 0.5 + 0.5 * sin(uv.x * 6.28318 + seconds * 2.0);
+        let boost = 1.0 + parameters.x * 0.25 * wave;
+        return vec4f(color.rgb * boost, color.a);
+    `,
+});
+
+export function applyDecorativeEffect(controller: CanvasController, layerId: string) {
+    return controller.setEffects(layerId, [
+        {
+            kind: "custom",
+            definition: shimmerEffect,
+            parameters: { strength: 0.7 },
+            bounds: "layer",
+            interaction: "decorative",
+            media: "identity",
+            fallback: "static",
+            time: { seconds: 0, playing: true },
+        },
+    ]);
+}
+
+export function applyInteractiveMaterial(controller: CanvasController, layerId: string) {
+    return controller.setMaterial(layerId, {
+        kind: "custom",
+        definition: shimmerEffect,
+        parameters: { strength: 0.8 },
+        bounds: "layer",
+        interaction: "material",
+        media: "identity",
+        fallback: "static",
+        interior: { max: 0.04 },
+    });
+}
+```
+
+- **Strata 3D UI (`@underglass/ui`):** built-in `relief` (bevels, wells, focus rings), `objects`
+  (perspective 3D keys/knobs), `stage` (lit decorative backdrops + particles), and `instrument`
+  (Babylon Lite parametric meshes posed directly by native control state without recapturing).
+
+## 7. Progressive enhancement and polyfill
+
+Native HTML-in-Canvas runs unflagged in Chrome/Edge 157+. For older Chromium browsers that have
+WebGPU and `Element.moveBefore`, load `@underglass/html-in-canvas-polyfill` **before** calling
+`controller.enable()`:
+
+```ts
+import { hasNativeSupport, install, uninstall } from "@underglass/html-in-canvas-polyfill";
+
+export function installPolyfillIfNeeded(): () => void {
+    if (hasNativeSupport()) return () => {};
+    const status = install();
+    return () => {
+        if (status.polyfilled) uninstall();
+    };
+}
+```
+
+- Always surface polyfill mode in diagnostics/UI when active (`status.polyfilled`) so users and
+  engineers know native capture is not in use.
+- Browsers without `Element.moveBefore` (such as Safari) cannot activate the polyfill; Underglass
+  cleanly keeps the app in ordinary DOM with full interactivity.
+
+## 8. Key rules to avoid fallback
+
+Read `references/rules-and-troubleshooting.md` for the full checklist. The rules that most often
+trigger a fallback to plain DOM are:
+
+- Every enrolled layer must be a **direct child** of the Underglass root—never nest one layer
+  inside another. When using plain-DOM `mountApplicationModule`, set `el.setAttribute("drawable", "")`
+  on every enrolled root element (React `<Surface>` and `useSurfaceRef` set it automatically), and
+  set both `aria-hidden="true"` and `inert` on `decorative: true` elements.
+- Never write `transform`, `opacity`, or `transform-origin` directly on an enrolled layer root
+  (the runtime owns those properties while presenting on GPU).
+- Never put `z-index` on layers (paint and hit order follow DOM order).
+- Keep shadows and visual overflow inside each layer's box, and never place a tilted/rotated layer
+  inside an `overflow: hidden` or scrolling ancestor.
+- Put `<dialog>`, `popover`, `contenteditable`, and portal menus inside `NativeOverlay`.
+- Stay within layer budgets (default 32 layers / 2M captured pixels; configurable up to 64 via
+  `budgets.layers`).
+
+## 9. Runnable example
+
+See `assets/index.html` and `assets/main.ts` for a complete plain-DOM `@underglass/core` app with
+polyfill opt-in, a decorative WGSL-shaded backdrop layer, a 3D-tilted interactive card, and clean
+teardown.
+
+## 10. Where to go next
+
+- `references/rules-and-troubleshooting.md`: complete enrollment rules, budgets, admission reason
+  codes, and debugging steps.
+- `web-3d-html-in-canvas`: mapping HTML onto arbitrary 3D meshes inside a full 3D scene.
+- `lite-wgsl-shaders`: authoring custom WGSL materials and plugins in Babylon Lite.
+- `web-3d-app-integration`: lifecycle, React/Vue mounting, resize handling, and graceful fallback
+  for general 3D canvases.

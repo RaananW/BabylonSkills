@@ -1,0 +1,27 @@
+skill: web-3d-app-integration
+cases:
+  - id: strictmode-safe-mount
+    prompt: >
+      I am embedding a 3D product canvas in a React SPA and StrictMode double-mounts are leaking
+      GPU contexts. Write a framework-agnostic TypeScript mount function that caps mobile pixel
+      ratio, pauses when the tab is hidden, handles resize with ResizeObserver, and safely cleans
+      up even if unmounted before async initialization finishes.
+    expect:
+      engine: lite
+      uses: [createEngine, createSceneContext, registerScene, startEngine, stopEngine, disposeScene, disposeEngine, resizeEngine]
+  - id: ktx2-worker-loading
+    prompt: >
+      Our 3D web app takes too long to decode large textures on the main thread. Write TypeScript
+      code to load a GPU-compressed KTX2 albedo texture using worker decoding and apply it to a
+      PBR material.
+    expect:
+      engine: lite
+      uses: [enableKtx2WorkerDecoding, loadKtx2Texture2D, createPbrMaterial]
+  - id: universal-webgl-fallback-mount
+    prompt: >
+      Our embedded 3D configurator must work interactively even on older browsers without WebGPU
+      support. Write a TypeScript mount function that uses WebGPU when available, falls back to
+      WebGL2 otherwise, observes canvas resize, and returns a clean dispose callback.
+    expect:
+      engine: babylonjs
+      uses: [WebGPUEngine, Engine, Scene]

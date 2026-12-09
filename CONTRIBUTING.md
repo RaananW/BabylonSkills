@@ -116,7 +116,7 @@ published, `mcp.json` and `.mcp.json`.
 
 `packages/mcp` reuses `packages/shared`. Its tests (`pnpm test`) also compile, with a real WGSL compiler,
 every Lite shader call in the skills whose WGSL is a static string, so shader examples must build the
-way Lite builds them. `pnpm --filter babylon-skills-mcp build` bundles it to `packages/mcp/dist/` with
+way Lite builds them. `pnpm --filter web3d-skills-mcp build` bundles it to `packages/mcp/dist/` with
 the skills and config.
 
 Plugin manifests don't register the server until it is on npm. To publish, follow the checklist in

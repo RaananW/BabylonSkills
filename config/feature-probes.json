@@ -45,6 +45,16 @@
         { "feature": "Flow graphs (visual scripting)", "lite": ["addFlowGraph", "addFlowGraphEditorJson"], "babylonjs": "`FlowGraphCoordinator`, `ParseFlowGraphAsync`" },
         { "feature": "glTF KHR_interactivity", "lite": ["runFlowGraphs", "enableFlowGraphPointerPicking"], "babylonjs": "`KHR_interactivity` extension in `@babylonjs/loaders`" },
         { "feature": "Scene serialization", "lite": ["serializeScene"], "babylonjs": "`SceneSerializer`" },
-        { "feature": "Accessibility tree for 3D content", "lite": ["createSceneAccessibility"], "babylonjs": "HTML twin / accessibility in `@babylonjs/accessibility`" }
+        { "feature": "Accessibility tree for 3D content", "lite": ["createSceneAccessibility"], "babylonjs": "HTML twin / accessibility in `@babylonjs/accessibility`" },
+        { "feature": "Volumetric fog and lit dust motes", "lite": ["enableVolumetricFog", "createVolumetricFogDustTask"], "babylonjs": "Custom post-process / volumetric light scattering" },
+        { "feature": "Screen-space reflections (SSR), SSGI, and contact shadows", "lite": ["createScreenSpaceReflectionTask", "createScreenSpaceGlobalIlluminationPostProcessTask", "createScreenSpaceContactShadowsPostProcessTask"], "babylonjs": "`SSRRenderingPipeline`" },
+        { "feature": "Zero-copy WebGPU video external textures (WGSL)", "lite": ["createExternalTexture"], "babylonjs": "`VideoTexture` (copies frame to texture)" },
+        { "feature": "HTML-in-Canvas live DOM textures", "lite": ["createHtmlTexture"], "babylonjs": "`DynamicTexture` / `@babylonjs/gui`" },
+        { "feature": "KTX2 / Basis GPU-compressed textures", "lite": ["loadKtx2Texture2D", "enableKtx2WorkerDecoding"], "babylonjs": "`KhronosTextureContainer2` / `Texture`" },
+        { "feature": "Unified keyboard, pointer, and gamepad input", "lite": ["createKeyboardInput", "createPointerInput", "readGamepad"], "babylonjs": "`DeviceSourceManager`, `GamepadManager`" },
+        { "feature": "Baked Vertex Animation Textures (VAT) for crowds", "lite": ["bakeVat", "attachVat"], "babylonjs": "`VertexAnimationBaker`, `BakedVertexAnimationManager`" },
+        { "feature": "Geospatial globe camera and flights", "lite": ["createGeospatialCamera", "flyGeospatialCameraToAsync"], "babylonjs": "`GeospatialCamera`" },
+        { "feature": "Large-world floating origin", "lite": ["getFloatingOriginOffset", "enableHavokFloatingOrigin"], "babylonjs": "Manual origin rebasing" },
+        { "feature": "Gaussian splat voxel collision", "lite": ["loadSplatVoxelCollision", "moveSplatVoxelCamera"], "babylonjs": "Custom collision proxy geometry" }
     ]
 }

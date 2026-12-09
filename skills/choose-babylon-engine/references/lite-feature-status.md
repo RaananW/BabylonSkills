@@ -51,3 +51,13 @@ Checked against the public exports of `@babylonjs/lite@1.44.0`. "Available" mean
 | glTF KHR_interactivity | Available | `runFlowGraphs`, `enableFlowGraphPointerPicking` | `KHR_interactivity` extension in `@babylonjs/loaders` |
 | Scene serialization | No Lite API found | — | `SceneSerializer` |
 | Accessibility tree for 3D content | Available | `createSceneAccessibility` | HTML twin / accessibility in `@babylonjs/accessibility` |
+| Volumetric fog and lit dust motes | Available | `enableVolumetricFog`, `createVolumetricFogDustTask` | Custom post-process / volumetric light scattering |
+| Screen-space reflections (SSR), SSGI, and contact shadows | Available | `createScreenSpaceReflectionTask`, `createScreenSpaceGlobalIlluminationPostProcessTask`, `createScreenSpaceContactShadowsPostProcessTask` | `SSRRenderingPipeline` |
+| Zero-copy WebGPU video external textures (WGSL) | Available | `createExternalTexture` | `VideoTexture` (copies frame to texture) |
+| HTML-in-Canvas live DOM textures | Available | `createHtmlTexture` | `DynamicTexture` / `@babylonjs/gui` |
+| KTX2 / Basis GPU-compressed textures | Available | `loadKtx2Texture2D`, `enableKtx2WorkerDecoding` | `KhronosTextureContainer2` / `Texture` |
+| Unified keyboard, pointer, and gamepad input | Available | `createKeyboardInput`, `createPointerInput`, `readGamepad` | `DeviceSourceManager`, `GamepadManager` |
+| Baked Vertex Animation Textures (VAT) for crowds | Available | `bakeVat`, `attachVat` | `VertexAnimationBaker`, `BakedVertexAnimationManager` |
+| Geospatial globe camera and flights | Available | `createGeospatialCamera`, `flyGeospatialCameraToAsync` | `GeospatialCamera` |
+| Large-world floating origin | Available | `getFloatingOriginOffset`, `enableHavokFloatingOrigin` | Manual origin rebasing |
+| Gaussian splat voxel collision | Available | `loadSplatVoxelCollision`, `moveSplatVoxelCamera` | Custom collision proxy geometry |

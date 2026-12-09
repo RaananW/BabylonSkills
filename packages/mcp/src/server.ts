@@ -63,7 +63,7 @@ export interface ServerOptions {
  * so roots matter there.
  */
 export function createServer(projectRoot?: string, options: ServerOptions = {}): McpServer {
-    const server = new McpServer({ name: "babylon-skills", version: serverVersion }, { instructions: INSTRUCTIONS });
+    const server = new McpServer({ name: "web3d-skills", version: serverVersion }, { instructions: INSTRUCTIONS });
     let current: ProjectContext | undefined;
     let rootsRoot: string | undefined;
     let rootsStale = true;

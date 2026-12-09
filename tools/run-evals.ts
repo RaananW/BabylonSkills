@@ -9,7 +9,7 @@
  * so personal skills, instructions and plugins never leak in):
  *   none        no skills, no MCP: the agent only has the installed package.
  *   skills      skills/ copied to .github/skills/.
- *   mcp         the babylon-skills MCP server only.
+ *   mcp         the web3d-skills MCP server only.
  *   skills+mcp  both.
  * Writes .cache/evals/<run>/results.jsonl and report.md. Needs `gh auth token` to have Copilot access.
  */
@@ -128,7 +128,7 @@ async function runJob(job: Job): Promise<Result> {
     const args = ["-p", prompt, "--model", job.model, "--no-custom-instructions", "--allow-all-tools", "--add-dir", project, "--output-format", "json", "--disable-builtin-mcps"];
     if (job.condition === "mcp" || job.condition === "skills+mcp") {
         const server = { command: join(repoRoot, "node_modules", ".bin", "tsx"), args: [join(repoRoot, "packages", "mcp", "src", "main.ts"), "--project", project], tools: ["*"] };
-        args.push("--additional-mcp-config", JSON.stringify({ mcpServers: { "babylon-skills": server } }));
+        args.push("--additional-mcp-config", JSON.stringify({ mcpServers: { "web3d-skills": server } }));
     }
 
     let stdout = "";

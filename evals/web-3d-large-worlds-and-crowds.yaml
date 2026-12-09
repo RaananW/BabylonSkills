@@ -1,0 +1,37 @@
+skill: web-3d-large-worlds-and-crowds
+cases:
+  - id: floating-origin-large-world-engine
+    prompt: Create a Babylon Lite engine configured for kilometer- or planet-scale coordinates with high-precision matrices and floating origin, plus floating-origin Havok physics.
+    expect:
+      engine: lite
+      uses:
+        - createEngine
+        - createSceneContext
+        - enableHavokFloatingOrigin
+        - getFloatingOriginOffset
+  - id: geospatial-globe-camera-and-flight
+    prompt: Set up a geospatial globe camera with user controls in Babylon Lite and fly smoothly along a great-circle arc to a target ECEF location.
+    expect:
+      engine: lite
+      uses:
+        - createGeospatialCamera
+        - attachGeospatialControls
+        - flyGeospatialCameraToAsync
+        - setGeospatialOrientation
+      avoids:
+        - createArcRotateCamera
+  - id: vat-animated-crowd
+    prompt: Bake skeletal animation groups into a Vertex Animation Texture (VAT) and render hundreds of independently animated instanced characters in a single draw call in Babylon Lite.
+    expect:
+      engine: lite
+      uses:
+        - bakeVat
+        - attachVat
+        - setThinInstances
+  - id: splat-voxel-collision-navigation
+    prompt: Load a Gaussian splat voxel collision volume in Babylon Lite and resolve camera movement against it.
+    expect:
+      engine: lite
+      uses:
+        - loadSplatVoxelCollision
+        - moveSplatVoxelCamera

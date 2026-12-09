@@ -1,0 +1,26 @@
+skill: web-3d-underglass-ui
+cases:
+  - id: dom-app-mount-and-enable
+    prompt: Mount a plain-DOM interactive card through Underglass with createCanvasHosts and mountApplicationModule, request GPU presentation only when the stage is visible, and dispose cleanly.
+    expect:
+      engine: lite
+      uses: [createCanvasHosts, mountApplicationModule]
+      usesAny:
+        - [compileStyle, CanvasRuntime]
+  - id: react-surface-and-overlay
+    prompt: Build a React GPU-presented panel with Underglass using Surface, useGPUHost for a 3D tilt transition, and NativeOverlay for a modal dialog, mounted via createCanvasHosts and mountCanvasApp.
+    expect:
+      engine: lite
+      uses: [createCanvasHosts, mountCanvasApp, Surface, useGPUHost, NativeOverlay]
+  - id: custom-wgsl-effect-and-material
+    prompt: Define a custom WGSL color shader with defineEffect in Underglass and attach it to a decorative layer or contrast-protected interactive layer material.
+    expect:
+      engine: lite
+      uses: [defineEffect]
+      usesAny:
+        - [createCanvasHosts, mountApplicationModule, mountCanvasApp]
+  - id: lazy-polyfill-opt-in
+    prompt: Check for native HTML-in-Canvas support before enabling Underglass, lazily install the Underglass HTML-in-Canvas polyfill only when needed, and uninstall it on teardown.
+    expect:
+      engine: lite
+      uses: [hasNativeSupport, install, uninstall]

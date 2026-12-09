@@ -4,16 +4,23 @@
  */
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { buildApiIndex, collectPackageExportNames, expectedSymbols, loadSkills, parseEvalFile } from "@babylon-skills/shared";
+import { buildApiIndex, collectPackageExportNames, expectedSymbols, exportedDeclarationNames, loadSkills, parseEvalFile } from "@babylon-skills/shared";
 import { repoRoot } from "./lib/output.ts";
 
 const MIN_CASES = 3;
 const evalsDir = join(repoRoot, "evals");
 const { skills } = loadSkills(join(repoRoot, "skills"));
-// Lite cases may also use Inspector Lite (`@babylonjs/inspector/lite`), the one non-Lite entry point Lite code may import.
+const entryExports = (relFile: string): string[] => {
+    const file = join(repoRoot, "node_modules", relFile);
+    return existsSync(file) ? exportedDeclarationNames(readFileSync(file, "utf8"), file) : [];
+};
+// Lite cases may also use Inspector Lite (`@babylonjs/inspector/lite`) and Underglass (`@underglass/*`), which builds on `@babylonjs/lite`.
 const liteExports = new Set([
     ...buildApiIndex(join(repoRoot, "node_modules", "@babylonjs", "lite")).entries.map((e) => e.name),
     ...collectPackageExportNames(join(repoRoot, "node_modules", "@babylonjs", "inspector", "lib", "lite")),
+    ...entryExports(join("@underglass", "core", "dist", "library", "index.d.ts")),
+    ...entryExports(join("@underglass", "react", "dist", "library", "index.d.ts")),
+    ...entryExports(join("@underglass", "html-in-canvas-polyfill", "dist", "types", "index.d.ts")),
 ]);
 const BABYLONJS_PACKAGES = ["core", "gui", "loaders", "materials", "inspector", "serializers"];
 let babylonjsExports: Set<string> | undefined;
@@ -38,7 +45,7 @@ for (const skill of skills) {
             const lite = c.expect.engine === "lite";
             const exports = lite ? liteExports : getBabylonjsExports();
             const unknown = expectedSymbols(c.expect).filter((s) => !exports.has(s));
-            const source = lite ? "@babylonjs/lite (or @babylonjs/inspector/lite)" : `@babylonjs/{${BABYLONJS_PACKAGES.join(",")}}`;
+            const source = lite ? "@babylonjs/lite (or @babylonjs/inspector/lite, @underglass/*)" : `@babylonjs/{${BABYLONJS_PACKAGES.join(",")}}`;
             if (unknown.length) problems.push(`evals/${skill.dirName}.yaml ${c.id}: not ${source} exports: ${unknown.join(", ")}`);
         }
     } catch (error) {

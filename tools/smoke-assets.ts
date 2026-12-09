@@ -19,7 +19,18 @@ mkdirSync(outDir, { recursive: true });
 
 const targets = loadSkills(join(repoRoot, "skills")).skills.filter((s) => existsSync(join(s.dir, "assets", "index.html")));
 const args = ["--enable-unsafe-webgpu"];
-if (process.env.SMOKE_SWIFTSHADER === "1") args.push("--enable-features=Vulkan", "--use-vulkan=swiftshader", "--use-webgpu-adapter=swiftshader", "--disable-vulkan-surface");
+// Same software-Vulkan setup as Babylon Lite's own Linux CI (see the lite-testing skill).
+if (process.env.SMOKE_SWIFTSHADER === "1") {
+    args.push(
+        "--enable-features=Vulkan",
+        "--use-vulkan=swiftshader",
+        "--use-angle=swiftshader",
+        "--use-webgpu-adapter=swiftshader",
+        "--disable-vulkan-surface",
+        "--disable-vulkan-fallback-to-gl-for-testing",
+        "--ignore-gpu-blocklist",
+    );
+}
 
 let browser: Browser | undefined;
 let failures = 0;

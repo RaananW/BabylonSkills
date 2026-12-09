@@ -1,5 +1,5 @@
 {
-    "$comment": "Single source for names, owner and URLs. Owner and package names are provisional; change them here and run `pnpm build:adapters`.",
+    "$comment": "Single source for names, owner and URLs. Package names are provisional until published to npm; change them here and run `pnpm build:adapters`.",
     "displayName": "Babylon Skills",
     "pluginName": "babylon-skills",
     "marketplaceName": "babylon-skills",
@@ -8,10 +8,11 @@
     "keywords": ["babylonjs", "babylon-lite", "webgpu", "wgsl", "3d", "gpu", "agent-skills"],
     "license": "Apache-2.0",
     "owner": {
-        "name": "Babylon Skills contributors"
+        "name": "Raanan Weber",
+        "url": "https://github.com/RaananW"
     },
-    "repository": null,
-    "homepage": null,
+    "repository": "https://github.com/RaananW/BabylonSkills",
+    "homepage": "https://github.com/RaananW/BabylonSkills",
     "packages": {
         "cli": "babylon-skills",
         "mcp": "babylon-skills-mcp"

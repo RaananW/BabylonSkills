@@ -21,3 +21,27 @@ jobs:
       - run: pnpm install --frozen-lockfile
       # Typecheck, unit tests, skill lint, snippet type-check, and generated-file drift.
       - run: pnpm check
+
+  smoke:
+    # Renders every skill example (assets/index.html) in headless Chromium with WebGPU on
+    # SwiftShader (software Vulkan), so no GPU is needed. One browser is reused for all examples.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm smoke
+        env:
+          SMOKE_CHANNEL: chromium
+          SMOKE_SWIFTSHADER: "1"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: smoke-screenshots
+          path: .cache/smoke/
+          if-no-files-found: ignore

@@ -3,8 +3,11 @@
     "version": "0.1.0",
     "description": "Agent Skills for GPU and 3D work on the web with Babylon Lite (first) and Babylon.js.",
     "author": {
-        "name": "Babylon Skills contributors"
+        "name": "Raanan Weber",
+        "url": "https://github.com/RaananW"
     },
+    "homepage": "https://github.com/RaananW/BabylonSkills",
+    "repository": "https://github.com/RaananW/BabylonSkills",
     "license": "Apache-2.0",
     "keywords": [
         "babylonjs",

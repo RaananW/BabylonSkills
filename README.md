@@ -7,9 +7,8 @@ The skills use the open [Agent Skills](https://agentskills.io) format: one folde
 `SKILL.md` and optional `references/` and `assets/`. Each tool loads them its own way, and the
 entry points below are generated from the same source.
 
-> **Status: phase 0, pre-release.** The repository owner and the package names
-> (`babylon-skills`, `babylon-skills-mcp`) are provisional and nothing is published to npm yet.
-> In the commands below, replace `OWNER/REPO` with wherever this repository is hosted.
+> **Status: pre-release.** The npm packages (`babylon-skills`, `babylon-skills-mcp`) are not published
+> yet; install from GitHub as shown below.
 
 ## Skills
 
@@ -63,16 +62,24 @@ npx babylon-skills install                    # project scope, all tools
 npx babylon-skills install --target claude --scope user --only "lite-*"
 ```
 
+Until it is on npm, run it from a clone:
+
+```bash
+git clone https://github.com/RaananW/BabylonSkills && cd BabylonSkills
+pnpm install && pnpm --filter babylon-skills build
+node packages/cli/dist/main.js install --dir /path/to/your/project
+```
+
 Or install by hand:
 
 | Tool | Install as a plugin or extension | Or copy skill folders to |
 |---|---|---|
-| GitHub Copilot CLI | `copilot plugin install OWNER/REPO` | `.github/skills/` (project) or `~/.copilot/skills/` (user) |
+| GitHub Copilot CLI | `copilot plugin install RaananW/BabylonSkills` | `.github/skills/` (project) or `~/.copilot/skills/` (user) |
 | GitHub Copilot in VS Code | Agent plugin from this repository | `.github/skills/` |
-| Claude Code | `/plugin marketplace add OWNER/REPO`, then `/plugin install babylon-skills@babylon-skills` | `.claude/skills/` or `~/.claude/skills/` |
+| Claude Code | `/plugin marketplace add RaananW/BabylonSkills`, then `/plugin install babylon-skills@babylon-skills` | `.claude/skills/` or `~/.claude/skills/` |
 | OpenAI Codex | — | `.agents/skills/` or `~/.agents/skills/` |
 | Cursor | — | `.agents/skills/` or `.cursor/skills/` |
-| Gemini CLI | `gemini extensions install https://github.com/OWNER/REPO` | `.agents/skills/` or `.gemini/skills/` |
+| Gemini CLI | `gemini extensions install https://github.com/RaananW/BabylonSkills` | `.agents/skills/` or `.gemini/skills/` |
 | Chat assistants without skills | Attach or fetch [`llms-full.txt`](llms-full.txt) (all skills) or [`llms.txt`](llms.txt) (index) | — |
 
 ### MCP server (optional)

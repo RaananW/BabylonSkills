@@ -1,7 +1,8 @@
 {
     "name": "babylon-skills",
     "owner": {
-        "name": "Babylon Skills contributors"
+        "name": "Raanan Weber",
+        "url": "https://github.com/RaananW"
     },
     "metadata": {
         "description": "Agent Skills for GPU and 3D work on the web with Babylon Lite (first) and Babylon.js.",

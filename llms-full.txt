@@ -122,7 +122,7 @@ Work through these in order. Stop at the first step that decides.
    the `babylonjs-getting-started` skill, which uses WebGPU where available and WebGL2 otherwise. If
    showing an "unsupported browser" message is acceptable instead, stay on Lite.
 3. **Does Lite have every required feature?** List the features the project needs, then check each one:
-   1. Look it up in [references/lite-feature-status.md](skills/choose-babylon-engine/references/lite-feature-status.md). This table
+   1. Look it up in [references/lite-feature-status.md](https://raw.githubusercontent.com/RaananW/BabylonSkills/main/skills/choose-babylon-engine/references/lite-feature-status.md). This table
       is generated from the exports of the pinned `@babylonjs/lite` version.
    2. If a feature says "No Lite API found" or isn't listed, search the `lite-api-reference` skill (or
       the installed `node_modules/@babylonjs/lite/index.d.ts`) for related names before concluding
@@ -321,7 +321,7 @@ targets, call `createMorphTargets`, then transfer initial ownership to one mesh 
 Call `enableMorphTargetShadows(generator)` when morphed geometry casts shadows.
 
 A complete procedural property-animation and custom-task example is in
-[assets/main.ts](skills/lite-animation/assets/main.ts).
+[assets/main.ts](https://raw.githubusercontent.com/RaananW/BabylonSkills/main/skills/lite-animation/assets/main.ts).
 
 ### Don't
 
@@ -382,14 +382,14 @@ main().catch(console.error);
 
 ### How to look something up
 
-1. Open [references/index.md](skills/lite-api-reference/references/index.md) to find the module (category) that owns the topic.
+1. Open [references/index.md](https://raw.githubusercontent.com/RaananW/BabylonSkills/main/skills/lite-api-reference/references/index.md) to find the module (category) that owns the topic.
    Categories follow Lite's source folders: `engine`, `scene`, `camera`, `light`, `mesh`, `material`,
    `loader-gltf`, `compute`, `effect`, `frame-graph`, `physics`, `xr`, and so on.
-2. Open that category file, for example [references/camera.md](skills/lite-api-reference/references/camera.md). Each entry shows
+2. Open that category file, for example [references/camera.md](https://raw.githubusercontent.com/RaananW/BabylonSkills/main/skills/lite-api-reference/references/camera.md). Each entry shows
    the exact signature and the first sentence of its documentation. Overloads are listed under the
    first signature.
 3. Interfaces and types appear in the category of the functions that use them. Types not used by any
-   function are in [references/types.md](skills/lite-api-reference/references/types.md).
+   function are in [references/types.md](https://raw.githubusercontent.com/RaananW/BabylonSkills/main/skills/lite-api-reference/references/types.md).
 4. Searching is usually faster than reading: search the `references/` folder for a word such as
    `Shadow`, `Thin`, `Xr` or `Compute`.
 
@@ -412,7 +412,7 @@ main().catch(console.error);
 ### Version
 
 The reference files are generated from the `@babylonjs/lite` version named at the top of
-[references/index.md](skills/lite-api-reference/references/index.md). They are regenerated whenever that version changes, so
+[references/index.md](https://raw.githubusercontent.com/RaananW/BabylonSkills/main/skills/lite-api-reference/references/index.md). They are regenerated whenever that version changes, so
 don't edit them by hand.
 
 ---
@@ -429,7 +429,7 @@ Load assets before `registerScene` whenever possible. Most model loaders return 
 `AssetContainer`; pass that container to `addToScene`. Environment and classic splat loaders take a
 scene because they publish scene-owned rendering state directly.
 
-[assets/main.ts](skills/lite-asset-loading/assets/main.ts) builds a procedural scene, exports it to GLB, reloads the resulting
+[assets/main.ts](https://raw.githubusercontent.com/RaananW/BabylonSkills/main/skills/lite-asset-loading/assets/main.ts) builds a procedural scene, exports it to GLB, reloads the resulting
 `Blob`, and renders the imported container without network assets.
 
 ### Load glTF and GLB
@@ -596,7 +596,7 @@ export async function addStatue(engine: EngineContext, scene: SceneContext) {
   `removeMeshLoDFromScene`, then release the asset with `disposeMeshLoDAsset`.
 - Tune with `setMeshLoDScreenSpaceError`, `setMeshLoDCacheBudget`, `setMeshLoDStreamingPaused` and
   `getMeshLoDDiagnostics`. Conversion, serving, options, materials and error codes are in
-  [references/mesh-lod.md](skills/lite-asset-loading/references/mesh-lod.md).
+  [references/mesh-lod.md](https://raw.githubusercontent.com/RaananW/BabylonSkills/main/skills/lite-asset-loading/references/mesh-lod.md).
 
 #### `.babylon`
 
@@ -664,7 +664,7 @@ independent of the rendering engine: you create an `AudioEngine` with `createAud
 sounds, buses and spatial settings with functions that take it (or the sound) first. There is no
 `new Sound(...)`, `BABYLON.Engine.audioEngine` or `scene.audioEnabled`.
 
-[assets/main.ts](skills/lite-audio/assets/main.ts) is a complete example: a generated looping sound attached to an
+[assets/main.ts](https://raw.githubusercontent.com/RaananW/BabylonSkills/main/skills/lite-audio/assets/main.ts) is a complete example: a generated looping sound attached to an
 orbiting mesh, the listener on the camera, a bus with a volume slider and an unmute button.
 
 ### Create and unlock the engine
@@ -807,7 +807,7 @@ The compute model has four reusable pieces:
 3. `createComputeDispatch` stores workgroup counts.
 4. `createComputeTask` records ordered dispatches into the frame graph.
 
-The complete procedural example in [assets/main.ts](skills/lite-compute/assets/main.ts) writes triangle vertices in a
+The complete procedural example in [assets/main.ts](https://raw.githubusercontent.com/RaananW/BabylonSkills/main/skills/lite-compute/assets/main.ts) writes triangle vertices in a
 compute pass, renders directly from the same storage allocation, and reads the result back after the
 one-shot pass completes.
 
@@ -1004,7 +1004,7 @@ while 32 segments works. Use CSG2 for anything denser.
 
 ### CSG2: box minus sphere with two materials
 
-[assets/main.ts](skills/lite-csg/assets/main.ts) is a complete page with this CSG2 cut beside a BSP intersection.
+[assets/main.ts](https://raw.githubusercontent.com/RaananW/BabylonSkills/main/skills/lite-csg/assets/main.ts) is a complete page with this CSG2 cut beside a BSP intersection.
 
 ```ts
 import {
@@ -1203,7 +1203,7 @@ Check these in order:
 Start from one camera, one hemispheric light and one opaque PBR box. Add loading, shadows,
 post-processing and custom WGSL back one feature at a time.
 
-The complete browser setup in [assets/main.ts](skills/lite-debugging/assets/main.ts) installs error, loss and recovery
+The complete browser setup in [assets/main.ts](https://raw.githubusercontent.com/RaananW/BabylonSkills/main/skills/lite-debugging/assets/main.ts) installs error, loss and recovery
 diagnostics around a visible procedural scene.
 
 ### 5. Use subsystem diagnostics
@@ -1428,7 +1428,7 @@ export async function runEditorGraph(scene: SceneContext, url: string, meshes: r
 
 ### 3. Graphs built in code
 
-[assets/main.ts](skills/lite-flow-graph/assets/main.ts) is a complete page: a code-built graph spins a box, takes speed
+[assets/main.ts](https://raw.githubusercontent.com/RaananW/BabylonSkills/main/skills/lite-flow-graph/assets/main.ts) is a complete page: a code-built graph spins a box, takes speed
 changes from page buttons, and tells the page when it has started.
 
 ```ts
@@ -1464,7 +1464,7 @@ export async function bobMesh(scene: SceneContext, mesh: Mesh) {
   `runtime.context.userVariables`.
 - Durations are seconds (`SetDelay`, `Throttle`, `ValueInterpolation`). `SetDelay` fires `out`
   immediately and `done` when the delay ends.
-- Block sockets and config keys are listed in [references/blocks.md](skills/lite-flow-graph/references/blocks.md).
+- Block sockets and config keys are listed in [references/blocks.md](https://raw.githubusercontent.com/RaananW/BabylonSkills/main/skills/lite-flow-graph/references/blocks.md).
 - A custom block is an `FgBlockDef` (`type`, `build`, and `execute`, `updateOutputs` or `onTick`).
   Pass it in both `buildFgGraph(specs, { defs })` and `addFlowGraph(scene, graph, { defs })`.
 - `buildFgGraph` rejects unknown block types (`#117`). Lite loads block code lazily, so an app
@@ -1556,7 +1556,7 @@ camera controls receive touch input.
 <canvas id="renderCanvas" style="display: block; width: 100%; height: 100%; touch-action: none"></canvas>
 ```
 
-A complete page is in [assets/index.html](skills/lite-getting-started/assets/index.html).
+A complete page is in [assets/index.html](https://raw.githubusercontent.com/RaananW/BabylonSkills/main/skills/lite-getting-started/assets/index.html).
 
 ### 3. The first scene
 
@@ -1608,7 +1608,7 @@ async function main(): Promise<void> {
 main().catch(console.error);
 ```
 
-[assets/main.ts](skills/lite-getting-started/assets/main.ts) is the same scene with a WebGPU check, error decoding and a
+[assets/main.ts](https://raw.githubusercontent.com/RaananW/BabylonSkills/main/skills/lite-getting-started/assets/main.ts) is the same scene with a WebGPU check, error decoding and a
 teardown function.
 
 ### 4. Core concepts
@@ -1666,7 +1666,7 @@ of the `lite-api-reference` skill for the exact options.
 - Check `"gpu" in navigator` before `createEngine`, and show a message when it's missing. Even with
   WebGPU present, `createEngine` throws when no adapter is available (error `#70`). Catch that too.
 - Lite errors are numeric codes such as `#70`. To read them, `import()` `decodeError` lazily in the
-  `catch` block, as in [assets/main.ts](skills/lite-getting-started/assets/main.ts). In development builds only, you can call
+  `catch` block, as in [assets/main.ts](https://raw.githubusercontent.com/RaananW/BabylonSkills/main/skills/lite-getting-started/assets/main.ts). In development builds only, you can call
   `enableErrorDecoding()` once at startup. Importing either function statically adds the whole
   message table to the bundle.
 - For long-running apps, `onEngineDeviceLost(engine, callback)` reports GPU device loss, and
@@ -1748,7 +1748,7 @@ async function main(): Promise<void> {
 main().catch(console.error);
 ```
 
-[assets/main.ts](skills/lite-headless/assets/main.ts) is a deterministic assertion-friendly version.
+[assets/main.ts](https://raw.githubusercontent.com/RaananW/BabylonSkills/main/skills/lite-headless/assets/main.ts) is a deterministic assertion-friendly version.
 
 Do not call `registerScene` or `startEngine`. `stepScene` directly runs `scene._update()` after
 setting the engine's current delta; it submits no GPU work.
@@ -1990,7 +1990,7 @@ For image-based emission, load a color texture, pass it through
 `processAreaLightTexture(engine, source)`, assign the processed result to
 `area.emissionTexture`, then enable area lights. Do not assign an ordinary unprocessed texture.
 
-The complete procedural shadow example is in [assets/main.ts](skills/lite-lights-shadows/assets/main.ts).
+The complete procedural shadow example is in [assets/main.ts](https://raw.githubusercontent.com/RaananW/BabylonSkills/main/skills/lite-lights-shadows/assets/main.ts).
 
 ### Diagnose missing shadows
 
@@ -2025,7 +2025,7 @@ Use `createPbrMaterial` for physically based surfaces and glTF-style metallic-ro
 workflows. Use `createStandardMaterial` for the simpler diffuse/specular model. Assign the returned
 plain object to `mesh.material` before adding the mesh and registering the scene.
 
-See [assets/main.ts](skills/lite-materials/assets/main.ts) for a procedural PBR and Standard material scene.
+See [assets/main.ts](https://raw.githubusercontent.com/RaananW/BabylonSkills/main/skills/lite-materials/assets/main.ts) for a procedural PBR and Standard material scene.
 
 ### Choose the material family
 
@@ -2246,7 +2246,7 @@ Choose one backend per navigation dataset:
 
 Build from visible Lite meshes with `createNavMesh`, or from caller-owned CPU geometry with
 `createNavMeshFromSources`. The latter works without a render scene and avoids creating hidden GPU
-meshes. [assets/main.ts](skills/lite-navigation/assets/main.ts) demonstrates a procedural square.
+meshes. [assets/main.ts](https://raw.githubusercontent.com/RaananW/BabylonSkills/main/skills/lite-navigation/assets/main.ts) demonstrates a procedural square.
 
 ```ts
 import {
@@ -2422,9 +2422,9 @@ from emitter options. Every system comes from a graph:
 3. Make sure each system has a texture.
 4. Register the set with the scene, then `registerScene` and `startEngine` as usual.
 
-[assets/main.ts](skills/lite-particles/assets/main.ts) is a complete procedural example (a fountain plus an emitter that
-follows a moving mesh). [assets/fountain-graph.ts](skills/lite-particles/assets/fountain-graph.ts) is a small hand-written
-graph you can copy. [references/graph-format.md](skills/lite-particles/references/graph-format.md) lists the supported
+[assets/main.ts](https://raw.githubusercontent.com/RaananW/BabylonSkills/main/skills/lite-particles/assets/main.ts) is a complete procedural example (a fountain plus an emitter that
+follows a moving mesh). [assets/fountain-graph.ts](https://raw.githubusercontent.com/RaananW/BabylonSkills/main/skills/lite-particles/assets/fountain-graph.ts) is a small hand-written
+graph you can copy. [references/graph-format.md](https://raw.githubusercontent.com/RaananW/BabylonSkills/main/skills/lite-particles/references/graph-format.md) lists the supported
 blocks, contextual inputs and serialized fields.
 
 ### Load a graph from the Node Particle Editor
@@ -2606,7 +2606,7 @@ The bridge flips graph +Y (up) to screen +Y (down) unless `invertY: false`. Use
 ## Performance
 
 Measure first. Reduce draw calls with thin instances, keep opaque render bundles reusable, and use
-GPU timing only while profiling. [assets/main.ts](skills/lite-performance/assets/main.ts) renders a procedural thin-instance
+GPU timing only while profiling. [assets/main.ts](https://raw.githubusercontent.com/RaananW/BabylonSkills/main/skills/lite-performance/assets/main.ts) renders a procedural thin-instance
 grid, enables GPU culling and displays draw-call and GPU-frame timing.
 
 ### Render many copies with thin instances
@@ -2829,7 +2829,7 @@ async function main(): Promise<void> {
 main().catch(console.error);
 ```
 
-The complete reusable scene builder in [assets/main.ts](skills/lite-physics/assets/main.ts) avoids importing the
+The complete reusable scene builder in [assets/main.ts](https://raw.githubusercontent.com/RaananW/BabylonSkills/main/skills/lite-physics/assets/main.ts) avoids importing the
 optional peer by accepting the initialized Havok module as a parameter.
 
 ### 2. Choose bodies and shapes
@@ -3146,9 +3146,9 @@ async function main(): Promise<void> {
 main().catch(console.error);
 ```
 
-The same port runs as a page in [assets/main.ts](skills/lite-port-from-babylonjs/assets/main.ts). The full class-by-class mapping
+The same port runs as a page in [assets/main.ts](https://raw.githubusercontent.com/RaananW/BabylonSkills/main/skills/lite-port-from-babylonjs/assets/main.ts). The full class-by-class mapping
 (cameras, lights, every `MeshBuilder` shape, Standard/PBR properties, textures, loaders, animation,
-picking, post-processing) is in [references/api-mapping.md](skills/lite-port-from-babylonjs/references/api-mapping.md). Check each
+picking, post-processing) is in [references/api-mapping.md](https://raw.githubusercontent.com/RaananW/BabylonSkills/main/skills/lite-port-from-babylonjs/references/api-mapping.md). Check each
 signature there or in `lite-api-reference` as you translate.
 
 ### 4. Translation rules that change behavior
@@ -3447,8 +3447,8 @@ async function main(): Promise<void> {
 main().catch(console.error);
 ```
 
-The page version is [assets/main.ts](skills/lite-port-from-threejs/assets/main.ts). Every class, property and addon mapping is in
-[references/api-mapping.md](skills/lite-port-from-threejs/references/api-mapping.md).
+The page version is [assets/main.ts](https://raw.githubusercontent.com/RaananW/BabylonSkills/main/skills/lite-port-from-threejs/assets/main.ts). Every class, property and addon mapping is in
+[references/api-mapping.md](https://raw.githubusercontent.com/RaananW/BabylonSkills/main/skills/lite-port-from-threejs/references/api-mapping.md).
 
 ### 4. Rules that change behavior
 
@@ -3594,7 +3594,7 @@ Babylon Lite is WebGPU-only, so a GLSL shader must be translated to WGSL. Run th
 WebGL or WebGPU context for it.
 
 This skill covers single-pass shaders (Shadertoy's "Image" tab) with procedural or static-texture
-inputs. The complete working port is [assets/main.ts](skills/lite-port-shadertoy/assets/main.ts).
+inputs. The complete working port is [assets/main.ts](https://raw.githubusercontent.com/RaananW/BabylonSkills/main/skills/lite-port-shadertoy/assets/main.ts).
 
 ### 1. How Lite runs a fullscreen effect
 
@@ -3662,7 +3662,7 @@ Then `await startEngine(engine)`. For `iMouse` (offsets 4–7), convert pointer 
 pixels with a bottom-left origin: `x = offsetX * canvas.width / canvas.clientWidth`,
 `y = canvas.height - offsetY * canvas.height / canvas.clientHeight`. Shadertoy's convention is: `xy`
 is the last position while dragging, `z` is the click x (negative once released), and `w` is the click
-y (positive only on the click frame). [assets/main.ts](skills/lite-port-shadertoy/assets/main.ts) implements it.
+y (positive only on the click frame). [assets/main.ts](https://raw.githubusercontent.com/RaananW/BabylonSkills/main/skills/lite-port-shadertoy/assets/main.ts) implements it.
 
 ### 3. Translate the shader
 
@@ -3696,7 +3696,7 @@ becomes `fn mainImage(fragCoord: vec2f) -> vec4f` plus this entry point:
 }
 ```
 
-The full WGSL is in [assets/main.ts](skills/lite-port-shadertoy/assets/main.ts). The rules that break most ports:
+The full WGSL is in [assets/main.ts](https://raw.githubusercontent.com/RaananW/BabylonSkills/main/skills/lite-port-shadertoy/assets/main.ts). The rules that break most ports:
 
 | GLSL | WGSL | Why |
 |---|---|---|
@@ -3721,7 +3721,7 @@ The full WGSL is in [assets/main.ts](skills/lite-port-shadertoy/assets/main.ts).
 | `gl_FragCoord.xy` | `vec2f(input.position.x, u.iResolution.y - input.position.y)` | Y origin differs |
 
 More rows (arrays, structs, integer math, bit operations, loops with `break`) are in
-[references/glsl-to-wgsl.md](skills/lite-port-shadertoy/references/glsl-to-wgsl.md).
+[references/glsl-to-wgsl.md](https://raw.githubusercontent.com/RaananW/BabylonSkills/main/skills/lite-port-shadertoy/references/glsl-to-wgsl.md).
 
 Don't add gamma correction. Shadertoy writes its output straight to the canvas, and so does the
 effect renderer.
@@ -3964,7 +3964,7 @@ must be `effectFragment`.
 
 Declare uniform, texture, and sampler slots in `bindings`. Update them with `setEffectUniforms` and
 `setEffectTexture`. A sampler binding's `textureBinding` identifies the texture whose sampler it
-uses. The complete animated example is in [assets/main.ts](skills/lite-postprocess/assets/main.ts).
+uses. The complete animated example is in [assets/main.ts](https://raw.githubusercontent.com/RaananW/BabylonSkills/main/skills/lite-postprocess/assets/main.ts).
 
 Use `unregisterEffectRenderer` to pause without freeing resources. Use `disposeEffectRenderer` and
 `disposeEffectWrapper` for teardown.
@@ -4133,7 +4133,7 @@ For synchronous world-space rays, use `pickWithRay(scene, ray)` for bounds-based
 `pickWithRayPrecise` for retained CPU triangle geometry. Precise CPU picking skips actively skinned,
 morphed, or vertex-animated meshes; use GPU picking for those.
 
-A complete procedural hierarchy with click selection is in [assets/main.ts](skills/lite-scene-composition/assets/main.ts).
+A complete procedural hierarchy with click selection is in [assets/main.ts](https://raw.githubusercontent.com/RaananW/BabylonSkills/main/skills/lite-scene-composition/assets/main.ts).
 
 ### Don't
 
@@ -4207,7 +4207,7 @@ describe("movement", () => {
 });
 ```
 
-[assets/null-engine.test.ts](skills/lite-testing/assets/null-engine.test.ts) includes a second test proving that a
+[assets/null-engine.test.ts](https://raw.githubusercontent.com/RaananW/BabylonSkills/main/skills/lite-testing/assets/null-engine.test.ts) includes a second test proving that a
 nonzero `scene.fixedDeltaMs` overrides the delta passed to `stepScene`.
 
 Test patterns:
@@ -4353,7 +4353,7 @@ review the diff image before changing a threshold.
 - Keep software-rendered CI goldens separate from goldens captured on a different GPU path when the
   output is not identical.
 
-[assets/playwright-render.test.ts](skills/lite-testing/assets/playwright-render.test.ts) is a tiny runner built on the
+[assets/playwright-render.test.ts](https://raw.githubusercontent.com/RaananW/BabylonSkills/main/skills/lite-testing/assets/playwright-render.test.ts) is a tiny runner built on the
 installed `playwright` library rather than `@playwright/test`. It launches Chromium once, fails on
 page, console, GPU-validation or device-loss errors, waits for `data-test-ready`, captures the
 canvas and checks RGB MAD.
@@ -4447,7 +4447,7 @@ If a project needs Babylon.js GUI controls rendered inside WebGL/WebGPU (for exa
 in XR), that is Babylon.js territory; see `babylonjs-gui` and `choose-babylon-engine`. Don't mix the
 engines in one scene.
 
-[assets/main.ts](skills/lite-ui-and-overlays/assets/main.ts) combines billboard labels drawn from canvas text, a sprite HUD, a
+[assets/main.ts](https://raw.githubusercontent.com/RaananW/BabylonSkills/main/skills/lite-ui-and-overlays/assets/main.ts) combines billboard labels drawn from canvas text, a sprite HUD, a
 position gizmo on the picked mesh, an HTML status panel and the HTML twin, with procedural content
 only.
 
@@ -4516,7 +4516,7 @@ updateBillboardSprite(tag, { position: [x, y, z] }); // move it later
 
 Draw label text with a 2D canvas (`ctx.fillText`, then `getImageData`) and pack the pixels as atlas
 frames; frames keep input order. Billboards are depth-tested against meshes. Details, blend modes,
-animation and picking are in [references/sprites.md](skills/lite-ui-and-overlays/references/sprites.md).
+animation and picking are in [references/sprites.md](https://raw.githubusercontent.com/RaananW/BabylonSkills/main/skills/lite-ui-and-overlays/references/sprites.md).
 
 ### Vector text
 
@@ -4539,7 +4539,7 @@ export async function addSign(scene: SceneContext): Promise<void> {
 For HUD text, put the same data in `createTextLayer(data, { positionPx: { x, y } })`, then
 `createTextRenderer(engine, { layers: [layer], clear: false })` and `registerTextRenderer` after
 `registerScene`. Update text with `updateDefaultTextData(data, "New text")`. See
-[references/text.md](skills/lite-ui-and-overlays/references/text.md) for layout, coordinates and disposal.
+[references/text.md](https://raw.githubusercontent.com/RaananW/BabylonSkills/main/skills/lite-ui-and-overlays/references/text.md) for layout, coordinates and disposal.
 
 ### HUD and 2D sprites
 
@@ -4585,7 +4585,7 @@ draw on top. Gizmos handle their own pointer input on the engine's canvas; selec
 `Mesh | GaussianSplattingMesh | null`, so look it up in your own list of selectable meshes
 (`meshes.find((m) => m === info.pickedMesh)`) before attaching a gizmo. Without the three `attachControl`
 predicates, dragging a handle also orbits the camera. More in
-[references/gizmos-and-accessibility.md](skills/lite-ui-and-overlays/references/gizmos-and-accessibility.md).
+[references/gizmos-and-accessibility.md](https://raw.githubusercontent.com/RaananW/BabylonSkills/main/skills/lite-ui-and-overlays/references/gizmos-and-accessibility.md).
 
 ### Accessibility
 
@@ -4685,7 +4685,7 @@ setShaderFloat(material, "time", 1.5);
 
 Assign the material to a mesh, add the mesh before `registerScene`, and update animated values with
 `setShaderUniform`, `setShaderFloat`, `setShaderVector3`, or `setShaderMatrix`. See the complete
-procedural example in [assets/main.ts](skills/lite-wgsl-shaders/assets/main.ts).
+procedural example in [assets/main.ts](https://raw.githubusercontent.com/RaananW/BabylonSkills/main/skills/lite-wgsl-shaders/assets/main.ts).
 
 Supported custom uniform types are `f32`, `u32`, `i32`, `vec2<f32>`, `vec3<f32>`, `vec4<f32>`, and
 `mat4x4<f32>`. The setter validates the element count. Do not mutate the `Float32Array` returned by
@@ -4796,7 +4796,7 @@ so it degrades cleanly, and say so to the user:
 - If the app is Lite-first and XR is optional, gate the XR button on `isXrSessionSupported` and keep
   the normal canvas experience working.
 
-[assets/xr-app.ts](skills/lite-xr/assets/xr-app.ts) is a complete VR app (compile-checked; it needs a headset and a
+[assets/xr-app.ts](https://raw.githubusercontent.com/RaananW/BabylonSkills/main/skills/lite-xr/assets/xr-app.ts) is a complete VR app (compile-checked; it needs a headset and a
 browser with the binding to run). Lite XR has no default-experience UI: you create the button.
 
 ### Setup order
@@ -4958,10 +4958,10 @@ Lite loads glTF/GLB, `.env`/HDR environments, USD and Gaussian splats and export
 project, use the `lite-asset-loading` skill instead. Engine setup and a first glTF load are in
 `babylonjs-getting-started`; OBJ, STL and FBX specifics are in `babylonjs-features-not-in-lite`.
 
-[assets/main.ts](skills/babylonjs-asset-loading/assets/main.ts) builds a model procedurally, exports it to GLB bytes with
+[assets/main.ts](https://raw.githubusercontent.com/RaananW/BabylonSkills/main/skills/babylonjs-asset-loading/assets/main.ts) builds a model procedurally, exports it to GLB bytes with
 `GLTF2Export`, loads the bytes into an asset container and instantiates three animated copies. It
 needs no network. Decoder file lists and per-format notes are in
-[references/decoders-and-formats.md](skills/babylonjs-asset-loading/references/decoders-and-formats.md).
+[references/decoders-and-formats.md](https://raw.githubusercontent.com/RaananW/BabylonSkills/main/skills/babylonjs-asset-loading/references/decoders-and-formats.md).
 
 ```bash
 npm install --save-exact @babylonjs/core @babylonjs/loaders
@@ -5632,7 +5632,7 @@ silently:
 ### 3. Give the canvas a real size
 
 Size the canvas with CSS and set `touch-action: none` so camera controls receive touch input. A
-complete page is in [assets/index.html](skills/babylonjs-getting-started/assets/index.html).
+complete page is in [assets/index.html](https://raw.githubusercontent.com/RaananW/BabylonSkills/main/skills/babylonjs-getting-started/assets/index.html).
 
 ```html
 <canvas id="renderCanvas" style="display: block; width: 100%; height: 100%; touch-action: none"></canvas>
@@ -5672,7 +5672,7 @@ export async function createBabylonEngine(canvas: HTMLCanvasElement): Promise<Ab
 
 ### 5. The first scene
 
-[assets/main.ts](skills/babylonjs-getting-started/assets/main.ts) is the complete, runnable version, with a resize observer and a
+[assets/main.ts](https://raw.githubusercontent.com/RaananW/BabylonSkills/main/skills/babylonjs-getting-started/assets/main.ts) is the complete, runnable version, with a resize observer and a
 teardown function.
 
 ```ts
@@ -5882,7 +5882,7 @@ GUI depends on two Babylon.js side-effect imports:
 
 ### Fullscreen UI (HUD)
 
-[assets/main.ts](skills/babylonjs-gui/assets/main.ts) is a runnable scene with a HUD, a label that follows a mesh and a
+[assets/main.ts](https://raw.githubusercontent.com/RaananW/BabylonSkills/main/skills/babylonjs-gui/assets/main.ts) is a runnable scene with a HUD, a label that follows a mesh and a
 clickable panel on a plane.
 
 ```ts
@@ -6028,7 +6028,7 @@ a new WebGPU project, use Babylon Lite with the `lite-materials` and `lite-light
 instead. Set up the engine and scene with `babylonjs-getting-started`; point-light (cube) shadows are
 covered in `babylonjs-features-not-in-lite`.
 
-[assets/main.ts](skills/babylonjs-materials-lighting/assets/main.ts) is a complete, network-free scene: PBR metal, clear-coat, sheen and
+[assets/main.ts](https://raw.githubusercontent.com/RaananW/BabylonSkills/main/skills/babylonjs-materials-lighting/assets/main.ts) is a complete, network-free scene: PBR metal, clear-coat, sheen and
 anisotropic objects, a procedural sky environment and skybox, tone mapping, and a sun with PCF
 shadows.
 
@@ -6107,7 +6107,7 @@ brushed.anisotropy.isEnabled = true;  brushed.anisotropy.direction = new Vector2
 ```
 
 All properties, glass and wax recipes are in
-[references/pbr-extensions.md](skills/babylonjs-materials-lighting/references/pbr-extensions.md).
+[references/pbr-extensions.md](https://raw.githubusercontent.com/RaananW/BabylonSkills/main/skills/babylonjs-materials-lighting/references/pbr-extensions.md).
 
 ### 3. Textures: color space, orientation and sampling
 
@@ -6384,7 +6384,7 @@ Lite project, use `lite-performance`. Moving a WebGPU-only app to Lite is itself
 Lite is tree-shakable, much smaller, and records opaque draws into reusable render bundles
 automatically. See `lite-port-from-babylonjs` before tuning a Babylon.js app that could run on Lite.
 
-[assets/main.ts](skills/babylonjs-performance/assets/main.ts) renders 16,384 thin instances with one frozen material in a single
+[assets/main.ts](https://raw.githubusercontent.com/RaananW/BabylonSkills/main/skills/babylonjs-performance/assets/main.ts) renders 16,384 thin instances with one frozen material in a single
 draw call, uses fast snapshot rendering on WebGPU, falls back to WebGL2 and shows an FPS readout.
 Engine setup follows `babylonjs-getting-started`: `await WebGPUEngine.IsSupportedAsync`, then
 `await engine.initAsync()` (there is no `init()`), else a WebGL2 `Engine`.
@@ -6642,7 +6642,7 @@ export function startOptimizer(scene: Scene): SceneOptimizer {
 
 Both features cut JavaScript cost per frame, not GPU cost, and both are ignored on WebGL. Use only
 one at a time. Details, caveats and counters are in
-[references/webgpu-fast-paths.md](skills/babylonjs-performance/references/webgpu-fast-paths.md).
+[references/webgpu-fast-paths.md](https://raw.githubusercontent.com/RaananW/BabylonSkills/main/skills/babylonjs-performance/references/webgpu-fast-paths.md).
 
 ```ts
 import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
@@ -6829,12 +6829,12 @@ export function createPulseMaterial(scene: Scene): ShaderMaterial {
 - A WGSL compile error doesn't make `material.isReady()` false. Babylon logs it as a
   "WebGPU uncaptured error" warning with the compiler message, so watch the console.
 
-[references/shader-material.md](skills/babylonjs-shaders-and-compute/references/shader-material.md) covers textures, uniform buffers,
+[references/shader-material.md](https://raw.githubusercontent.com/RaananW/BabylonSkills/main/skills/babylonjs-shaders-and-compute/references/shader-material.md) covers textures, uniform buffers,
 the Scene/Mesh includes, instancing, storage buffers, defines and the full GLSL translation.
 
 ### 3. Ship WGSL and GLSL together
 
-[assets/main.ts](skills/babylonjs-shaders-and-compute/assets/main.ts) is a complete scene: a WGSL wave material on WebGPU and the GLSL
+[assets/main.ts](https://raw.githubusercontent.com/RaananW/BabylonSkills/main/skills/babylonjs-shaders-and-compute/assets/main.ts) is a complete scene: a WGSL wave material on WebGPU and the GLSL
 version on WebGL2, both registered under one name. The pattern:
 
 ```ts
@@ -7052,7 +7052,7 @@ export async function scaleOnGpu(engine: WebGPUEngine, input: Float32Array, scal
   `dispatchWhenReady` waits. Counts are workgroups, not threads.
 - `ComputeShader` has no `dispose()`; dispose its buffers and textures.
 
-[references/compute.md](skills/babylonjs-shaders-and-compute/references/compute.md) covers storage textures, sampled textures, indirect
+[references/compute.md](https://raw.githubusercontent.com/RaananW/BabylonSkills/main/skills/babylonjs-shaders-and-compute/references/compute.md) covers storage textures, sampled textures, indirect
 dispatch and feeding compute output to a `ShaderMaterial`.
 
 ### 7. Custom post-processes, briefly
@@ -7144,7 +7144,7 @@ import { WebXRFeatureName } from "@babylonjs/core/XR/webXRFeaturesManager";
 xr.baseExperience.featuresManager.enableFeature(WebXRFeatureName.LAYERS, "latest", {}, true, true);
 ```
 
-[assets/main.ts](skills/babylonjs-xr/assets/main.ts) is a complete WebGL2 scene with a guarded custom Enter VR button.
+[assets/main.ts](https://raw.githubusercontent.com/RaananW/BabylonSkills/main/skills/babylonjs-xr/assets/main.ts) is a complete WebGL2 scene with a guarded custom Enter VR button.
 It renders normally without a headset and does not create a partial XR experience when WebXR is
 unavailable.
 

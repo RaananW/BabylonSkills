@@ -11,4 +11,5 @@ This repository publishes Agent Skills for Babylon Lite and Babylon.js. When wor
 - Run `pnpm check` before finishing. It must pass.
 - When asked to re-verify skills after an engine update, follow "Re-verifying a skill" in
   CONTRIBUTING.md. To bump engines, use `pnpm update:engines` rather than editing versions by hand.
-- Repository owner and package names are provisional. Keep them only in `config/project.json`.
+- The repository lives at https://github.com/RaananW/BabylonSkills. npm package names are provisional
+  until published. Keep names, owner and URLs only in `config/project.json`.

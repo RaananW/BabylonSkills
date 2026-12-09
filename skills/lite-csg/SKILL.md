@@ -4,8 +4,8 @@ description: Combine meshes with constructive solid geometry (CSG) in Babylon Li
 license: Apache-2.0
 metadata:
   engine: lite
-  babylon-lite: ">=1.43.0 <1.44.0"
-  last-verified: "2026-12-03"
+  babylon-lite: ">=1.43.0 <1.45.0"
+  last-verified: "2026-12-09"
 ---
 
 # Constructive solid geometry in Babylon Lite

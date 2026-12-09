@@ -1,6 +1,6 @@
 # @babylonjs/lite API: frame-graph
 
-<!-- Generated from @babylonjs/lite@1.43.0 by tools/gen-api-index.ts. Do not edit. -->
+<!-- Generated from @babylonjs/lite@1.44.0 by tools/gen-api-index.ts. Do not edit. -->
 
 ## Functions
 
@@ -15,13 +15,14 @@
 - `buildFrameGraphTask(fg: FrameGraph, task: Task): void` — Record and initialize one task already present in a live graph without rebuilding existing tasks.
 - `createClearTextureTask(config: ClearTextureTaskConfig, engine: EngineContext, scene?: SceneContext): ClearTextureTask` — Create a drawless clear task with independently selectable attachment aspects.
 - `createCopyToTextureTask(config: CopyToTextureTaskConfig, engine: EngineContext, scene: SceneContext): CopyToTextureTask` — Create a frame-graph task that copies, blits, or resolves one render target color attachment into another.
-- `createDepthPyramid(engine: EngineContext, opts: DepthPyramidOptions): DepthPyramid` — Create a hierarchical depth pyramid sized `width`×`height`.
-- `createDepthPyramidTask(engine: EngineContext, scene: SceneContext, opts: DepthPyramidTaskOptions): Task` — Create a frame-graph task that rebuilds `pyramid` from `source()` into the FRAME command encoder each frame.
+- `createDepthPyramid(engine: EngineContext, opts: DepthPyramidOptions): DepthPyramid` — Create a hierarchical depth pyramid for a `width`×`height` depth source.
+- `createDepthPyramidTask(engine: EngineContext, scene: SceneContext, opts: DepthPyramidTaskOptions | DepthPyramidRenderTargetTaskOptions): Task` — Create a frame-graph task that rebuilds `pyramid` from `source()` into the FRAME command encoder each frame.
 - `createDepthResolveTask(config: DepthResolveTaskConfig, engine: EngineContext, scene: SceneContext): Task` — Create a frame-graph task that resolves `sourceTexture`'s multisampled depth into `targetTexture`'s single-sample depth.
 - `createFrameGraphContext(surface: SurfaceContext, options?: FrameGraphContextOptions): FrameGraphContext` — Create a scene-less frame-graph context bound to `surface`, for fullscreen effects and post-process chains.
 - `createGenerateMipMapsTask<T extends RenderTarget | Texture2D>(config: GenerateMipMapsTaskConfig<T>, engine: EngineContext, scene?: SceneContext): GenerateMipMapsTask<T>` — Create a task that records prepared mipmap blits into the current frame encoder.
 - `createGeometryRendererTask(config: GeometryRendererTaskConfig, engine: EngineContext, scene: SceneContext): GeometryRendererTask` — Create a geometry-renderer task.
 - `createImageProcessingTask(config: ImageProcessingTaskConfig, engine: EngineContext, scene: SceneContext): Task` — Create a frame-graph task that applies the scene's image-processing settings (exposure, contrast, tone mapping) to a color source and draws it to the swapchain.
+- `createMsaaResolveTask(config: MsaaResolveTaskConfig, engine: EngineContext, scene?: SceneContext): MsaaResolveTask` — Create a task that resolves a multisampled colour target, and optionally its depth, into single-sample targets for post-process and screen-space tasks.
 - `createRenderTask(config: RenderTaskConfig, engine: EngineContext, scene: SceneContext): RenderTask` — Create a render task, auto-mirroring the scene unless disabled or populated with `addMeshToTask`.
 - `disposeFrameGraphContext(ctx: FrameGraphContext): void` — Unregister and dispose all GPU resources owned by the standalone frame graph.
 - `enableGeometryVelocity(task: GeometryRendererTask, options?: GeometryVelocityOptions): void` — Enable previous material-point motion for PBR/Standard geometry before scene registration.
@@ -36,6 +37,7 @@
 - `removeTask(target: FrameGraph | SceneContext, task: Task): boolean` — Detach every registration of a task without disposing its passes or resources.
 - `setShadowCasterMaxCascade(mesh: Mesh, maxCascade: number): void` — Cap the cascades a caster mesh renders into: the mesh casts only into cascade layers `0..maxCascade` (0 = the nearest).
 - `setShadowTaskCasterMeshes(shadowGenerator: ShadowGenerator, casterMeshes: readonly Mesh[]): void` — Register scene-owned shadow caster inputs for a generator.
+- `splitLinearSceneTasks(scene: SceneContext, engine: EngineContext): LinearSceneTasks` — Split the linear HDR rendering of an unregistered scene into opaque, after-opaque and transparent frame-graph tasks, so that other tasks can run between them.
 - `unregisterFrameGraphContext(ctx: FrameGraphContext): void` — Unregister the standalone frame-graph context from its surface.
 
 ## Enums
@@ -50,7 +52,8 @@
 - `interface CopyToTextureTaskConfig` — Options used to create a copy-to-texture frame-graph task.
 - `interface DepthPyramid` — A rebuildable hierarchical depth pyramid.
 - `interface DepthPyramidOptions`
-- `interface DepthPyramidTaskOptions` — Options for `createDepthPyramidTask`.
+- `interface DepthPyramidRenderTargetTaskOptions` — Options for `createDepthPyramidTask` reading a render target's depth attachment (e.g. a geometry renderer's `geometryDepthTexture`); the pyramid follows the target's size.
+- `interface DepthPyramidTaskOptions` — Options for `createDepthPyramidTask` reading a sampled depth texture.
 - `interface DepthResolveTaskConfig` — Options for a depth-resolve frame-graph task.
 - `interface FrameGraph` — The frame graph — an ordered list of tasks.
 - `interface FrameGraphContext extends RenderingContext_2` — A scene-less rendering context driven directly by a FrameGraph.
@@ -61,6 +64,9 @@
 - `interface GeometryRendererTaskConfig` — Configuration for a geometry-renderer frame-graph task.
 - `interface GeometryVelocityOptions`
 - `interface ImageProcessingTaskConfig` — Configuration for `createImageProcessingTask`: the color source to apply exposure/contrast/tone-mapping to.
+- `interface LinearSceneTasks` — The phases of a linear HDR scene render task, exposed as frame-graph tasks.
+- `interface MsaaResolveTask extends Task` — Resolves a multisampled colour target, and optionally its depth, into single-sample targets it owns.
+- `interface MsaaResolveTaskConfig` — Configuration for `createMsaaResolveTask`.
 - `interface Pass` — Base interface every frame-graph pass implements: a named unit of GPU work with `_initialize` / `_execute` / `_dispose` lifecycle hooks.
 - `interface RenderPass extends Pass` — A frame-graph pass that begins a render pass into its bound `RenderTarget`, runs an execute callback, then ends the pass.
 - `interface RenderTask extends Task` — A frame-graph task that records a single `RenderPass`, binds the scene's `RenderTarget`, and draws renderables into it.

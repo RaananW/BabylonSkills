@@ -4,7 +4,7 @@ description: Test Babylon Lite apps with deterministic null-engine unit tests an
 license: Apache-2.0
 metadata:
   engine: lite
-  babylon-lite: ">=1.43.0 <1.44.0"
+  babylon-lite: ">=1.43.0 <1.45.0"
   last-verified: "2026-12-09"
 ---
 
@@ -238,9 +238,9 @@ jobs:
       CI: "true"
       APP_URL: http://127.0.0.1:4173
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: pnpm

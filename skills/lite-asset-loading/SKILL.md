@@ -4,8 +4,8 @@ description: Load, attach and export Babylon Lite assets - glTF/GLB from URLs or
 license: Apache-2.0
 metadata:
   engine: lite
-  babylon-lite: ">=1.43.0 <1.44.0"
-  last-verified: "2026-12-02"
+  babylon-lite: ">=1.43.0 <1.45.0"
+  last-verified: "2026-12-09"
 ---
 
 # Asset loading and export
@@ -77,9 +77,8 @@ async function main(): Promise<void> {
     const scene = createSceneContext(engine);
 
     addToScene(scene, await loadGltf(engine, "/models/product.glb"));
-    // Host the .env and the BRDF lookup-table PNG with your app; brdfUrl is required.
+    // The BRDF lookup table is bundled with Lite and loaded on demand; pass brdfUrl only to override it.
     await loadEnvironment(scene, "/environment/studio.env", {
-        brdfUrl: "/environment/environmentBRDF.png",
         skyboxUrl: "/environment/studio.env",
         skipGround: true,
     });
@@ -92,15 +91,16 @@ async function main(): Promise<void> {
 main().catch(console.error);
 ```
 
-The options object and `brdfUrl` are required. `skyboxUrl` may be `.env` to reuse the specular
+The options object is optional. Lite bundles the BRDF lookup table and imports it lazily the first time
+an environment loads; set `brdfUrl` only to serve your own PNG (for example to keep the inlined image out
+of a strict CSP). `skyboxUrl` may be `.env` to reuse the specular
 cubemap or `.dds` for a separate DDS skybox. Omit it for the flat-color background, or set
 `skipSkybox`.
 
 ### DDS cubemap
 
-Use `loadDdsEnvironment(scene, ddsUrl, { brdfUrl, skipSkybox?, skipGround? })`. It uploads all
-prefiltered mip levels and computes irradiance spherical harmonics from mip 0. Its `brdfUrl` is also
-required.
+Use `loadDdsEnvironment(scene, ddsUrl, options?)` with optional `brdfUrl`, `skipSkybox` and `skipGround`.
+It uploads all prefiltered mip levels and computes irradiance spherical harmonics from mip 0.
 
 ### Radiance HDR
 
@@ -111,8 +111,8 @@ prefiltered cubemap, generates its BRDF LUT on the GPU and computes irradiance. 
 ### Procedural sky
 
 `loadProceduralSkyEnvironment` works only on an unregistered scene that has no environment yet. It
-requires `brdfUrl`, `sunDirection`, `luminance`, `turbidity`, `rayleigh`, `mieCoefficient` and
-`mieDirectionalG`. Change it later with `updateProceduralSkyEnvironment`; a superseded update
+requires `sunDirection`, `luminance`, `turbidity`, `rayleigh`, `mieCoefficient` and
+`mieDirectionalG`; `brdfUrl` is optional. Change it later with `updateProceduralSkyEnvironment`; a superseded update
 resolves to `false`.
 
 ### Six-face skybox only
@@ -225,7 +225,6 @@ CPU geometry was updated too. It embeds texture readbacks as PNG and returns a
 - Don't pass an options object to `loadGltf`; this version has explicit feature functions instead.
 - Don't expect raw `.gltf` bytes to resolve sibling files; use a URL or package them into GLB/data
   URIs.
-- Don't omit `brdfUrl` from `.env`, DDS or procedural environment loading.
 - Don't use `loadSkybox` when the material needs image-based lighting.
 - Don't call `loadProceduralSkyEnvironment` after registration or after another environment exists.
 - Don't call `addToScene` on a mesh returned by `loadSplat`, `loadSOG` or `loadSPZ`; those loaders

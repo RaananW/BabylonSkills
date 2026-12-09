@@ -51,8 +51,9 @@ try {
         // Warnings carry WebGPU validation messages; print them only when an example fails.
         const warnings: string[] = [];
         page.on("console", (m) => {
-            if (m.type() === "error" && !m.text().startsWith("Failed to load resource")) errors.push(m.text());
-            else if (m.type() === "warning") warnings.push(m.text().slice(0, 300));
+            const text = String(m.text() ?? "");
+            if (m.type() === "error" && !text.startsWith("Failed to load resource")) errors.push(text);
+            else if (m.type() === "warning") warnings.push(text.slice(0, 300));
         });
         page.on("pageerror", (e) => void errors.push(e.message));
         page.on("response", (r) => void (r.status() >= 400 && !r.url().endsWith("/favicon.ico") && errors.push(`HTTP ${r.status()} ${r.url()}`)));

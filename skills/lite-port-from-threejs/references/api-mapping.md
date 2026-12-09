@@ -14,7 +14,7 @@ resolve condition (see SKILL.md section 2). Add every Lite object with `addToSce
 | `new WebGLRenderer({ alpha: true })` + transparent clear | `createEngine(canvas, { alphaMode: "premultiplied" })` + `scene.clearColor.a = 0` | |
 | `new Scene()` | `createSceneContext(engine)` | |
 | `scene.background = new Color(hex)` | `scene.clearColor = { r, g, b, a: 1 }` with `hex / 255` channels | Display values, not linear. |
-| `scene.environment` / `RGBELoader` + PMREM | `await loadHdrEnvironment(scene, url)` or `await loadEnvironment(scene, envUrl, { brdfUrl })` | See `lite-asset-loading`. |
+| `scene.environment` / `RGBELoader` + PMREM | `await loadHdrEnvironment(scene, url)` or `await loadEnvironment(scene, envUrl)` | See `lite-asset-loading`. |
 | `scene.fog = new Fog(color, near, far)` | `setFog(scene, { mode: 3, start: near, end: far, density: 0, color })` | Before registration. Color in display values. |
 | `scene.fog = new FogExp2(color, density)` | `setFog(scene, { mode: 2, density, start: 0, end: 0, color })` | Same `exp(-(density·d)²)` curve. |
 | `renderer.toneMapping = ACESFilmicToneMapping`, `toneMappingExposure` | `scene.imageProcessing.toneMappingEnabled = true`, `.toneMapping = AcesToneMapping`, `.exposure` | Before registration; afterwards `setSceneImageProcessing`. Applies to PBR materials. |

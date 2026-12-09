@@ -1,6 +1,6 @@
 # @babylonjs/lite API: texture
 
-<!-- Generated from @babylonjs/lite@1.43.0 by tools/gen-api-index.ts. Do not edit. -->
+<!-- Generated from @babylonjs/lite@1.44.0 by tools/gen-api-index.ts. Do not edit. -->
 
 ## Functions
 
@@ -18,10 +18,11 @@
 - `createTexture2DArrayFromPixels(engine: EngineContext, data: Uint8Array, width: number, height: number, layers: number, options?: TextureArrayOptions): Texture2DArray` — Create a 2D texture array from a tightly-packed RGBA8 byte buffer covering **every** layer — the array analog of `createTexture3DFromPixels`, and the raw-bytes counterpart to `createTexture2DArrayFromUrls`.
 - `createTexture2DArrayFromUrls(engine: EngineContext, urls: readonly [string, ...string[]], options?: TextureArrayFromUrlsOptions): Promise<Texture2DArray>` — Create a 2D texture array and populate every layer from a list of image URLs — one URL per layer, in order.
 - `createTexture2DFromExternalImage(engine: EngineContext, source: GPUCopyExternalImageSource, options?: ExternalImageTexture2DOptions): Promise<Texture2D>` — Create a fresh, normal `Texture2D` from an already-decoded external image.
-- `createTexture2DFromPixels(engine: EngineContext, data: Uint8Array, width: number, height: number, options?: PixelsTexture2DOptions): Texture2D` — Create a `Texture2D` from a tightly-packed RGBA8 byte buffer.
+- `createTexture2DFromPixels(engine: EngineContext, data: Uint8Array | null, width: number, height: number, options?: PixelsTexture2DOptions): Texture2D` — Create a `Texture2D` from a tightly-packed RGBA8 byte buffer.
 - `createTexture3DFromPixels(engine: EngineContext, data: Uint8Array, width: number, height: number, depth: number, options?: PixelsTexture3DOptions): Texture3D` — Create a **3D** texture from a tightly-packed RGBA8 byte buffer — the volumetric analog of `createTexture2DFromPixels`.
 - `createTextureRenderTarget(_engine: EngineContext, texture: Texture2D, options?: TextureRenderTargetOptions): RenderTarget` — Wrap one layer and mip level of an existing renderable texture as a `RenderTarget`, so a frame-graph task (a render-draw task, an effect task, a clear) can draw into it: a tile slot of a texture array, a mip of a pyrami…
 - `disposeHtmlTexture(tex: HtmlTexture2D): void` — Detach the paint listener and release the GPU texture.
+- `disposePrefilteredCubeTexture(cube: CubeTexture): void` — Release the GPU memory of a cube returned by `prefilterCubeTexture`, once nothing renders with it (e.g. after replacing an SSR task's `environment`).
 - `disposeRenderTargetTexture(result: RenderTargetTextureResult): void` — Release the target's attachment ownership.
 - `enableKtx2WorkerDecoding(options?: Ktx2WorkerDecodingOptions): void` — Transcode KTX2/Basis textures in a pool of Web Workers instead of on the main thread.
 - `getTextureCoordinateIndex(texture: Texture2D): 0 | 1` — Return the texture wrapper's selected material UV set.
@@ -40,6 +41,7 @@
 - `loadKtxTexture2D(engine: EngineContext, baseUrl: string, suffixes: string[], opts?: Texture2DOptions): Promise<Texture2D>` — Load a texture with KTX compressed format auto-selection and fallback.
 - `loadTexture2D(engine: EngineContext, url: string, opts?: Texture2DOptions): Promise<Texture2D>` — Load an image from `url` into a GPU `Texture2D`, generating mipmaps by default.
 - `onRenderTargetTextureResize(result: RenderTargetTextureResult, callback: () => void): () => void` — Invoke `callback` after a surface-sized render-target texture replaces its GPU attachments.
+- `prefilterCubeTexture(engine: EngineContext, cube: CubeTexture, options?: PrefilterCubeTextureOptions): CubeTexture` — Convolve `cube` with the GGX lobe into a new linear rgba16float cube of the same size with a full mip chain: mip `m` holds GGX α = min(2^(m/0.8) / size, 1), Babylon.js's LOD mapping (scale 0.8), and mip 0 a copy (exact …
 - `readTexturePixelsRGBA8(engine: EngineContext, texture: Texture2D | CubeTexture, options?: TextureReadbackOptions): Promise<TextureReadbackResult>` — Read a sampleable color texture without changing it or requiring COPY_SRC usage.
 - `requestHtmlTextureUpdate(engine: EngineContext, tex: HtmlTexture2D): void` — Ask the texture to refresh from the current DOM state.
 - `setKtx2DecoderUrl(url: string, wasmUrls?: Record<string, Record<string, string>>): void` — Override the URL of the KTX2/Basis decoder script (and, optionally, the URLs of the WASM/JS transcoder modules it pulls).
@@ -55,6 +57,10 @@
 - `whenHtmlTextureReady(tex: HtmlTexture2D): Promise<void>` — Resolve when the texture's first native or SVG upload succeeds.
 - `withSampledDepthTexture(engine: EngineContext, target: RenderTarget): Texture2D` — Opt in to a sampled depth facade by passing this helper to an RTT factory.
 
+## Constants
+
+- `const tentMipmapFilter: MipmapFilter` — Binomial [1 3 3 1] / 8 mip downsampling (`prepareTentMipmaps`) for `createGenerateMipMapsTask`'s `filter`: mip chains that stay stable under camera motion when coarse levels are read, e.g. by rough screen-space reflecti…
+
 ## Interfaces
 
 - `interface ArrayLayerUploadOptions` — Per-layer upload options for `uploadImageToArrayLayer()` / `loadImageToArrayLayer()`.
@@ -67,8 +73,10 @@
 - `interface HtmlTexture2DOptions extends DynamicTexture2DOptions` — Options for `createHtmlTexture`.
 - `interface Ktx2TextureArrayOptions` — Options for `createTexture2DArrayFromKtx2`.
 - `interface Ktx2WorkerDecodingOptions` — Options for `enableKtx2WorkerDecoding`.
+- `interface MipmapFilter` — Downsampling kernel of a generated mip chain.
 - `interface PixelsTexture2DOptions` — Sampler and format overrides for `createTexture2DFromPixels()`.
 - `interface PixelsTexture3DOptions` — Sampler / format overrides for `createTexture3DFromPixels()`.
+- `interface PrefilterCubeTextureOptions` — Options of `prefilterCubeTexture`.
 - `interface RenderTargetSurfaceSize` — Surface-relative render-target dimensions.
 - `interface RenderTargetTextureResult` — Eager render-target allocation and sampled attachment facades.
 - `interface RenderTexture2DOptions` — Sampler / format overrides for `createRenderTexture2D()`.

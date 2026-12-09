@@ -144,7 +144,7 @@ before writing them.
 | `NodeMaterial.ParseFromSnippetAsync(id)` | `parseNodeMaterialFromSnippet(engine, id)` | |
 | `new DynamicTexture(...)` | `createDynamicTexture(engine, w, h)` + `updateDynamicTexture` | |
 | `RawTexture` | `createTexture2DFromPixels(engine, data, w, h)` | |
-| `scene.environmentTexture = CubeTexture.CreateFromPrefilteredData(env)`, `createDefaultEnvironment()` | `await loadEnvironment(scene, envUrl, { brdfUrl, skyboxUrl?, skipGround? })` | `brdfUrl` (a BRDF LUT PNG you host) is required. |
+| `scene.environmentTexture = CubeTexture.CreateFromPrefilteredData(env)`, `createDefaultEnvironment()` | `await loadEnvironment(scene, envUrl, { skyboxUrl?, skipGround? })` | The BRDF LUT is bundled; `brdfUrl` only overrides it. |
 | `new HDRCubeTexture(url, ...)` | `await loadHdrEnvironment(scene, url, options)` | |
 | Six-face skybox (`CubeTexture` + skybox box) | `await loadSkybox(scene, baseUrl, ext, size)` | |
 

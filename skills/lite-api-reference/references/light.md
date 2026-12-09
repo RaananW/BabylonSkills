@@ -1,6 +1,6 @@
 # @babylonjs/lite API: light
 
-<!-- Generated from @babylonjs/lite@1.43.0 by tools/gen-api-index.ts. Do not edit. -->
+<!-- Generated from @babylonjs/lite@1.44.0 by tools/gen-api-index.ts. Do not edit. -->
 
 ## Functions
 
@@ -13,6 +13,8 @@
 - `createPointLight(position: [number, number, number], intensity?: number): PointLight` — Creates a point light that emits in all directions from `position` with distance falloff.
 - `createRectAreaLight(position: [number, number, number], width: number, height: number, intensity?: number): RectAreaLight` — Create scene-free rectangular light data.
 - `createSpotLight(position: [number, number, number], direction: [number, number, number], angle: number, exponent: number, intensity?: number): SpotLight` — Creates a spot light: a cone of light from `position` aimed along `direction`.
+- `disableLightCookie(scene: SceneContext, cookie: LightCookie): void` — Remove a cookie previously returned by `enableLightCookie` for this scene.
+- `enableLightCookie(scene: SceneContext, light: LightCookieLight, options: LightCookieOptions): LightCookie` — Add a cookie to `light`: the light crossing the rectangle described by `options` is tinted by the texture.
 - `enableRectAreaLights(scene: SceneContext): Promise<void>` — Prepare Babylon LTC tables and any assigned preprocessed emission images before scene registration/rebuild.
 - `markClusteredLightContainerDirty(container: ClusteredLightContainer): void` — Force the container's GPU light state to re-upload next frame.
 - `processAreaLightTexture(engine: EngineContext, source: Texture2D): Promise<Texture2D>` — Preprocess an ordinary color texture for RectAreaLight emission.
@@ -34,7 +36,13 @@
 - `interface ClusteredSpotLightOptions extends ClusteredPointLightOptions` — Options for `createClusteredSpotLight`.
 - `interface HemisphericLight extends LightBase`
 - `interface LightBase extends SceneNode` — Shared base for all light types.
+- `interface LightCookie` — A light cookie: a textured rectangle that filters the light crossing it.
+- `interface LightCookieOptions` — Options for `enableLightCookie`.
 - `interface PointLight extends LightBase`
 - `interface RectAreaLight extends LightBase` — A single-sided rectangular emitter, shining along its SceneNode's local -Z axis.
 - `interface SpotLight extends LightBase`
+
+## Types
+
+- `type LightCookieLight = DirectionalLight | PointLight | SpotLight` — Lights that accept cookies.
 

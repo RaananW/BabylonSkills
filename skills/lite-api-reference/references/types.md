@@ -1,6 +1,6 @@
 # @babylonjs/lite API: types
 
-<!-- Generated from @babylonjs/lite@1.43.0 by tools/gen-api-index.ts. Do not edit. -->
+<!-- Generated from @babylonjs/lite@1.44.0 by tools/gen-api-index.ts. Do not edit. -->
 
 ## Interfaces
 
@@ -21,10 +21,12 @@
 - `interface FgCapabilities` — Scene-owned capabilities a block may invoke WITHOUT a scene reference.
 - `interface FgDataSocket` — A data input/output port — plain data.
 - `interface FgSignalSocket` — A control-flow (signal) port — plain data.
+- `interface FogVolumeBounds`
+- `interface FogVolumeDensityMask` — A Lite 3D texture whose red channel multiplies the volume's density (HDRP's density mask).
+- `interface FogVolumeDensitySource` — A bounded multiplier evaluated in volume-local coordinates.
 - `interface GamepadButtonState` — One copied gamepad button; independent of the browser's live object.
 - `interface GaussianPointSplattingProgress` — Accumulation progress for the most recently rendered view.
 - `interface GaussianSplatStreamStats`
-- `interface GeometryRendererTextureDescription` — One MRT color attachment requested by the user.
 - `interface GlowColor` — Reusable glow color; native callbacks mutate these fields rather than allocating colors.
 - `interface GltfMetadata` — glTF-specific metadata exposed on Lite scene objects.
 - `interface ImageProcessingConfig` — Image processing configuration.
@@ -86,6 +88,8 @@
 - `interface UsdTimings` — Native extraction durations, in milliseconds.
 - `interface VatClip` — Where one clip landed in the baked texture: its first row, its frame count, and its native fps.
 - `interface Vec4` — 4-component vector (homogeneous coords, quaternion, tangent)
+- `interface VolumetricFogDensitySource` — An optional spatial density model.
+- `interface VolumetricFogField` — A user-defined per-point WGSL field with optional uniforms.
 - `interface XrButtonState` — State of a single controller button/trigger for the current frame.
 - `interface XrGpuBinding` — The draft WebGPU XR binding: creates compositor layers backed by WebGPU textures and hands out per-view sub-images each frame.
 - `interface XrGpuBindingConstructor` — Constructor shape of the global `XRGPUBinding`, present only on UAs that implement the draft binding.
@@ -113,8 +117,10 @@
 - `type ComputeUniformScalarType = "f32" | "u32" | "i32" | "f16"` — Scalar types supported by typed compute-uniform writers.
 - `type ComputeUniformType = ComputeUniformScalarType | ComputeUniformVectorType | ComputeUniformMatrixType` — WGSL host-shareable types supported by typed compute-uniform writers.
 - `type ComputeUniformVectorType = 'vec${2 | 3 | 4}<${ComputeUniformScalarType}>'` — Vector types supported by typed compute-uniform writers.
-- `type DepthPyramidReduce = "min" | "max"` — How each coarser pyramid level combines its four child texels.
+- `type DepthPyramidReduce = "min" | "max" | "nearestFarthest"` — How each coarser pyramid level combines its four child texels.
 - `type EffectBindingKind = "uniform" | "texture" | "sampler"` — Kind of GPU binding an effect exposes: a uniform buffer, a sampled texture, or a sampler.
+- `type FogVolumeBlendMode = "additive" | "multiply" | "overwrite" | "min" | "max"` — How a volume combines with the volumes before it, in selection order.
+- `type FogVolumeShape = "box" | "ellipsoid" | "custom" | "global"`
 - `type GaussianSplatStreamPhase = "bootstrap" | "streaming" | "idle" | "budget-limited" | "error" | "disposed"`
 - `type GlowEmissiveColorSelector = (mesh: Mesh, material: Material, result: GlowColor) => void` — Source-surface color override.
 - `type GlowEmissiveTextureSelector = (mesh: Mesh, material: Material) => Texture2D | null` — Returning null explicitly suppresses the material's emissive texture.
@@ -134,6 +140,7 @@
 - `type PropertyAnimationInterpolation = "linear" | "step"` — Interpolation mode between keyframes: smooth `"linear"` or hold-previous `"step"`.
 - `type RenderPassExecuteFunc = (pass: GPURenderPassEncoder) => number` — Body of a render pass — receives the live render-pass encoder and returns the number of draws issued.
 - `type RenderTaskGpuTimingStatus = "unsupported" | "disabled" | "pending" | "available" | "error"` — Availability / lifecycle state for per-frame-graph-task GPU timings.
+- `type ScreenSpaceReflectionEnvironment = CubeTexture | EnvironmentTextures` — Prefiltered radiance cube that SSR reflects where it finds no hit: a GGX mip chain read at each pixel's roughness with Babylon.js's LOD mapping (`log2(size·α)·lodGenerationScale + lodGenerationOffset`).
 - `type ShaderAttributeName = "position" | "normal" | "uv" | "uv2" | "tangent" | "color" | "joints" | "weights" | "joints1" | "weights1"` — Vertex attribute names a ShaderMaterial can bind.
 - `type ShaderDefineMap = Readonly<Record<string, ShaderDefineValue>>` — Map of WGSL preprocessor define names to their values.
 - `type ShaderDefineValue = boolean | number` — Value of a WGSL preprocessor define — boolean toggle or numeric constant.
@@ -147,6 +154,8 @@
 - `type SpriteSampling = "linear" | "nearest"` — Texture sampling mode for a sprite atlas.
 - `type SsaoQuality = "low" | "medium" | "high" | "ultra"` — Fixed spatial sampling presets, independent of temporal history and resolution.
 - `type TrianglePickingPredicate = (p0: Point3, p1: Point3, p2: Point3, ray: Ray, i0: number, i1: number, i2: number) => boolean` — Decide whether a triangle participates in a precise ray pick.
+- `type VolumetricFogDepthMapping = ViewVolumeDepthMapping` — Distribution of fog slices in the installed axial or ray-distance coordinate.
+- `type VolumetricFogLightSource = DirectionalLight | PointLight | SpotLight | HemisphericLight`
 - `type XrControllerMeshFactory = (engine: EngineContext, scene: SceneContext, handedness: XrHandedness) => Mesh` — Builds the mesh drawn for one controller.
 - `type XrHandJointMeshFactory = (engine: EngineContext, scene: SceneContext, handedness: XrHandedness) => Mesh` — Builds the mesh drawn for one hand joint.
 - `type XrReferenceSpaceType = "viewer" | "local" | "local-floor" | "bounded-floor" | "unbounded"` — Reference-space type for an XR session.

@@ -1,8 +1,8 @@
-# @babylonjs/lite 1.43.0 API index
+# @babylonjs/lite 1.44.0 API index
 
-<!-- Generated from @babylonjs/lite@1.43.0 by tools/gen-api-index.ts. Do not edit. -->
+<!-- Generated from @babylonjs/lite@1.44.0 by tools/gen-api-index.ts. Do not edit. -->
 
-2139 public exports, grouped by the module folder that defines them. Types are grouped with the functions that use them.
+2212 public exports, grouped by the module folder that defines them. Types are grouped with the functions that use them.
 
 | Category | Exports | Examples |
 |---|---|---|
@@ -18,12 +18,12 @@
 | [engine](engine.md) | 58 | `captureScreenshot`, `createDevice`, `createEngine`, `createMipMappedRenderTarget` |
 | [export-gltf](export-gltf.md) | 1 | `exportSceneAsGlb` |
 | [flow-graph](flow-graph.md) | 67 | `activateSignal`, `addFlowGraph`, `addFlowGraphEditorJson`, `addPending` |
-| [frame-graph](frame-graph.md) | 58 | `addMeshesToTask`, `addMeshToTask`, `addPassDependencies`, `addRenderPass` |
+| [frame-graph](frame-graph.md) | 64 | `addMeshesToTask`, `addMeshToTask`, `addPassDependencies`, `addRenderPass` |
 | [gaussian-point-splatting](gaussian-point-splatting.md) | 4 | `disableGaussianPointSplatting`, `enableGaussianPointSplatting` |
 | [gizmo](gizmo.md) | 66 | `attachAxisDragGizmoToNode`, `attachAxisScaleGizmoToNode`, `attachBoundingBoxGizmoToNode`, `attachCameraGizmoToCamera` |
 | [input](input.md) | 10 | `createKeyboardInput`, `createPointerInput`, `disposeKeyboardInput`, `disposePointerInput` |
 | [large-world](large-world.md) | 1 | `getFloatingOriginOffset` |
-| [light](light.md) | 27 | `addClusteredLightContainer`, `createClusteredLightContainer`, `createClusteredPointLight`, `createClusteredSpotLight` |
+| [light](light.md) | 32 | `addClusteredLightContainer`, `createClusteredLightContainer`, `createClusteredPointLight`, `createClusteredSpotLight` |
 | [loader-babylon](loader-babylon.md) | 1 | `loadBabylon` |
 | [loader-env](loader-env.md) | 9 | `computeProceduralSkySunColor`, `loadDdsEnvironment`, `loadEnvironment`, `loadProceduralSkyEnvironment` |
 | [loader-gltf](loader-gltf.md) | 15 | `createKhrInteractivityRuntimeValueSnapshot`, `enableGltfCameras`, `enableGltfCpuTangents`, `enableUnsupportedGltfMaterialExtension` |
@@ -32,7 +32,7 @@
 | [loader-splat](loader-splat.md) | 4 | `loadSOG`, `loadSplat`, `loadSPZ` |
 | [loader-splat-stream](loader-splat-stream.md) | 5 | `attachGaussianSplatStream`, `disposeGaussianSplatStream`, `loadGaussianSplatStream` |
 | [loader-usd](loader-usd.md) | 5 | `disposeUsd`, `loadUsd` |
-| [material](material.md) | 264 | `bakeStdPluginMaterial`, `buildDdsSkyboxRenderable`, `clearPbrLocalEnvironment`, `createGridMaterial` |
+| [material](material.md) | 268 | `bakeStdPluginMaterial`, `buildDdsSkyboxRenderable`, `clearPbrLocalEnvironment`, `createGridMaterial` |
 | [math](math.md) | 92 | `addPolarToRef`, `addSphericalToRef`, `addVec3`, `addVec3InPlace` |
 | [mesh](mesh.md) | 139 | `addHierarchyInstance`, `addThinInstance`, `bakeCurrentTransformIntoVertices`, `bakeTransformIntoVertices` |
 | [mesh-lod](mesh-lod.md) | 21 | `addMeshLoDToScene`, `createMeshLoDInstance`, `disposeMeshLoDAsset`, `getMeshLoDDiagnostics` |
@@ -41,17 +41,18 @@
 | [particle](particle.md) | 40 | `animateParticleSystem`, `buildNodeParticleSet`, `buildNodeParticleSetWithBlendModes`, `buildNodeParticleSetWithEmitterProvider` |
 | [physics](physics.md) | 122 | `addPhysicsShapeChild`, `addPhysicsShapeChildFromParent`, `applyPhysicsBodyForce`, `applyPhysicsBodyImpulse` |
 | [picking](picking.md) | 18 | `computeDeformedPositionToRef`, `createGpuPicker`, `createPickingRay`, `disposePicker` |
-| [post-process](post-process.md) | 71 | `attachSceneSsaoPipeline`, `createAnaglyphPostProcessTask`, `createBlackAndWhitePostProcessTask`, `createBloomPostProcessTask` |
+| [post-process](post-process.md) | 82 | `attachSceneSsaoPipeline`, `createAnaglyphPostProcessTask`, `createBlackAndWhitePostProcessTask`, `createBloomPostProcessTask` |
 | [render](render.md) | 5 | `createLinearDepthMaterial`, `getAlphaToCoverage`, `setAlphaToCoverage` |
 | [render-shader](render-shader.md) | 20 | `addRenderDraw`, `createRenderBindingSet`, `createRenderDraw`, `createRenderDrawTask` |
 | [resource](resource.md) | 23 | `acquireTexture`, `clearSamplerCache`, `clearStorageBuffer`, `cloneComputeStorageTexture2D` |
-| [scene](scene.md) | 38 | `addToScene`, `cloneTransformNode`, `createDefaultCamera`, `createOverlayScene` |
+| [scene](scene.md) | 39 | `addToScene`, `cloneTransformNode`, `createDefaultCamera`, `createOverlayScene` |
 | [shader](shader.md) | 1 | `wgsl` |
-| [shadow](shadow.md) | 23 | `createCsmDirectionalShadowGenerator`, `createCsmRefitGate`, `createEsmDirectionalShadowGenerator`, `createPcfDirectionalShadowGenerator` |
+| [shadow](shadow.md) | 24 | `createCsmDirectionalShadowGenerator`, `createCsmRefitGate`, `createEsmDirectionalShadowGenerator`, `createPcfDirectionalShadowGenerator` |
 | [skeleton](skeleton.md) | 18 | `bakeSkeleton`, `clearBoneOverride`, `createAnimationController`, `enableBoneControl` |
 | [sprite](sprite.md) | 129 | `addBillboardSprite`, `addBillboardSpriteIndex`, `addBillboardSystemToScene`, `addDepthHostedSpriteLayerToScene` |
 | [text](text.md) | 45 | `addTextRenderableToScene`, `addTextRendererLayer`, `createDefaultTextData`, `createFontFromBuffer` |
-| [texture](texture.md) | 78 | `cloneTexture2D`, `createDynamicTexture`, `createExternalTexture`, `createHtmlTexture` |
-| [types](types.md) | 144 |  |
+| [texture](texture.md) | 83 | `cloneTexture2D`, `createDynamicTexture`, `createExternalTexture`, `createHtmlTexture` |
+| [types](types.md) | 153 |  |
 | [vat](vat.md) | 14 | `attachVat`, `bakeVat`, `bakeVatMany`, `createVatBakeResult` |
+| [volumetric-fog](volumetric-fog.md) | 31 | `createFogVolume`, `createFogVolumeDensityTexture`, `createFogVolumeNoiseData`, `createVolumetricFogDustTask` |
 | [xr](xr.md) | 57 | `attachXrFeature`, `computePointerVisual`, `controllerModels`, `createXrCamera` |

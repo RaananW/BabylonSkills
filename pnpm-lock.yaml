@@ -12,29 +12,29 @@ importers:
         specifier: workspace:*
         version: link:packages/shared
       '@babylonjs/core':
-        specifier: 9.38.0
-        version: 9.38.0
+        specifier: 9.39.0
+        version: 9.39.0
       '@babylonjs/gui':
-        specifier: 9.38.0
-        version: 9.38.0(@babylonjs/core@9.38.0)
+        specifier: 9.39.0
+        version: 9.39.0(@babylonjs/core@9.39.0)
       '@babylonjs/havok':
         specifier: ^1.3.14
         version: 1.3.14
       '@babylonjs/inspector':
-        specifier: 9.38.0
-        version: 9.38.0(202a09b07c96ea863e18c7ab6284a6a0)
+        specifier: 9.39.0
+        version: 9.39.0(5c13c3b112024b2afe1124f1c0b5c51e)
       '@babylonjs/lite':
-        specifier: 1.43.0
-        version: 1.43.0(@babylonjs/havok@1.3.14)(@webgpu/types@0.1.74)
+        specifier: 1.44.0
+        version: 1.44.0(@babylonjs/havok@1.3.14)(@webgpu/types@0.1.74)
       '@babylonjs/loaders':
-        specifier: 9.38.0
-        version: 9.38.0(@babylonjs/core@9.38.0)(babylonjs-gltf2interface@9.38.0)
+        specifier: 9.39.0
+        version: 9.39.0(@babylonjs/core@9.39.0)(babylonjs-gltf2interface@9.38.0)
       '@babylonjs/materials':
-        specifier: 9.38.0
-        version: 9.38.0(@babylonjs/core@9.38.0)
+        specifier: 9.39.0
+        version: 9.39.0(@babylonjs/core@9.39.0)
       '@babylonjs/serializers':
-        specifier: 9.38.0
-        version: 9.38.0(@babylonjs/core@9.38.0)(babylonjs-gltf2interface@9.38.0)
+        specifier: 9.39.0
+        version: 9.39.0(@babylonjs/core@9.39.0)(babylonjs-gltf2interface@9.38.0)
       '@types/node':
         specifier: ^26.6.11
         version: 26.6.11
@@ -63,11 +63,11 @@ importers:
         specifier: ~6.0.3
         version: 6.0.3
       vite:
-        specifier: ^8.4.0
-        version: 8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)
+        specifier: ^8.4.1
+        version: 8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)
       vitest:
         specifier: ^5.1.2
-        version: 5.1.2(@types/node@26.6.11)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))
+        version: 5.1.2(@types/node@26.6.11)(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))
       yaml:
         specifier: ^2.9.1
         version: 2.9.1
@@ -90,8 +90,8 @@ importers:
   packages/mcp:
     dependencies:
       '@babylonjs/lite':
-        specifier: 1.43.0
-        version: 1.43.0(@babylonjs/havok@1.3.14)(@webgpu/types@0.1.74)
+        specifier: 1.44.0
+        version: 1.44.0(@babylonjs/havok@1.3.14)(@webgpu/types@0.1.74)
       '@modelcontextprotocol/sdk':
         specifier: ^1.32.2
         version: 1.32.2(zod@4.6.7)
@@ -155,8 +155,8 @@ packages:
     peerDependencies:
       '@babylonjs/core': ^9.0.0
 
-  '@babylonjs/core@9.38.0':
-    resolution: {integrity: sha512-P1ezKHwPmalJ/ywh3ePzIBr1t8e8pWypZ+dakrlsUmzmoU9jeXc/yzDfnxr0PQsy1MV9NBcrQh5RuLY3kaUtNg==}
+  '@babylonjs/core@9.39.0':
+    resolution: {integrity: sha512-tXII0dqWPRdBy2LuOrLhPWttFAkCz8rE0oiJuAOGb9gzX7UHqqbY7czJ71Jkmepgp2k66HwUSFvoUnUglmos4A==}
 
   '@babylonjs/gui-editor@9.38.1':
     resolution: {integrity: sha512-Iugwq11NrpOwKsX2aLAkF0+330lNvqBlxXX92FTAVSrJkLtnx8rCnokNYAnTRzkjY9JI44wXB0OL0pUpEVt9dQ==}
@@ -166,23 +166,23 @@ packages:
       '@types/react': '>=16.7.3'
       '@types/react-dom': '>=16.0.9'
 
-  '@babylonjs/gui@9.38.0':
-    resolution: {integrity: sha512-P+eTn70ZeEq6SFHyOAfSKFldiQv3X2AdQ/fg04GgBMR0r6xr6R23f8wPLwgJvfRE1pShvlwDQ+d/h/CkLS5xBw==}
+  '@babylonjs/gui@9.39.0':
+    resolution: {integrity: sha512-Myrj4ChQSaOojkaYaNjIzGQx1mAwznIK1Rc5DjIH4uP+bR8k6ub9pVhjeAophjkjUuMEwouLfdWqO5u1XreFiw==}
     peerDependencies:
       '@babylonjs/core': ^9.0.0
 
   '@babylonjs/havok@1.3.14':
     resolution: {integrity: sha512-+j2FDwLtkh5Gb//KizE8Ks3GIB/3vH8Yx9cQsMvZQpsKkH5gn089wIlJ9Yt8dJxbwBmWKGpMTIXxZE7YdOHUnQ==}
 
-  '@babylonjs/inspector@9.38.0':
-    resolution: {integrity: sha512-QW11MYTK4q2tSVnlpchF8W7Lv6ZoON7YEFbZrxjcYZlVVlNvnky1uFmb6WKFLV6DwOFhofGKfZVm/uE/rjKJPQ==}
+  '@babylonjs/inspector@9.39.0':
+    resolution: {integrity: sha512-Ks950F1ic2QJT8Ao1NSdHi7EcT87Gcy0cQzJTlCOQSN90H0GL8QJYjnuuiFE4h7A5CRCQD8goZgTqSsGtm2lDA==}
     hasBin: true
     peerDependencies:
       '@babylonjs/addons': ^9.0.0
       '@babylonjs/core': ^9.0.0
       '@babylonjs/gui': ^9.0.0
       '@babylonjs/gui-editor': ^9.0.0
-      '@babylonjs/lite': ^1.39.3
+      '@babylonjs/lite': ^1.40.2
       '@babylonjs/loaders': ^9.0.0
       '@babylonjs/materials': ^9.0.0
       '@babylonjs/node-editor': ^9.0.0
@@ -199,13 +199,12 @@ packages:
       '@fluentui/react-utilities': ^9.26.2
       react: '>=16.14.0 <20.0.0'
       react-dom: '>=16.14.0 <20.0.0'
-      usehooks-ts: ^3.1.1
     peerDependenciesMeta:
       '@babylonjs/lite':
         optional: true
 
-  '@babylonjs/lite@1.43.0':
-    resolution: {integrity: sha512-TAAo0Vy8PBN1v5aNJnbRXwiOgkCKkMcpl7ofpXVvpQtXXyZ48yEJr/cgFgHMiy0+/QtoFU8QTbBRHYcv6kzDow==}
+  '@babylonjs/lite@1.44.0':
+    resolution: {integrity: sha512-P3+yJBu0sHhWZ6UK7A+c5ZcJWThMRS3D5sbPybYFWh1qT0SFpz7rk4QRHBgSJPdm8+nEDEJerKxW3Q+vW9DszQ==}
     peerDependencies:
       '@babylonjs/havok': ^1.3.0
       '@webgpu/types': ^0.1.52
@@ -215,14 +214,14 @@ packages:
       '@webgpu/types':
         optional: true
 
-  '@babylonjs/loaders@9.38.0':
-    resolution: {integrity: sha512-kYAnlnEasPpxqeTN8KntRw+DUNvvN+Snt+uhjggVir7i0qc4HGp0uM6rNlT3H2YShonipsRdY1Mz0ZQLryR9mw==}
+  '@babylonjs/loaders@9.39.0':
+    resolution: {integrity: sha512-yHqR1mdy3ZFzfWGP8zHgemaeH/vGhItVHpAoM6i5lWTpNTIvG7d/h1HTv0kyT1a185htlv0oQVazTX75EWYoWg==}
     peerDependencies:
       '@babylonjs/core': ^9.0.0
       babylonjs-gltf2interface: ^9.0.0
 
-  '@babylonjs/materials@9.38.0':
-    resolution: {integrity: sha512-giPueiraLQbEOw0fTGw5b4x1MNu6IJXMKaV8PhSxp9L1QTr2vj6vXze5wpWqh2da+fhbw++KLR+lEjxQVST3EQ==}
+  '@babylonjs/materials@9.39.0':
+    resolution: {integrity: sha512-4vnkUq0TtbLs7e3LCwRAQ2xt2sEVVLoBLz5+Oo98g5hYHTteL8tipUTgrkBB5PqDXjL4cuFXkqaaT8P/nIoCrQ==}
     peerDependencies:
       '@babylonjs/core': ^9.0.0
 
@@ -252,8 +251,8 @@ packages:
       '@types/react': '>=16.7.3'
       '@types/react-dom': '>=16.0.9'
 
-  '@babylonjs/serializers@9.38.0':
-    resolution: {integrity: sha512-dbANRKHry2c7CgaKFVMQf96VmC7kXX1LcPsk1Hs7YwY3mZrhx73Wz7+iwkkjUj7tkvoGy2IMKuG2decmGb/b9A==}
+  '@babylonjs/serializers@9.39.0':
+    resolution: {integrity: sha512-mG7BsDQiplbK1RAqYIDM9Dj3HVN2Gt1kqT8YT/5b5bHOhzVevEDG/DPCg7Yx8z/e15OWZGURrcKObKvJ/bBBAw==}
     peerDependencies:
       '@babylonjs/core': ^9.0.0
       babylonjs-gltf2interface: ^9.0.0
@@ -1696,9 +1695,6 @@ packages:
     resolution: {integrity: sha512-WkUDrojuJs0xkgGf2udWxa3yGBRxPtxUkB79i6aCZLRgc7PM8fZe9TosfPDcvEpQZbuFASnHYmRLBLUbmLOIIA==}
     engines: {node: '>= 12.0.0'}
 
-  lodash.debounce@4.0.8:
-    resolution: {integrity: sha512-FT1yDzDYEoYWhnSGnpE/4Kj1fLZkDFyqRb7fNt6FdYOSxlUWAtp42Eh6Wb0rGIv/m9Bgo7x4GhQbm5Ys4SG5ow==}
-
   magic-string@1.4.5:
     resolution: {integrity: sha512-oLLC2+YvQUfAa+vxoufE/yc1icb87M9iXIRqAoR/2EhE/8cb3SF/+Gi0c2By1B+5Vz2e2vQtUvHiu1+63Znh+w==}
 
@@ -1952,18 +1948,12 @@ packages:
     peerDependencies:
       react: ^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0
 
-  usehooks-ts@3.1.1:
-    resolution: {integrity: sha512-I4diPp9Cq6ieSUH2wu+fDAVQO43xwtulo+fKEidHUwZPnYImbtkTjzIJYcDcJqxgmX31GVqNFURodvcgHcW0pA==}
-    engines: {node: '>=16.15.0'}
-    peerDependencies:
-      react: ^16.8.0  || ^17 || ^18 || ^19 || ^19.0.0-rc
-
   vary@1.1.2:
     resolution: {integrity: sha512-BNGbWLfd0eUPabhkXUVm0j8uuvREyTh5ovRa/dyow/BqAbZJyC+5fU+IzQOzmAKzYqYRAISoRhdQr3eIZ/PXqg==}
     engines: {node: '>= 0.8'}
 
-  vite@8.4.0:
-    resolution: {integrity: sha512-X2nUJg+9cutlz3hzqyO6p+WTwk9H257DjwAEf9EQYUFrQbDItmetadi9gYmb+l7VDy4r3VXLUnmLTwuPmzejDw==}
+  vite@8.4.1:
+    resolution: {integrity: sha512-2bl8n3+GkKBKQQR8CZC+t+3NvjWCBNh9S0Dbfu7hr7+Jjeg71jcZk7uKF6mo8GZXjIws+Nl6jhvAfHUO320VuQ==}
     engines: {node: ^20.19.0 || >=22.12.0}
     hasBin: true
     peerDependencies:
@@ -2079,40 +2069,40 @@ snapshots:
 
   '@babel/runtime@7.29.16': {}
 
-  '@babylonjs/addons@9.38.1(@babylonjs/core@9.38.0)':
+  '@babylonjs/addons@9.38.1(@babylonjs/core@9.39.0)':
     dependencies:
-      '@babylonjs/core': 9.38.0
+      '@babylonjs/core': 9.39.0
 
-  '@babylonjs/core@9.38.0': {}
+  '@babylonjs/core@9.39.0': {}
 
-  '@babylonjs/gui-editor@9.38.1(@babylonjs/core@9.38.0)(@babylonjs/gui@9.38.0(@babylonjs/core@9.38.0))(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)':
+  '@babylonjs/gui-editor@9.38.1(@babylonjs/core@9.39.0)(@babylonjs/gui@9.39.0(@babylonjs/core@9.39.0))(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)':
     dependencies:
-      '@babylonjs/core': 9.38.0
-      '@babylonjs/gui': 9.38.0(@babylonjs/core@9.38.0)
+      '@babylonjs/core': 9.39.0
+      '@babylonjs/gui': 9.39.0(@babylonjs/core@9.39.0)
       '@types/react': 19.3.3
       '@types/react-dom': 19.3.0(@types/react@19.3.3)
 
-  '@babylonjs/gui@9.38.0(@babylonjs/core@9.38.0)':
+  '@babylonjs/gui@9.39.0(@babylonjs/core@9.39.0)':
     dependencies:
-      '@babylonjs/core': 9.38.0
+      '@babylonjs/core': 9.39.0
 
   '@babylonjs/havok@1.3.14':
     dependencies:
       '@types/emscripten': 1.41.6
 
-  '@babylonjs/inspector@9.38.0(202a09b07c96ea863e18c7ab6284a6a0)':
+  '@babylonjs/inspector@9.39.0(5c13c3b112024b2afe1124f1c0b5c51e)':
     dependencies:
-      '@babylonjs/addons': 9.38.1(@babylonjs/core@9.38.0)
-      '@babylonjs/core': 9.38.0
-      '@babylonjs/gui': 9.38.0(@babylonjs/core@9.38.0)
-      '@babylonjs/gui-editor': 9.38.1(@babylonjs/core@9.38.0)(@babylonjs/gui@9.38.0(@babylonjs/core@9.38.0))(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)
-      '@babylonjs/loaders': 9.38.0(@babylonjs/core@9.38.0)(babylonjs-gltf2interface@9.38.0)
-      '@babylonjs/materials': 9.38.0(@babylonjs/core@9.38.0)
-      '@babylonjs/node-editor': 9.38.1(@babylonjs/core@9.38.0)(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)
-      '@babylonjs/node-geometry-editor': 9.38.1(@babylonjs/core@9.38.0)(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)
-      '@babylonjs/node-particle-editor': 9.38.1(@babylonjs/core@9.38.0)
-      '@babylonjs/node-render-graph-editor': 9.38.1(@babylonjs/core@9.38.0)(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)
-      '@babylonjs/serializers': 9.38.0(@babylonjs/core@9.38.0)(babylonjs-gltf2interface@9.38.0)
+      '@babylonjs/addons': 9.38.1(@babylonjs/core@9.39.0)
+      '@babylonjs/core': 9.39.0
+      '@babylonjs/gui': 9.39.0(@babylonjs/core@9.39.0)
+      '@babylonjs/gui-editor': 9.38.1(@babylonjs/core@9.39.0)(@babylonjs/gui@9.39.0(@babylonjs/core@9.39.0))(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)
+      '@babylonjs/loaders': 9.39.0(@babylonjs/core@9.39.0)(babylonjs-gltf2interface@9.38.0)
+      '@babylonjs/materials': 9.39.0(@babylonjs/core@9.39.0)
+      '@babylonjs/node-editor': 9.38.1(@babylonjs/core@9.39.0)(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)
+      '@babylonjs/node-geometry-editor': 9.38.1(@babylonjs/core@9.39.0)(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)
+      '@babylonjs/node-particle-editor': 9.38.1(@babylonjs/core@9.39.0)
+      '@babylonjs/node-render-graph-editor': 9.38.1(@babylonjs/core@9.39.0)(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)
+      '@babylonjs/serializers': 9.39.0(@babylonjs/core@9.39.0)(babylonjs-gltf2interface@9.38.0)
       '@fluentui-contrib/react-resize-handle': 0.8.4(@fluentui/react-components@9.75.3(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(scheduler@0.28.0))(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@fluentui-contrib/react-virtualizer': 1.0.0(@fluentui/react-shared-contexts@9.26.5(@types/react@19.3.3)(react@19.3.1))(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@fluentui/react-charts': 9.3.30(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(scheduler@0.28.0)
@@ -2122,51 +2112,50 @@ snapshots:
       '@fluentui/react-utilities': 9.27.1(@types/react@19.3.3)(react@19.3.1)
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
-      usehooks-ts: 3.1.1(react@19.3.1)
     optionalDependencies:
-      '@babylonjs/lite': 1.43.0(@babylonjs/havok@1.3.14)(@webgpu/types@0.1.74)
+      '@babylonjs/lite': 1.44.0(@babylonjs/havok@1.3.14)(@webgpu/types@0.1.74)
 
-  '@babylonjs/lite@1.43.0(@babylonjs/havok@1.3.14)(@webgpu/types@0.1.74)':
+  '@babylonjs/lite@1.44.0(@babylonjs/havok@1.3.14)(@webgpu/types@0.1.74)':
     dependencies:
       '@types/webxr': 0.5.24
     optionalDependencies:
       '@babylonjs/havok': 1.3.14
       '@webgpu/types': 0.1.74
 
-  '@babylonjs/loaders@9.38.0(@babylonjs/core@9.38.0)(babylonjs-gltf2interface@9.38.0)':
+  '@babylonjs/loaders@9.39.0(@babylonjs/core@9.39.0)(babylonjs-gltf2interface@9.38.0)':
     dependencies:
-      '@babylonjs/core': 9.38.0
+      '@babylonjs/core': 9.39.0
       babylonjs-gltf2interface: 9.38.0
 
-  '@babylonjs/materials@9.38.0(@babylonjs/core@9.38.0)':
+  '@babylonjs/materials@9.39.0(@babylonjs/core@9.39.0)':
     dependencies:
-      '@babylonjs/core': 9.38.0
+      '@babylonjs/core': 9.39.0
 
-  '@babylonjs/node-editor@9.38.1(@babylonjs/core@9.38.0)(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)':
+  '@babylonjs/node-editor@9.38.1(@babylonjs/core@9.39.0)(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)':
     dependencies:
-      '@babylonjs/core': 9.38.0
+      '@babylonjs/core': 9.39.0
       '@types/react': 19.3.3
       '@types/react-dom': 19.3.0(@types/react@19.3.3)
 
-  '@babylonjs/node-geometry-editor@9.38.1(@babylonjs/core@9.38.0)(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)':
+  '@babylonjs/node-geometry-editor@9.38.1(@babylonjs/core@9.39.0)(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)':
     dependencies:
-      '@babylonjs/core': 9.38.0
+      '@babylonjs/core': 9.39.0
       '@types/react': 19.3.3
       '@types/react-dom': 19.3.0(@types/react@19.3.3)
 
-  '@babylonjs/node-particle-editor@9.38.1(@babylonjs/core@9.38.0)':
+  '@babylonjs/node-particle-editor@9.38.1(@babylonjs/core@9.39.0)':
     dependencies:
-      '@babylonjs/core': 9.38.0
+      '@babylonjs/core': 9.39.0
 
-  '@babylonjs/node-render-graph-editor@9.38.1(@babylonjs/core@9.38.0)(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)':
+  '@babylonjs/node-render-graph-editor@9.38.1(@babylonjs/core@9.39.0)(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)':
     dependencies:
-      '@babylonjs/core': 9.38.0
+      '@babylonjs/core': 9.39.0
       '@types/react': 19.3.3
       '@types/react-dom': 19.3.0(@types/react@19.3.3)
 
-  '@babylonjs/serializers@9.38.0(@babylonjs/core@9.38.0)(babylonjs-gltf2interface@9.38.0)':
+  '@babylonjs/serializers@9.39.0(@babylonjs/core@9.39.0)(babylonjs-gltf2interface@9.38.0)':
     dependencies:
-      '@babylonjs/core': 9.38.0
+      '@babylonjs/core': 9.39.0
       babylonjs-gltf2interface: 9.38.0
 
   '@emotion/hash@0.9.2': {}
@@ -3600,14 +3589,14 @@ snapshots:
 
   '@types/webxr@0.5.24': {}
 
-  '@vitest/mocker@5.1.2(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))':
+  '@vitest/mocker@5.1.2(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))':
     dependencies:
       '@jridgewell/trace-mapping': 0.3.31
       '@vitest/spy': 5.1.2
       estree-walker: 3.0.3
       magic-string: 1.4.5
     optionalDependencies:
-      vite: 8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)
+      vite: 8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)
 
   '@vitest/spy@5.1.2': {}
 
@@ -4006,8 +3995,6 @@ snapshots:
       lightningcss-win32-arm64-msvc: 1.33.0
       lightningcss-win32-x64-msvc: 1.33.0
 
-  lodash.debounce@4.0.8: {}
-
   magic-string@1.4.5:
     dependencies:
       '@jridgewell/sourcemap-codec': 1.6.0
@@ -4257,14 +4244,9 @@ snapshots:
     dependencies:
       react: 19.3.1
 
-  usehooks-ts@3.1.1(react@19.3.1):
-    dependencies:
-      lodash.debounce: 4.0.8
-      react: 19.3.1
-
   vary@1.1.2: {}
 
-  vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1):
+  vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1):
     dependencies:
       lightningcss: 1.33.0
       picomatch: 4.0.7
@@ -4279,10 +4261,10 @@ snapshots:
       tsx: 4.23.15
       yaml: 2.9.1
 
-  vitest@5.1.2(@types/node@26.6.11)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)):
+  vitest@5.1.2(@types/node@26.6.11)(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)):
     dependencies:
       '@types/chai': 5.2.3
-      '@vitest/mocker': 5.1.2(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))
+      '@vitest/mocker': 5.1.2(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))
       chai: 6.3.0
       es-module-lexer: 2.3.2
       expect-type: 1.4.0
@@ -4293,7 +4275,7 @@ snapshots:
       tinybench: 6.2.5
       tinyexec: 1.4.0
       tinyglobby: 0.2.17
-      vite: 8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)
+      vite: 8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)
       why-is-node-running: 3.2.1
     optionalDependencies:
       '@types/node': 26.6.11

@@ -492,9 +492,8 @@ async function main(): Promise<void> {
     const scene = createSceneContext(engine);
 
     addToScene(scene, await loadGltf(engine, "/models/product.glb"));
-    // Host the .env and the BRDF lookup-table PNG with your app; brdfUrl is required.
+    // The BRDF lookup table is bundled with Lite and loaded on demand; pass brdfUrl only to override it.
     await loadEnvironment(scene, "/environment/studio.env", {
-        brdfUrl: "/environment/environmentBRDF.png",
         skyboxUrl: "/environment/studio.env",
         skipGround: true,
     });
@@ -507,15 +506,16 @@ async function main(): Promise<void> {
 main().catch(console.error);
 ```
 
-The options object and `brdfUrl` are required. `skyboxUrl` may be `.env` to reuse the specular
+The options object is optional. Lite bundles the BRDF lookup table and imports it lazily the first time
+an environment loads; set `brdfUrl` only to serve your own PNG (for example to keep the inlined image out
+of a strict CSP). `skyboxUrl` may be `.env` to reuse the specular
 cubemap or `.dds` for a separate DDS skybox. Omit it for the flat-color background, or set
 `skipSkybox`.
 
 #### DDS cubemap
 
-Use `loadDdsEnvironment(scene, ddsUrl, { brdfUrl, skipSkybox?, skipGround? })`. It uploads all
-prefiltered mip levels and computes irradiance spherical harmonics from mip 0. Its `brdfUrl` is also
-required.
+Use `loadDdsEnvironment(scene, ddsUrl, options?)` with optional `brdfUrl`, `skipSkybox` and `skipGround`.
+It uploads all prefiltered mip levels and computes irradiance spherical harmonics from mip 0.
 
 #### Radiance HDR
 
@@ -526,8 +526,8 @@ prefiltered cubemap, generates its BRDF LUT on the GPU and computes irradiance. 
 #### Procedural sky
 
 `loadProceduralSkyEnvironment` works only on an unregistered scene that has no environment yet. It
-requires `brdfUrl`, `sunDirection`, `luminance`, `turbidity`, `rayleigh`, `mieCoefficient` and
-`mieDirectionalG`. Change it later with `updateProceduralSkyEnvironment`; a superseded update
+requires `sunDirection`, `luminance`, `turbidity`, `rayleigh`, `mieCoefficient` and
+`mieDirectionalG`; `brdfUrl` is optional. Change it later with `updateProceduralSkyEnvironment`; a superseded update
 resolves to `false`.
 
 #### Six-face skybox only
@@ -640,7 +640,6 @@ CPU geometry was updated too. It embeds texture readbacks as PNG and returns a
 - Don't pass an options object to `loadGltf`; this version has explicit feature functions instead.
 - Don't expect raw `.gltf` bytes to resolve sibling files; use a URL or package them into GLB/data
   URIs.
-- Don't omit `brdfUrl` from `.env`, DDS or procedural environment loading.
 - Don't use `loadSkybox` when the material needs image-based lighting.
 - Don't call `loadProceduralSkyEnvironment` after registration or after another environment exists.
 - Don't call `addToScene` on a mesh returned by `loadSplat`, `loadSOG` or `loadSPZ`; those loaders
@@ -1657,9 +1656,9 @@ async function main(): Promise<void> {
 main().catch(console.error);
 ```
 
-Image-based lighting uses `loadEnvironment`. In this version its options object is required and
-includes a `brdfUrl` that points to a BRDF lookup-table PNG you host. Check the `loader-env` category
-of the `lite-api-reference` skill for the exact options.
+Image-based lighting uses `loadEnvironment(scene, envUrl, options?)`. Lite bundles the BRDF lookup
+table it needs, so a `.env` URL is enough. See the `lite-asset-loading` skill for skyboxes, DDS, HDR and
+procedural skies.
 
 ### 6. WebGPU availability and errors
 
@@ -4383,9 +4382,9 @@ jobs:
       CI: "true"
       APP_URL: http://127.0.0.1:4173
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: pnpm

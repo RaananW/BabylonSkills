@@ -10,6 +10,10 @@ updates:
       default-days: 7
     ignore:
       - dependency-name: "@babylonjs/*"
+      # The tooling uses the TypeScript compiler API (createProgram, createSourceFile), which TS 7 doesn't
+      # expose (only an unstable API). Stay on 6.x until TS 7 ships a stable programmatic API.
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
     groups:
       tooling:
         patterns: ["*"]

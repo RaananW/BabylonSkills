@@ -4,8 +4,8 @@ description: Set up and run a Babylon Lite (@babylonjs/lite) WebGPU app - instal
 license: Apache-2.0
 metadata:
   engine: lite
-  babylon-lite: ">=1.43.0 <1.44.0"
-  last-verified: "2026-12-02"
+  babylon-lite: ">=1.43.0 <1.45.0"
+  last-verified: "2026-12-09"
 ---
 
 # Getting started with Babylon Lite
@@ -141,9 +141,9 @@ async function main(): Promise<void> {
 main().catch(console.error);
 ```
 
-Image-based lighting uses `loadEnvironment`. In this version its options object is required and
-includes a `brdfUrl` that points to a BRDF lookup-table PNG you host. Check the `loader-env` category
-of the `lite-api-reference` skill for the exact options.
+Image-based lighting uses `loadEnvironment(scene, envUrl, options?)`. Lite bundles the BRDF lookup
+table it needs, so a `.env` URL is enough. See the `lite-asset-loading` skill for skyboxes, DDS, HDR and
+procedural skies.
 
 ## 6. WebGPU availability and errors
 

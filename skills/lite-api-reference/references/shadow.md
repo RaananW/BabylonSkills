@@ -1,6 +1,6 @@
 # @babylonjs/lite API: shadow
 
-<!-- Generated from @babylonjs/lite@1.43.0 by tools/gen-api-index.ts. Do not edit. -->
+<!-- Generated from @babylonjs/lite@1.44.0 by tools/gen-api-index.ts. Do not edit. -->
 
 ## Functions
 
@@ -11,6 +11,7 @@
 - `createPcfSpotlightShadowGenerator(engine: EngineContext, _light: SpotLight, cfg?: PcfSpotlightShadowGeneratorConfig): ShadowGenerator` — Creates a PCF (percentage-closer filtering) shadow generator for a spot light, using a perspective projection derived from the light's cone angle.
 - `enableCsmStaticCache(engine: EngineContext, sg: ShadowGenerator, options: CsmStaticCacheOptions): Promise<void>` — Enables the opt-in static/dynamic caster cache for a CSM generator.
 - `enableMorphTargetShadows(generator: ShadowGenerator): void` — Enable live morph-target bounds for one shadow generator.
+- `enablePcfReceiverPlaneBias(generator: ShadowGenerator): void` — Correct PCF comparison depths for the local receiver plane.
 - `enableSkeletonShadows(generator: ShadowGenerator): void` — Enable live skeletal bounds for one shadow generator.
 - `getCsmReceiverTexture(sg: ShadowGenerator): Texture2D` — Returns the borrowed depth-array texture wrapper used by a custom CSM receiver.
 - `isShadowGeneratorReady(shadowGenerator: ShadowGenerator): boolean` — Whether the generator's shadow pass is prepared for the caster set last supplied through `setShadowTaskCasterMeshes()` at runtime.

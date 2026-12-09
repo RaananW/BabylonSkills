@@ -4,8 +4,8 @@ description: Compose Babylon Lite scenes with procedural mesh factories, custom 
 license: Apache-2.0
 metadata:
   engine: lite
-  babylon-lite: ">=1.43.0 <1.44.0"
-  last-verified: "2026-12-02"
+  babylon-lite: ">=1.43.0 <1.45.0"
+  last-verified: "2026-12-09"
 ---
 
 # Compose Babylon Lite scenes

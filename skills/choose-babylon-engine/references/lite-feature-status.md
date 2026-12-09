@@ -1,8 +1,8 @@
 # Babylon Lite feature status
 
-<!-- Generated from @babylonjs/lite@1.43.0 and config/feature-probes.json by tools/gen-api-index.ts. Do not edit. -->
+<!-- Generated from @babylonjs/lite@1.44.0 and config/feature-probes.json by tools/gen-api-index.ts. Do not edit. -->
 
-Checked against the public exports of `@babylonjs/lite@1.43.0`. "Available" means the listed export exists; read its signature in the `lite-api-reference` skill before relying on it. "No Lite API found" means none of the probed export names exist in this version, so search the installed package before concluding the feature is missing.
+Checked against the public exports of `@babylonjs/lite@1.44.0`. "Available" means the listed export exists; read its signature in the `lite-api-reference` skill before relying on it. "No Lite API found" means none of the probed export names exist in this version, so search the installed package before concluding the feature is missing.
 
 | Feature | Lite status | Lite exports | Babylon.js equivalent |
 |---|---|---|---|

@@ -1,6 +1,6 @@
 # @babylonjs/lite API: post-process
 
-<!-- Generated from @babylonjs/lite@1.43.0 by tools/gen-api-index.ts. Do not edit. -->
+<!-- Generated from @babylonjs/lite@1.44.0 by tools/gen-api-index.ts. Do not edit. -->
 
 ## Functions
 
@@ -13,6 +13,7 @@
 - `createCircleOfConfusionPostProcessTask(config: CircleOfConfusionPostProcessTaskConfig, engine: EngineContext, scene?: SceneContext): CircleOfConfusionPostProcessTask` — Create a circle-of-confusion post-process task.
 - `createCustomPostProcessTask(config: CustomPostProcessTaskConfig, engine: EngineContext, scene?: SceneContext): PostProcessTask` — Create a custom fullscreen task over RenderTarget inputs.
 - `createDepthOfFieldPostProcessTask(config: DepthOfFieldPostProcessTaskConfig, engine: EngineContext, scene?: SceneContext): DepthOfFieldPostProcessTask` — Create a depth-of-field post-process task.
+- `createEnvironmentSpecularTextureDescription(): GeometryRendererTextureDescription` — Create the attachment description of the PBR environment-specular geometry output, to list in a geometry renderer's `textureDescriptions` (its texture is then `geometryEnvironmentSpecularTexture`).
 - `createExtractHighlightsPostProcessTask(config: ExtractHighlightsPostProcessTaskConfig, engine: EngineContext, scene?: SceneContext): ExtractHighlightsPostProcessTask` — Create a post-process task that isolates bright highlights above a luminance threshold (used as the first stage of bloom).
 - `createGlowPostProcessTask(config: GlowPostProcessTaskConfig, engine: EngineContext, scene: SceneContext): GlowPostProcessTask` — Create a glow task.
 - `createMeshBlendingPostProcessTask(config: MeshBlendingPostProcessTaskConfig, engine: EngineContext, scene?: SceneContext): MeshBlendingPostProcessTask` — Create the task-owned fullscreen mesh-blending pass.
@@ -21,15 +22,19 @@
 - `createScreenSpaceAmbientOcclusionPostProcessTask(config: ScreenSpaceAmbientOcclusionPostProcessTaskConfig, engine: EngineContext, scene?: SceneContext): ScreenSpaceAmbientOcclusionPostProcessTask` — Create a screen-space ambient-occlusion post-process task.
 - `createScreenSpaceContactShadowsPostProcessTask(config: ScreenSpaceContactShadowsPostProcessTaskConfig, engine: EngineContext, scene?: SceneContext): ScreenSpaceContactShadowsPostProcessTask` — Create a screen-space contact-shadows post-process task.
 - `createScreenSpaceGlobalIlluminationPostProcessTask(config: ScreenSpaceGlobalIlluminationPostProcessTaskConfig, engine: EngineContext, scene?: SceneContext): ScreenSpaceGlobalIlluminationPostProcessTask` — Create a screen-space global-illumination post-process task.
+- `createScreenSpaceReflectionCompositeTask(config: ScreenSpaceReflectionCompositeTaskConfig, engine: EngineContext, scene?: SceneContext): ScreenSpaceReflectionCompositeTask` — Create the composite of screen-space reflections into PBR materials.
+- `createScreenSpaceReflectionTask(config: ScreenSpaceReflectionTaskConfig, engine: EngineContext, scene?: SceneContext): ScreenSpaceReflectionTask` — Create a current-frame Hi-Z reflection tracer.
 - `createSmaaPostProcessTask(config: SmaaPostProcessTaskConfig, engine: EngineContext, scene?: SceneContext): SmaaPostProcessTask` — Create an SMAA (Subpixel Morphological Anti-Aliasing) post-process task.
 - `createSsaoTask(config: SsaoTaskConfig, engine: EngineContext, scene?: SceneContext): SsaoTask` — Create a native WebGPU ambient-occlusion task with spatial/temporal reconstruction enabled by default.
 - `createTaaPostProcessTask(config: TaaPostProcessTaskConfig, engine: EngineContext, scene?: SceneContext): TaaPostProcessTask` — Create a Temporal Anti-Aliasing post-process task.
 - `detachSceneSsaoPipeline(pipeline: SceneSsaoPipeline, camera?: Camera): void` — Detach and release the owned graph chain while preserving the pipeline settings.
 - `disposeSceneSsaoPipeline(pipeline: SceneSsaoPipeline): void` — Permanently dispose a native scene-output SSAO pipeline.
 - `enablePbrSsao(scene: SceneContext, task: SsaoTask, materials?: readonly PbrMaterialProps[]): Promise<void>` — Apply an AO task to selected PBR materials' diffuse environment illumination.
+- `enableScreenSpaceReflectionReducedResolution(task: ScreenSpaceReflectionTask): ScreenSpaceReflectionReducedResolutionSettings` — Opt into reduced-resolution screen-space reflections, half by default: the task traces one ray per 2×2 pixels (each from one of their input pixels; one per 4×4 at scale 0.25) and runs its roughness filter at that size, …
 - `enableSsaoHalfResolution(task: SsaoTask): SsaoHalfResolutionSettings` — Opt into reduced geometry, estimation and temporal reconstruction, followed by full-size edge-aware output.
 - `enableSsaoMotionPruning(task: SsaoTask): SsaoMotionPruningSettings` — Opt into motion-mask pruning after temporal AO with object velocity has been enabled.
 - `enableSsaoTaa(ao: SsaoTask, geometry: GeometryRendererTask, taa: TaaPostProcessTask): void` — Make PBR SSAO reconstruct from the TAA projection of its depth producer.
+- `getTaaJitterToRef(taa: TaaPostProcessTask, out: Vec2, phase?: "before" | "after"): void` — Write the TAA source camera's subpixel offset in NDC (X right, Y up) into `out`.
 - `resetSsaoTemporal(settings: SsaoTemporalSettings): void` — Invalidate temporal history at a known camera cut or scene-content discontinuity.
 
 ## Enums
@@ -58,6 +63,7 @@
 - `interface DepthOfFieldPostProcessTaskConfig extends PostProcessTaskSettings` — Configuration for `createDepthOfFieldPostProcessTask`.
 - `interface ExtractHighlightsPostProcessTask extends PostProcessTask` — A post-process task that keeps only pixels whose luminance exceeds `threshold` and zeroes the rest.
 - `interface ExtractHighlightsPostProcessTaskConfig extends Omit<PostProcessTaskConfig, "_shader">` — Configuration for `createExtractHighlightsPostProcessTask`: luminance `threshold` and `exposure` applied before thresholding.
+- `interface GeometryRendererTextureDescription` — One MRT color attachment requested by the user.
 - `interface GlowPostProcessTask extends Task` — One compound frame-graph task: emissive geometry, four blurs, then additive composition.
 - `interface GlowPostProcessTaskConfig` — Selective emissive rendering and Gaussian glow over a borrowed color destination.
 - `interface MeshBlendingPostProcessTask extends Task`
@@ -72,6 +78,11 @@
 - `interface ScreenSpaceContactShadowsPostProcessTaskConfig` — Configuration for `createScreenSpaceContactShadowsPostProcessTask`.
 - `interface ScreenSpaceGlobalIlluminationPostProcessTask extends Task` — A screen-space global-illumination frame-graph task.
 - `interface ScreenSpaceGlobalIlluminationPostProcessTaskConfig` — Configuration for `createScreenSpaceGlobalIlluminationPostProcessTask`.
+- `interface ScreenSpaceReflectionCompositeTask extends Task` — Replaces the environment specular of PBR surfaces by screen-space reflections, in linear HDR.
+- `interface ScreenSpaceReflectionCompositeTaskConfig` — Configuration of `createScreenSpaceReflectionCompositeTask`.
+- `interface ScreenSpaceReflectionReducedResolutionSettings` — Settings returned by `enableScreenSpaceReflectionReducedResolution`.
+- `interface ScreenSpaceReflectionTask extends Task` — Produces the incident HDR reflection radiance of every reflective pixel (rough hits pre-filtered by the surface's roughness cone) and hit confidence in A; does not composite scene color.
+- `interface ScreenSpaceReflectionTaskConfig` — Current-frame material inputs for the opt-in Hi-Z reflection tracer.
 - `interface SmaaPostProcessTask extends Task, PostProcessTaskSettings` — A Subpixel Morphological Anti-Aliasing post-process task.
 - `interface SmaaPostProcessTaskConfig extends PostProcessTaskSettings` — Configuration for `createSmaaPostProcessTask`.
 - `interface SsaoHalfResolutionSettings` — Half-resolution geometry inputs, estimation and temporal reconstruction, with full-size output.

@@ -30,7 +30,7 @@
     "prepack": "tsx build.ts"
   },
   "dependencies": {
-    "@babylonjs/lite": "1.43.0",
+    "@babylonjs/lite": "1.44.0",
     "@modelcontextprotocol/sdk": "^1.32.2",
     "@webgpu/types": "^0.1.74",
     "semver": "^7.8.6",

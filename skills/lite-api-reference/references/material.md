@@ -1,6 +1,6 @@
 # @babylonjs/lite API: material
 
-<!-- Generated from @babylonjs/lite@1.43.0 by tools/gen-api-index.ts. Do not edit. -->
+<!-- Generated from @babylonjs/lite@1.44.0 by tools/gen-api-index.ts. Do not edit. -->
 
 ## Functions
 
@@ -22,6 +22,7 @@
 - `createStandardNoColorMaterialView(source: StandardMaterialProps): MaterialView` — Create a no-color view over a Standard source material.
 - `enableAsyncShaderPipelineCompilation(engine: EngineContext): void` — Opt in to preparing ShaderMaterial render pipelines during scene registration.
 - `enableBentNormals(): void` — Enable bent-normal reflection occlusion (`PbrMaterialProps.bentNormalTexture`).
+- `enableLinearStandardMaterials(scene: SceneContext): void` — Let opaque and alpha-tested Standard materials render into linear scene color (volumetric fog, scene transmission).
 - `enableMaterialPlugins(scene: SceneContext): void` — Enable material-plugin support for `scene`.
 - `enableMaterialStencil(): void` — Enable per-material stencil state for Standard, PBR, and Shader materials.
 - `enableMaterialTracking(material: Material & { specularPower?: unknown; }): Promise<void>` — Enable automatic dirty tracking on a PBR or Standard material.
@@ -85,6 +86,7 @@
 - `reconcileMaterialPlugins(scene: SceneContext, material: Material): Promise<void>` — Reconcile a plugin material after its shader-affecting state changes in a live scene.
 - `releaseMaterialViewGpu(engine: EngineContext, view: MaterialView): void` — Abandon a ShaderMaterial view after detaching all its draws.
 - `setLineMaterialColor(material: LineMaterial, color: Color4): void` — Update the uniform color used by a non-vertex-colored line material.
+- `setNodeSoftTransparentShadow(mat: NodeMaterial): void` — Make `mat` cast a partial shadow proportional to its opacity, like BJS `ShadowGenerator.enableSoftTransparentShadow`: the shadow-map pass of every filter (PCF, CSM and ESM) discards its fragments with an ordered 8x8 dit…
 - `setPbrAlphaCutoff(mat: Partial<PbrMaterialProps>, alphaCutOff: number): void` — Enable alpha testing on `mat`: fragments whose base-color alpha (× material alpha) is below `alphaCutOff` are discarded.
 - `setPbrAnisotropy(mat: Partial<PbrMaterialProps>, anisotropy: AnisotropyProps): void` — Add anisotropy (direction-dependent specular highlight stretching) to `mat`.
 - `setPbrClearCoat(mat: Partial<PbrMaterialProps>, clearCoat: ClearCoatProps): void` — Add a glossy transparent clearcoat top layer (car paint, lacquer) to `mat`.
@@ -101,6 +103,7 @@
 - `setPbrParallaxOcclusion(material: PbrMaterialProps, props: ParallaxOcclusionProps | null): void` — Enable independent contact-refinement POM, or disable it with null.
 - `setPbrSheen(mat: Partial<PbrMaterialProps>, sheen: SheenProps): void` — Add a soft velvet-like sheen layer (fabric, cloth) to `mat`.
 - `setPbrSkybox(mat: Partial<PbrMaterialProps>): void` — Turn `mat` into a skybox material that samples the scene IBL cubemap along the view direction (use on a large camera-centred box).
+- `setPbrSoftTransparentShadow(mat: Partial<PbrMaterialProps>): void` — Make `mat` cast a partial shadow proportional to its opacity, like BJS `ShadowGenerator.enableSoftTransparentShadow`: the shadow-map pass of every filter (PCF, CSM and ESM) discards its fragments with an ordered 8x8 dit…
 - `setPbrSubsurface(mat: Partial<PbrMaterialProps>, subsurface: SubSurfaceProps): void` — Add subsurface translucency (thin-surface diffuse transmission) to `mat`.
 - `setPbrTransmission(mat: Partial<PbrMaterialProps>, refraction: RefractionProps): void` — Make `mat` a transmissive (refractive) surface: the renderer grabs the opaque scene colour mid-pass and the material refracts it, per `KHR_materials_transmission` + `_volume` + `_ior`.
 - `setPbrUnlit(mat: Partial<PbrMaterialProps>, unlitColor?: [number, number, number]): void` — Make `mat` unlit: the base color is output directly, bypassing all lighting, IBL, and tonemap (matches `KHR_materials_unlit`).
@@ -122,6 +125,7 @@
 - `setStandardParallaxOcclusion(material: StandardMaterialProps, props: ParallaxOcclusionProps | null): void` — Enable independent contact-refinement POM on Standard surface textures, or disable it with null.
 - `setStandardReflectionCubeTexture(mat: StandardMaterialProps, texture: CubeTexture | null): void` — Set the cube reflection texture on `mat` (environment reflection sampled along the view-reflection vector).
 - `setStandardReflectionTexture(mat: StandardMaterialProps, texture: Texture2D | null): void` — Set the 2D spherical reflection texture on `mat`.
+- `setStandardSoftTransparentShadow(mat: StandardMaterialProps): void` — Make `mat` cast a partial shadow proportional to its opacity, like BJS `ShadowGenerator.enableSoftTransparentShadow`: the shadow-map pass of every filter (PCF, CSM and ESM) discards its fragments with an ordered 8x8 dit…
 - `setStandardSpecularTexture(mat: StandardMaterialProps, texture: Texture2D | null): void` — Set the specular texture on `mat`.
 
 ## Constants

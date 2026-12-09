@@ -1,6 +1,6 @@
 # @babylonjs/lite API: scene
 
-<!-- Generated from @babylonjs/lite@1.43.0 by tools/gen-api-index.ts. Do not edit. -->
+<!-- Generated from @babylonjs/lite@1.44.0 by tools/gen-api-index.ts. Do not edit. -->
 
 ## Functions
 
@@ -33,6 +33,7 @@
 - `setSceneImageProcessing(scene: SceneContext, update: ImageProcessingUpdate): Promise<void>` — Update a scene's image-processing configuration after registration, rebuilding the pipelines that bake image-processing state into their shaders only when necessary.
 - `setSubtreeVisible(node: SceneNode, v: boolean): void` — Set `visible` on `node` and all descendants (via `node.children`). glTF KHR_node_visibility specifies that children inherit their parent's invisibility — we materialize this at set-time so the render hot-path only has t…
 - `unregisterScene(scene: SceneContext): void` — Remove a previously-registered scene.
+- `whenSceneBuildsComplete(scene: SceneContext): Promise<void>` — Resolves once the meshes added to the scene, or given a new material, after `registerScene()` have been built.
 
 ## Interfaces
 

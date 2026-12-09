@@ -1,8 +1,20 @@
 # Web3D Skills
 
-Agent Skills for 3D, WebGPU, HTML-in-Canvas and GPU-presented experiences on the web. Every skill
-targets **Babylon Lite** (`@babylonjs/lite`) first, **Babylon.js** (`@babylonjs/core`) when Lite
-can't do the job, and **Underglass** (`@underglass/*`) for GPU-presented HTML/React interfaces.
+Agent Skills for building production 3D, WebGPU, HTML-in-Canvas, and GPU-presented experiences on the
+web. Focus on the web 3D experience you want to ship—under the hood, skills default to **Babylon
+Lite** (`@babylonjs/lite`, WebGPU-first), fall back to **Babylon.js** (`@babylonjs/core`) when
+WebGL or Babylon.js-only features are needed, and use **Underglass** (`@underglass/*`) for
+GPU-presented HTML, React, and Vue interfaces.
+
+Skills are organized into three layers:
+
+- **Web 3D experience skills (`web-3d-*`)** — engine-abstract patterns for embedding 3D in SPAs,
+  responsive cameras and controls, visual polish and lighting, large worlds and crowds, live
+  HTML-in-Canvas textures on 3D surfaces, and GPU-presented DOM/React UIs with Underglass.
+- **Babylon Lite skills (`lite-*`)** — deep guides and generated API reference for the WebGPU-only,
+  tree-shakable default engine.
+- **Babylon.js skills (`babylonjs-*`)** — deep guides for WebGL fallback, existing Babylon.js apps,
+  and features without a Lite API.
 
 The skills use the open [Agent Skills](https://agentskills.io) format: one folder per skill with a
 `SKILL.md` and optional `references/` and `assets/`. Each tool loads them its own way, and the
@@ -66,7 +78,7 @@ the skill folders for every supported tool, or the ones you pick, and never over
 
 ```bash
 npx web3d-skills install                    # project scope, all tools
-npx web3d-skills install --target claude --scope user --only "lite-*"
+npx web3d-skills install --target claude --scope user --only "web-3d-*,lite-*"
 ```
 
 Until it is on npm, run it from a clone:
@@ -117,7 +129,10 @@ works.
 Agents copy what skills show them, so every example is checked:
 
 - **Type-checked code.** Every `ts` code block and every `.ts` file in `assets/` is compiled against
-  the pinned `@babylonjs/lite` and `@babylonjs/core` versions (`pnpm check:snippets`).
+  the pinned `@babylonjs/lite`, `@babylonjs/core`, and `@underglass/*` versions
+  (`pnpm check:snippets`).
+- **Real WebGPU rendering.** Every skill with a runnable `assets/index.html` demo is rendered in
+  headless WebGPU Chrome (`pnpm smoke`) to catch runtime and shader regressions.
 - **Generated API facts.** The `lite-api-reference` skill and the Lite feature-status table are
   generated from the installed package's type definitions (`pnpm gen:api-index`), not written by hand.
 - **Forbidden APIs.** The linter rejects three.js, the `BABYLON` global, raw WebGL/WebGPU setup and

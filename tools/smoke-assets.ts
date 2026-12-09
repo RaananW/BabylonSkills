@@ -2,7 +2,8 @@
  * Render every skill example that has `assets/index.html` in a real WebGPU browser and check that it
  * draws something without errors. One browser instance is reused for all examples.
  *
- * Env: SMOKE_CHANNEL (default "chrome"; set to "chromium" for Playwright's build), SMOKE_SWIFTSHADER=1 for
+ * Env: SMOKE_CHANNEL (default "chrome"; set to "chromium" for Playwright's build), SMOKE_TIMEOUT_MS (default
+ * 20000; software rendering in CI is much slower), SMOKE_SWIFTSHADER=1 for
  * GPU-less Linux CI.
  */
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
@@ -13,7 +14,7 @@ import { createServer } from "vite";
 import { loadSkills } from "@babylon-skills/shared";
 import { relPath, repoRoot } from "./lib/output.ts";
 
-const TIMEOUT_MS = 20_000;
+const TIMEOUT_MS = Number(process.env.SMOKE_TIMEOUT_MS ?? 20_000);
 const outDir = join(repoRoot, ".cache", "smoke");
 mkdirSync(outDir, { recursive: true });
 
@@ -34,6 +35,7 @@ if (process.env.SMOKE_SWIFTSHADER === "1") {
 
 let browser: Browser | undefined;
 let failures = 0;
+let adapterLogged = false;
 try {
     browser = await chromium.launch({ channel: process.env.SMOKE_CHANNEL ?? "chrome", headless: true, args });
     const context = await browser.newContext({ viewport: { width: 640, height: 480 } });
@@ -44,20 +46,34 @@ try {
         const url = server.resolvedUrls?.local[0];
         const page = await context.newPage();
         const errors: string[] = [];
-        page.on("console", (m) => void (m.type() === "error" && !m.text().startsWith("Failed to load resource") && errors.push(m.text())));
+        // Warnings carry WebGPU validation messages; print them only when an example fails.
+        const warnings: string[] = [];
+        page.on("console", (m) => {
+            if (m.type() === "error" && !m.text().startsWith("Failed to load resource")) errors.push(m.text());
+            else if (m.type() === "warning") warnings.push(m.text().slice(0, 300));
+        });
         page.on("pageerror", (e) => void errors.push(e.message));
         page.on("response", (r) => void (r.status() >= 400 && !r.url().endsWith("/favicon.ico") && errors.push(`HTTP ${r.status()} ${r.url()}`)));
         try {
             if (!url) throw new Error("Vite did not report a URL");
             await page.goto(url);
-            const hasAdapter = await page.evaluate(async () => "gpu" in navigator && (await navigator.gpu.requestAdapter()) !== null);
-            if (!hasAdapter) throw new Error("This browser has no WebGPU adapter; try SMOKE_SWIFTSHADER=1 or a GPU machine.");
+            const adapter = await page.evaluate(async () => {
+                const a = "gpu" in navigator ? await navigator.gpu.requestAdapter() : null;
+                return a ? `${a.info.vendor || "?"}/${a.info.architecture || "?"}` : null;
+            });
+            if (!adapter) throw new Error("This browser has no WebGPU adapter; try SMOKE_SWIFTSHADER=1 or a GPU machine.");
+            if (!adapterLogged) {
+                console.log(`WebGPU adapter: ${adapter}`);
+                adapterLogged = true;
+            }
+            const started = Date.now();
             const coverage = await waitForDrawing(page, skill.dirName, () => errors.length > 0);
             if (errors.length) throw new Error(errors.join("\n"));
-            console.log(`ok    ${skill.dirName}  (${(coverage * 100).toFixed(1)}% of the canvas differs from the background)`);
+            console.log(`ok    ${skill.dirName}  (${(coverage * 100).toFixed(1)}% of the canvas differs from the background, ${((Date.now() - started) / 1000).toFixed(1)}s)`);
         } catch (error) {
             failures++;
             console.error(`FAIL  ${skill.dirName}  ${(error as Error).message}`);
+            for (const w of warnings.slice(0, 5)) console.error(`      warning: ${w}`);
         } finally {
             await page.close();
             await server.close();

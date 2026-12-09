@@ -16,7 +16,7 @@ jobs:
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       # Typecheck, unit tests, skill lint, snippet type-check, and generated-file drift.
@@ -31,7 +31,7 @@ jobs:
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec playwright install --with-deps chromium
@@ -39,6 +39,7 @@ jobs:
         env:
           SMOKE_CHANNEL: chromium
           SMOKE_SWIFTSHADER: "1"
+          SMOKE_TIMEOUT_MS: "90000"
       - if: always()
         uses: actions/upload-artifact@v4
         with:

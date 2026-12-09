@@ -100,10 +100,13 @@ async function waitForDrawing(page: import("playwright").Page, name: string, abo
         if (coverage <= 0.01) {
             // Chromium's new headless mode can return a blank page screenshot of a WebGPU canvas on Linux CI
             // while the canvas itself holds the frame, so also read the canvas pixels directly.
-            const dataUrl = (await canvas.evaluate("(c) => c.toDataURL('image/png')")) as string;
-            const direct = Buffer.from(dataUrl.slice(dataUrl.indexOf(",") + 1), "base64");
-            const directCoverage = differingShare(PNG.sync.read(direct));
-            if (directCoverage > coverage) [buffer, coverage] = [direct, directCoverage];
+            const dataUrl = await canvas.evaluate((el) => (el as HTMLCanvasElement).toDataURL("image/png"));
+            const comma = dataUrl.indexOf(",");
+            if (comma !== -1) {
+                const direct = Buffer.from(dataUrl.slice(comma + 1), "base64");
+                const directCoverage = differingShare(PNG.sync.read(direct));
+                if (directCoverage > coverage) [buffer, coverage] = [direct, directCoverage];
+            }
         }
         if (coverage > 0.01) {
             writeFileSync(join(outDir, `${name}.png`), buffer);

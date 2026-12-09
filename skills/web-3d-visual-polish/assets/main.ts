@@ -165,11 +165,12 @@ async function main(): Promise<void> {
     enableVolumetricFogFarField(fog, { maxOpacity: 0.6 });
     enableVolumetricFogSunAttenuation(fog);
 
-    await registerSceneWithShadowSupport(scene);
     const sceneTask = getFrameGraphTasks(getFrameGraph(scene)).find((t) => t.name === "scene");
     if (sceneTask) {
         addTaskAfter(scene, createVolumetricFogDustTask(fog, { count: 4000, radius: 9, size: 0.008, intensity: 7 }), sceneTask);
     }
+
+    await registerSceneWithShadowSupport(scene);
 
     const controls = document.getElementById("controls");
     if (controls) controls.hidden = false;

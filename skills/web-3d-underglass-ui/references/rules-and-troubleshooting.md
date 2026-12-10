@@ -13,8 +13,23 @@ this checklist to keep GPU presentation admitted and stable.
   the layer root automatically, but `mountApplicationModule`'s `enroll()` calls `register()`
   directly—so plain-DOM layers must set `el.setAttribute("drawable", "")` before enrollment (and
   `aria-hidden="true"` plus `inert` for `decorative: true` layers).
-- **Sized external stage:** Pass `createCanvasHosts(stage)` a connected element with non-zero CSS
-  width and height located **outside** every React or Vue root.
+- **Sized, unoccluded external stage:** Pass `createCanvasHosts(stage)` a connected element with
+  non-zero CSS width and height located **outside** every React or Vue root, and never cover it
+  (especially its top-left corner) with a `position: fixed` header, toolbar, or button. Admission
+  and projective-tilt probes call `document.elementFromPoint()` inside the stage; any occluding
+  element outside the stage causes admission or tilted-layer fallback.
+- **`decorative: true` requires `inert` and `aria-hidden="true"`:** `<Surface decorative>` sets
+  these automatically, but both plain-DOM `enroll({ decorative: true })` and React
+  `useSurfaceRef({ id, decorative: true })` require you to put `inert` and `aria-hidden="true"`
+  (with no focusable descendants) on the element yourself, or enrollment throws
+  `EnrollmentError("decorative-element")`.
+- **Apply `setMaterial` / `setEffects` after mount & admission:** Inside React components mounted
+  by `mountCanvasApp`, calling `gpu.state()`, `gpu.setTransform()`, `gpu.setMaterial()`, or
+  `gpu.setEffects()` synchronously in an initial mount `useEffect` throws
+  `"Runtime mount has not completed"`, and calling `setMaterial` / `setEffects` while
+  `controller.enable()` is mid-admission throws a lifecycle error. Configure initial transforms via
+  `<Surface transform={...}>` and apply materials/effects after `await controller.enable(...)`
+  resolves or inside `onStatusChange` when `status.mode === "gpu"`.
 - **No `z-index` on layers:** Paint order and pointer hit order follow DOM tree order. Reorder
   siblings instead of setting `z-index`.
 - **Runtime-owned presentation properties:** Never write `transform`, `opacity`, or
@@ -24,6 +39,10 @@ this checklist to keep GPU presentation admitted and stable.
 - **Keep shadows inside the layer box:** Box shadows or child elements that paint outside the
   layer's border box clip against the captured layer texture. Add padding on the layer or keep
   shadows inside the bounds.
+- **Avoid `backdrop-filter: blur(...)` on captured layers:** In native Chrome HTML-in-Canvas
+  (`drawElementImageToTexture`), applying `backdrop-filter: blur(...)` to an enrolled `drawable`
+  layer can blur the layer's own captured texture instead of sampling the GPU backdrop behind it.
+  Use translucent gradients, subtle borders, or a custom WGSL material instead.
 - **No clipping ancestors on tilted or rotated layers:** A layer with `rotation`, `tiltX`, or
   `tiltY` must not sit inside an `overflow: hidden` or scrolling ancestor, and must not clip its
   own overflow while tilted.
@@ -59,4 +78,7 @@ Render them inside `<NativeOverlay>` (React/Vue) or pass `useNativeOverlayHost()
 | `unsupported` / missing HTML-in-Canvas | Browser does not expose native `content="drawable"` / `drawElementImageToTexture` and no polyfill is installed. | Leave in plain DOM (recommended for Safari) or lazily install `@underglass/html-in-canvas-polyfill` on Chromium before `enable()`. |
 | WGSL compile error fallback | Custom `defineEffect` WGSL failed WebGPU shader compilation. | Inspect `controller.state().reason` for the WGSL compiler message; verify parameter slots (`parameters.x..w`) and return type (`vec4f` for `color`, `vec2f` for `displacement`). |
 | Controls feel unresponsive during an effect | `setEffects` with `interaction: "inert"` intentionally makes the layer inert while pixels are displaced. | Use `setEffects` only on `decorative` layers or short transitions; use `setMaterial` for permanent shading on interactive layers. |
-| `EnrollmentError` on mount | Layer is nested inside another layer, has a duplicate `id`, or is not connected inside the Underglass container. | Ensure unique `id`s and attach layers as direct children of the root. |
+| `Tilted layers require proven projective native hit testing` or `possibly occluded` | Fixed page chrome (a topbar, navbar, or floating button) sits over the Underglass stage and intercepts `document.elementFromPoint()` during the admission probe. | Offset the stage below fixed navigation bars (e.g. `top: 58px` or flex column layout) so the stage is completely unoccluded. |
+| `Runtime mount has not completed` | `gpu.state()`, `gpu.setTransform()`, `gpu.setMaterial()`, or `gpu.setEffects()` was called synchronously inside a React mount `useEffect` during `mountCanvasApp`. | Pass initial transforms as `<Surface transform={...}>` props and apply `setMaterial`/`setEffects` after `await controller.enable(...)` resolves or in `onStatusChange` when `mode === "gpu"`. |
+| `EnrollmentError` on mount | Layer is nested inside another layer, has a duplicate `id`, is not connected inside the Underglass container, or uses `useSurfaceRef({ decorative: true })` without `inert` and `aria-hidden="true"`. | Ensure unique `id`s, attach layers as direct children of the root, and add `inert` + `aria-hidden="true"` on custom decorative elements. |
+| Pixel budget fallback on Retina / HiDPI | A full-viewport backdrop or several large layers exceed the default `2,000,000` physical-pixel budget at `devicePixelRatio >= 2`. | Keep decorative backdrops sized tightly, or raise `budgets: { pixels: 8_000_000 }` in `mountCanvasApp` / `mountApplicationModule` options. |

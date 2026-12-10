@@ -971,8 +971,10 @@ export function ensureHtmlInCanvas(): { native: boolean; polyfilled: boolean; cl
 }
 ```
 
-- `install()` is a no-op when native HTML-in-Canvas is already available, so calling it lazily
-  never overrides the browser's native path.
+- `install()` is idempotent and a complete no-op when native HTML-in-Canvas is already available
+  (returning `{ native: true, polyfilled: false }`), so calling it directly never overrides the
+  browser's native path. Avoid calling `getStatus()` without first calling `install()` — an
+  uninitialized `getStatus()` returns `{ native: false, polyfilled: false }` even on native Chrome.
 - The polyfill requires WebGPU and `Element.moveBefore` (older Chrome/Edge). Browsers without
   `moveBefore` (such as Safari) do not activate the polyfill; `createHtmlTexture` then uses its
   built-in SVG fallback or you can branch on `isHtmlInCanvasSupported(engine)`.
@@ -987,9 +989,11 @@ export function ensureHtmlInCanvas(): { native: boolean; polyfilled: boolean; cl
 Because a GPU texture can be sampled by shaders, the WICG HTML-in-Canvas specification restricts
 capture to **read-back-allowed rendering** to prevent cross-origin leaks:
 
-- **Omitted from capture:** cross-origin `<img>`, `<iframe>`, cross-origin CSS `url()` assets,
-  tainted `<canvas>` elements, system colors/themes, `:visited` link styling, spellcheck squiggles,
-  autofill previews, subpixel antialiasing, video controls/captions, and OS IME popups.
+- **Omitted or distorted in capture:** cross-origin `<img>`, `<iframe>`, cross-origin CSS `url()`
+  assets, tainted `<canvas>` elements, system colors/themes, `:visited` link styling, spellcheck
+  squiggles, autofill previews, subpixel antialiasing, video controls/captions, OS IME popups, and
+  `backdrop-filter: blur(...)` on the captured `drawable` element (which can blur the captured
+  element's own pixels in native Chrome capture).
 - **Keep assets same-origin or CORS-enabled:** bundle UI icons as inline `<svg>`, data URIs, or
   same-origin images with `crossOrigin = "anonymous"`.
 - **SVG fallback styling rule:** when relying on `useSvgFallback: true`, put critical layout and
@@ -1492,7 +1496,16 @@ export async function startReactApp(stage: HTMLElement) {
 
 - Use `<Surface id layout appearance transform origin decorative>` for authored layers, or
   `useSurfaceRef({ id, origin, decorative })` to enroll your own existing element directly without
-  wrapping it in a `<section>`.
+  wrapping it in a `<section>`. Unlike `<Surface decorative>` (which sets `inert`,
+  `aria-hidden="true"`, and `pointerEvents: "none"` automatically), `useSurfaceRef({ id, decorative: true })`
+  requires you to put `inert` and `aria-hidden="true"` on the element yourself (with no focusable
+  descendants), or enrollment fails with `EnrollmentError("decorative-element")`.
+- **Never call `gpu.state()`, `gpu.setTransform()`, `gpu.setMaterial()`, or `gpu.setEffects()`
+  synchronously inside an initial React `useEffect` on mount.** `mountCanvasApp` flushes the initial
+  React render while `runtime.mount()` is still completing, so synchronous `gpu.*` calls throw
+  `"Runtime mount has not completed"`. Pass initial transforms on `<Surface transform={...}>`, and
+  apply `setMaterial` / `setEffects` after `await controller.enable({ whenVisible: true })`
+  resolves (or in `onStatusChange` once `status.mode === "gpu"`).
 - Use `<Box>` for flow layout inside a layer, `<NativeScroll>` for browser-native scrolling, and
   `<NativeOverlay>` (or `useNativeOverlayHost()`) for `<dialog>`, `popover`, `contenteditable`,
   and component-library portals (Radix, Fluent, MUI).
@@ -1683,13 +1696,23 @@ WebGPU and `Element.moveBefore`, load `@underglass/html-in-canvas-polyfill` **be
 `controller.enable()`:
 
 ```ts
-import { hasNativeSupport, install, uninstall } from "@underglass/html-in-canvas-polyfill";
+import { install, uninstall } from "@underglass/html-in-canvas-polyfill";
 
-export function installPolyfillIfNeeded(): () => void {
-    if (hasNativeSupport()) return () => {};
+export function installPolyfillIfNeeded(): {
+    native: boolean;
+    polyfilled: boolean;
+    cleanup: () => void;
+} {
+    // install() is idempotent and a no-op when native HTML-in-Canvas is already present,
+    // returning { native: true, polyfilled: false }. Do not call getStatus() without calling
+    // install() first — an uninitialized getStatus() returns { native: false, polyfilled: false }.
     const status = install();
-    return () => {
-        if (status.polyfilled) uninstall();
+    return {
+        native: status.native,
+        polyfilled: status.polyfilled,
+        cleanup: () => {
+            if (status.polyfilled) uninstall();
+        },
     };
 }
 ```
@@ -1704,10 +1727,19 @@ export function installPolyfillIfNeeded(): () => void {
 Read `references/rules-and-troubleshooting.md` for the full checklist. The rules that most often
 trigger a fallback to plain DOM are:
 
+- **Never overlap fixed headers, navbars, or floating chrome over the stage container** (especially
+  its top-left corner). Underglass runs functional hit-test and projective-tilt admission probes via
+  `document.elementFromPoint()` inside the stage; occluding chrome causes fallback with
+  `"Tilted layers require proven projective native hit testing"` or `"possibly occluded"`. Offset
+  the stage below fixed toolbars (e.g., `top: 58px` or a flex column layout).
 - Every enrolled layer must be a **direct child** of the Underglass root—never nest one layer
   inside another. When using plain-DOM `mountApplicationModule`, set `el.setAttribute("drawable", "")`
   on every enrolled root element (React `<Surface>` and `useSurfaceRef` set it automatically), and
-  set both `aria-hidden="true"` and `inert` on `decorative: true` elements.
+  set both `aria-hidden="true"` and `inert` on `decorative: true` elements (required for both plain
+  DOM and `useSurfaceRef({ decorative: true })`).
+- **Do not call `gpu.*` (`state`, `setTransform`, `setMaterial`, `setEffects`) synchronously in an
+  initial React mount `useEffect`**, or while `controller.enable()` is still admitting — wait until
+  `controller.enable()` resolves or `onStatusChange` reports `mode === "gpu"`.
 - Never write `transform`, `opacity`, or `transform-origin` directly on an enrolled layer root
   (the runtime owns those properties while presenting on GPU).
 - Never put `z-index` on layers (paint and hit order follow DOM order).
@@ -1715,7 +1747,7 @@ trigger a fallback to plain DOM are:
   inside an `overflow: hidden` or scrolling ancestor.
 - Put `<dialog>`, `popover`, `contenteditable`, and portal menus inside `NativeOverlay`.
 - Stay within layer budgets (default 32 layers / 2M captured pixels; configurable up to 64 via
-  `budgets.layers`).
+  `budgets.layers` and higher `budgets.pixels` when full-bleed backdrops run on Retina/2× displays).
 
 ### 9. Runnable example
 
@@ -1828,6 +1860,8 @@ export async function setupOutdoorLookDev(
     floor.receiveShadows = true;
 
     // Configure ACES tone mapping before registration so materials bake it in cleanly.
+    // Note: if you also call enableVolumetricFog(scene, ...), use StandardToneMapping
+    // (or toneMappingEnabled: false) instead — ACES + volumetric fog throws Lite error #169.
     scene.imageProcessing = {
         exposure: 1.0,
         contrast: 1.08,

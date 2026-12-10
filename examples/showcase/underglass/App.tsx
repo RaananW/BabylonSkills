@@ -1,354 +1,441 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
-import { NativeOverlay, Surface, useGPUHost } from "@underglass/react";
-import type { Transform } from "@underglass/core";
+import {
+    NativeOverlay,
+    defineEffect,
+    useGPUHost,
+    useSurfaceRef,
+    type EffectHandle,
+    type MaterialHandle,
+    type Transform,
+} from "@underglass/react";
+import { useEffect, useRef, useState } from "react";
 
-type PresetName = "flat" | "angled" | "dramatic";
-type SurfaceId = "deck" | "telemetry" | "notes";
+export const PRESENTATION_EVENT = "underglass:presentation";
 
-interface ShowcaseStatus {
+export interface PresentationDetail {
     mode: "dom" | "admitting" | "gpu" | "disposed";
     reason: string;
+    htmlInCanvas: string;
 }
 
-interface AppProps {
-    captureLabel: string;
-    onAuroraIntensity(value: number): void;
-}
+type Preset = "flat" | "angled" | "dramatic";
 
-type CardTransforms = Record<SurfaceId, Transform>;
+const CARD_IDS = ["summary", "controls", "signals", "operator"] as const;
+type CardId = (typeof CARD_IDS)[number];
 
-const PRESETS: Record<PresetName, CardTransforms> = {
+const PRESETS: Record<Preset, Record<CardId, Transform>> = {
     flat: {
-        deck: { tiltX: 0, tiltY: 0, perspective: 1500 },
-        telemetry: { tiltX: 0, tiltY: 0, perspective: 1500 },
-        notes: { tiltX: 0, tiltY: 0, perspective: 1500 },
+        summary: { tiltX: 0, tiltY: 0, perspective: 1600 },
+        controls: { tiltX: 0, tiltY: 0, perspective: 1600 },
+        signals: { tiltX: 0, tiltY: 0, perspective: 1600 },
+        operator: { tiltX: 0, tiltY: 0, perspective: 1600 },
     },
     angled: {
-        deck: { tiltX: 2, tiltY: -7, perspective: 1450 },
-        telemetry: { tiltX: -2, tiltY: 6, perspective: 1450 },
-        notes: { tiltX: 3, tiltY: 4, perspective: 1450 },
+        summary: { tiltX: 3, tiltY: -7, perspective: 1450 },
+        controls: { tiltX: 2, tiltY: 7, perspective: 1450 },
+        signals: { tiltX: -2, tiltY: -6, perspective: 1500 },
+        operator: { tiltX: -3, tiltY: 6, perspective: 1500 },
     },
     dramatic: {
-        deck: { tiltX: 6, tiltY: -15, perspective: 1050 },
-        telemetry: { tiltX: -7, tiltY: 13, perspective: 1050 },
-        notes: { tiltX: 8, tiltY: 10, perspective: 1050 },
+        summary: { tiltX: 7, tiltY: -15, perspective: 1050 },
+        controls: { tiltX: 6, tiltY: 15, perspective: 1050 },
+        signals: { tiltX: -7, tiltY: -13, perspective: 1100 },
+        operator: { tiltX: -8, tiltY: 13, perspective: 1100 },
     },
 };
 
-const CARD_IDS: SurfaceId[] = ["deck", "telemetry", "notes"];
+const auroraEffect = defineEffect({
+    name: "aurora-flow",
+    parameters: {
+        intensity: { min: 0, max: 1 },
+    },
+    geometry: "color",
+    bounds: "layer",
+    capabilities: ["webgpu"],
+    wgsl: `
+        let uv = local / max(extent, vec2f(1.0));
+        let intensity = parameters.x;
+        let sweep = uv.y - (0.50 + 0.11 * sin(uv.x * 5.5 + seconds * 0.42));
+        let ribbon = exp(-abs(sweep) * (8.0 + intensity * 12.0));
+        let shimmer = 0.55 + 0.45 * sin(uv.x * 12.0 - seconds * 0.85 + uv.y * 4.0);
+        let hue = mix(
+            vec3f(0.27, 0.12, 0.72),
+            vec3f(0.08, 0.82, 0.68),
+            0.5 + 0.5 * sin(uv.x * 3.2 + seconds * 0.18)
+        );
+        let glow = hue * ribbon * (0.35 + intensity * 0.9) * (0.72 + 0.28 * shimmer);
+        let deep = vec3f(0.018, 0.027, 0.075)
+            + vec3f(0.04, 0.02, 0.11) * (0.5 + 0.5 * sin(uv.x * 2.0 - seconds * 0.1));
+        return vec4f(max(color.rgb * 0.42 + deep + glow, vec3f(0.0)), color.a);
+    `,
+});
 
-export function App({ captureLabel, onAuroraIntensity }: AppProps) {
-    const controller = useGPUHost();
+const cardSheen = defineEffect({
+    name: "card-sheen",
+    parameters: {
+        strength: { min: 0, max: 1 },
+    },
+    geometry: "color",
+    bounds: "layer",
+    capabilities: ["webgpu"],
+    wgsl: `
+        let uv = local / max(extent, vec2f(1.0));
+        let diagonal = uv.x + uv.y * 0.35;
+        let band = smoothstep(0.10, 0.45, diagonal)
+            * (1.0 - smoothstep(0.45, 0.80, diagonal));
+        let edge = smoothstep(0.0, 0.08, uv.y)
+            * (1.0 - smoothstep(0.88, 1.0, uv.y));
+        let boost = 1.0 + parameters.x * (0.012 + band * 0.045 + edge * 0.012);
+        return vec4f(color.rgb * boost, color.a);
+    `,
+});
+
+const INITIAL_PRESENTATION: PresentationDetail = {
+    mode: "dom",
+    reason: "The dashboard starts as ordinary HTML before GPU admission.",
+    htmlInCanvas: "plain DOM fallback",
+};
+
+export function App({ htmlInCanvas }: { htmlInCanvas: string }) {
+    const gpu = useGPUHost();
+    const auroraRef = useSurfaceRef<HTMLDivElement>({
+        id: "aurora",
+        decorative: true,
+        origin: "center",
+    });
+    const summaryRef = useSurfaceRef<HTMLElement>({ id: "summary", origin: "center" });
+    const controlsRef = useSurfaceRef<HTMLElement>({ id: "controls", origin: "center" });
+    const signalsRef = useSurfaceRef<HTMLElement>({ id: "signals", origin: "center" });
+    const operatorRef = useSurfaceRef<HTMLElement>({ id: "operator", origin: "center" });
+
     const dialogRef = useRef<HTMLDialogElement>(null);
-    const [preset, setPreset] = useState<PresetName>("angled");
-    const [transforms, setTransforms] = useState<CardTransforms>(PRESETS.angled);
-    const [aurora, setAurora] = useState(0.78);
-    const [operatorNote, setOperatorNote] = useState("Native controls, GPU composition.");
-    const [announceChanges, setAnnounceChanges] = useState(true);
-    const [pinDiagnostics, setPinDiagnostics] = useState(true);
-    const [dialogOpen, setDialogOpen] = useState(false);
-    const [waveCount, setWaveCount] = useState(0);
-    const [runtimeStatus, setRuntimeStatus] = useState<ShowcaseStatus>({
-        mode: "dom",
-        reason: "Mounted as ordinary DOM before GPU admission.",
+    const auroraHandleRef = useRef<EffectHandle | null>(null);
+    const intensityRef = useRef(0.72);
+    const [presentation, setPresentation] = useState<PresentationDetail>({
+        ...INITIAL_PRESENTATION,
+        htmlInCanvas,
+    });
+    const [preset, setPreset] = useState<Preset>("angled");
+    const [auroraIntensity, setAuroraIntensity] = useState(0.72);
+    const [note, setNote] = useState("");
+    const [checks, setChecks] = useState({
+        nativeFocus: true,
+        semanticAlerts: true,
+        reducedMotion: false,
     });
 
+    const presetRef = useRef<Preset>("angled");
+
     useEffect(() => {
-        const onStatus = (event: Event) => {
-            const detail = (event as CustomEvent<ShowcaseStatus>).detail;
-            if (detail) setRuntimeStatus(detail);
+        const materialHandles: MaterialHandle[] = [];
+        let gpuConfigured = false;
+
+        function configureGpuPresentation(): void {
+            if (gpuConfigured) return;
+            gpuConfigured = true;
+
+            for (const id of CARD_IDS) {
+                gpu.setTransform(id, PRESETS[presetRef.current][id]);
+                materialHandles.push(
+                    gpu.setMaterial(id, {
+                        kind: "custom",
+                        definition: cardSheen,
+                        parameters: { strength: 0.7 },
+                        bounds: "layer",
+                        interaction: "material",
+                        media: "identity",
+                        fallback: "static",
+                        interior: { max: 0.035 },
+                    }),
+                );
+            }
+
+            const existing = auroraHandleRef.current;
+            if (!existing?.state().active) {
+                existing?.dispose();
+                const handle = gpu.setEffects("aurora", [
+                    {
+                        kind: "custom",
+                        definition: auroraEffect,
+                        parameters: { intensity: intensityRef.current },
+                        bounds: "layer",
+                        interaction: "decorative",
+                        media: "identity",
+                        fallback: "static",
+                        time: { seconds: 0, playing: true },
+                    },
+                ]);
+                auroraHandleRef.current = handle;
+                void handle.finished.then(() => {
+                    if (auroraHandleRef.current === handle) auroraHandleRef.current = null;
+                });
+            }
+        }
+
+        function onPresentation(event: Event): void {
+            const detail = (event as CustomEvent<PresentationDetail>).detail;
+            setPresentation(detail);
+            if (detail.mode === "gpu") configureGpuPresentation();
+        }
+
+        window.addEventListener(PRESENTATION_EVENT, onPresentation);
+
+        return () => {
+            window.removeEventListener(PRESENTATION_EVENT, onPresentation);
+            for (const handle of materialHandles) handle.dispose();
+            auroraHandleRef.current?.dispose();
+            auroraHandleRef.current = null;
         };
-        window.addEventListener("underglass-showcase-status", onStatus);
-        return () => window.removeEventListener("underglass-showcase-status", onStatus);
-    }, []);
+    }, [gpu]);
 
     useEffect(() => {
-        const dialog = dialogRef.current;
-        if (!dialog) return;
-        if (dialogOpen && !dialog.open) dialog.showModal();
-        if (!dialogOpen && dialog.open) dialog.close();
-    }, [dialogOpen]);
+        intensityRef.current = auroraIntensity;
+        const handle = auroraHandleRef.current;
+        if (handle?.state().active) {
+            handle.update([{ intensity: auroraIntensity }]);
+        }
+    }, [auroraIntensity]);
 
-    const applyPreset = (nextPreset: PresetName) => {
-        const next = PRESETS[nextPreset];
-        controller.transitionGroup(
+    function choosePreset(next: Preset): void {
+        if (next === preset) return;
+        presetRef.current = next;
+
+        gpu.transitionGroup(
             CARD_IDS.map((id) => ({
                 id,
                 motion: {
                     keyframes: [
-                        { offset: 0, ...transforms[id] },
-                        { offset: 1, ...next[id] },
+                        { offset: 0, ...PRESETS[preset][id] },
+                        { offset: 1, ...PRESETS[next][id] },
                     ],
-                    timing: { duration: 460, easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
+                    timing: {
+                        duration: 520,
+                        easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+                    },
                 },
             })),
-            34,
+            45,
         );
-        setPreset(nextPreset);
-        setTransforms(next);
-    };
+        setPreset(next);
+    }
 
-    const playWave = () => {
-        controller.transitionGroup(
+    function runTiltWave(): void {
+        gpu.transitionGroup(
             CARD_IDS.map((id, index) => {
-                const resting = transforms[id];
-                const direction = index === 1 ? -1 : 1;
+                const base = PRESETS[preset][id];
+                const direction = index % 2 === 0 ? 1 : -1;
+
                 return {
                     id,
                     motion: {
                         keyframes: [
-                            { offset: 0, ...resting },
+                            { offset: 0, ...base },
                             {
                                 offset: 0.46,
-                                ...resting,
-                                tiltX: (resting.tiltX ?? 0) - 7 * direction,
-                                tiltY: (resting.tiltY ?? 0) + 10 * direction,
+                                ...base,
+                                tiltX: (base.tiltX ?? 0) - 7,
+                                tiltY: (base.tiltY ?? 0) + direction * 11,
                                 scaleX: 1.025,
                                 scaleY: 1.025,
                             },
-                            { offset: 1, ...resting },
+                            { offset: 1, ...base },
                         ],
-                        timing: { duration: 720, easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
+                        timing: {
+                            duration: checks.reducedMotion ? 1 : 760,
+                            easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+                        },
                     },
                 };
             }),
-            115,
+            checks.reducedMotion ? 0 : 90,
         );
-        setWaveCount((count) => count + 1);
-    };
+    }
 
-    const updateAurora = (value: number) => {
-        setAurora(value);
-        onAuroraIntensity(value);
-    };
+    function toggleCheck(key: keyof typeof checks): void {
+        setChecks((current) => ({ ...current, [key]: !current[key] }));
+    }
 
-    const submitNote = (event: FormEvent) => {
-        event.preventDefault();
-        setDialogOpen(true);
-    };
+    function openNoteDialog(): void {
+        dialogRef.current?.showModal();
+    }
 
-    const statusMode =
-        runtimeStatus.mode === "gpu"
-            ? "GPU presenting"
-            : runtimeStatus.mode === "admitting"
-              ? "GPU admission"
-              : "Plain DOM";
+    const isGpu = presentation.mode === "gpu";
 
     return (
         <>
-            <Surface
-                id="backdrop"
-                decorative
-                className="backdrop-surface"
-                layout={{ x: 0, y: 0, width: 980, height: 610 }}
-                appearance={{
-                    background: "#07111f",
-                    borderColor: "rgba(56, 189, 248, 0.24)",
-                    borderWidth: 1,
-                    radius: 26,
-                }}
-            />
+            <div ref={auroraRef} className="aurora-layer" aria-hidden="true" inert />
 
-            <Surface
-                id="deck"
-                className="surface-card"
-                origin="center"
-                layout={{ x: 38, y: 46, width: 286, height: 518, padding: 22, gap: 17, direction: "column" }}
-                appearance={{
-                    background: "#101e33",
-                    color: "#f8fafc",
-                    borderColor: "rgba(56, 189, 248, 0.44)",
-                    borderWidth: 1,
-                    radius: 18,
-                    fontSize: 14,
-                }}
-                transform={transforms.deck}
-            >
-                <p className="card-kicker">Control Deck</p>
-                <h1 className="card-title">One DOM tree.<br />GPU presence.</h1>
-                <p className="card-copy">
-                    Change perspective without surrendering focus, typing, selection, or native hit testing.
+            <section ref={summaryRef} className="ug-card card-summary" aria-labelledby="summary-title">
+                <p className="card-kicker">Orbital operations · live</p>
+                <div className="card-title-row">
+                    <h1 id="summary-title">One DOM. GPU presence.</h1>
+                    <span
+                        className={`mode-chip${isGpu ? " is-gpu" : ""}`}
+                        title={`${presentation.htmlInCanvas}. ${presentation.reason}`}
+                    >
+                        {isGpu ? "GPU presented" : "DOM fallback"}
+                    </span>
+                </div>
+                <p className="selectable-copy">
+                    Select this sentence, tab through every control, or use your screen reader. The original
+                    React elements stay authoritative while Underglass presents those same pixels through
+                    WebGPU.
                 </p>
-
-                <div className="control-stack">
-                    <div className="control-label">
-                        <span>Perspective preset</span>
-                        <div className="segment-group" role="group" aria-label="Perspective tilt preset">
-                            {(["flat", "angled", "dramatic"] as const).map((name) => (
-                                <button
-                                    className="segment"
-                                    type="button"
-                                    aria-pressed={preset === name}
-                                    onClick={() => applyPreset(name)}
-                                    key={name}
-                                >
-                                    {name[0].toUpperCase() + name.slice(1)}
-                                </button>
-                            ))}
-                        </div>
+                <div className="metric-grid" aria-label="Live dashboard metrics">
+                    <div className="metric">
+                        <strong>99.98%</strong>
+                        <span>Uplink</span>
                     </div>
+                    <div className="metric">
+                        <strong>18 ms</strong>
+                        <span>Latency</span>
+                    </div>
+                    <div className="metric">
+                        <strong>04</strong>
+                        <span>Live nodes</span>
+                    </div>
+                </div>
+            </section>
 
-                    <label className="control-label">
-                        <span className="slider-row">
-                            <span>Aurora intensity</span>
-                            <output className="mono-value">{aurora.toFixed(2)}</output>
-                        </span>
+            <section ref={controlsRef} className="ug-card card-controls" aria-labelledby="controls-title">
+                <p className="card-kicker">Presentation lab</p>
+                <h2 id="controls-title">Shape the glass</h2>
+                <div className="preset-group" aria-label="Perspective preset">
+                    {(["flat", "angled", "dramatic"] as const).map((value) => (
+                        <button
+                            key={value}
+                            type="button"
+                            className="preset-button"
+                            aria-pressed={preset === value}
+                            onClick={() => choosePreset(value)}
+                        >
+                            {value[0].toUpperCase() + value.slice(1)}
+                        </button>
+                    ))}
+                </div>
+                <label className="control-label" htmlFor="aurora-intensity">
+                    Aurora intensity
+                    <output htmlFor="aurora-intensity">{Math.round(auroraIntensity * 100)}%</output>
+                </label>
+                <input
+                    id="aurora-intensity"
+                    className="ug-slider"
+                    type="range"
+                    min="0"
+                    max="1"
+                    step="0.01"
+                    value={auroraIntensity}
+                    onChange={(event) => setAuroraIntensity(event.currentTarget.valueAsNumber)}
+                />
+                <button type="button" className="ug-button primary" onClick={runTiltWave}>
+                    Run staggered tilt wave
+                </button>
+                <p className="card-copy">
+                    The card sheen is a contrast-clamped shader material: it relights pixels in place
+                    without displacing text or hit targets.
+                </p>
+            </section>
+
+            <section ref={signalsRef} className="ug-card card-signals" aria-labelledby="signals-title">
+                <div className="card-title-row">
+                    <div>
+                        <p className="card-kicker">Signal health</p>
+                        <h2 id="signals-title">Native controls</h2>
+                    </div>
+                    <span className="micro-chip">A11y online</span>
+                </div>
+                <div className="check-list">
+                    <label className="check-row">
                         <input
-                            className="aurora-slider"
-                            type="range"
-                            min="0"
-                            max="1"
-                            step="0.01"
-                            value={aurora}
-                            onChange={(event) => updateAurora(Number(event.currentTarget.value))}
+                            type="checkbox"
+                            checked={checks.nativeFocus}
+                            onChange={() => toggleCheck("nativeFocus")}
                         />
+                        Preserve native keyboard focus
                     </label>
+                    <label className="check-row">
+                        <input
+                            type="checkbox"
+                            checked={checks.semanticAlerts}
+                            onChange={() => toggleCheck("semanticAlerts")}
+                        />
+                        Announce semantic alerts
+                    </label>
+                    <label className="check-row">
+                        <input
+                            type="checkbox"
+                            checked={checks.reducedMotion}
+                            onChange={() => toggleCheck("reducedMotion")}
+                        />
+                        Minimize the manual tilt wave
+                    </label>
+                </div>
+                <div className="signal-row">
+                    <span>GPU capture</span>
+                    <span className="signal-track">
+                        <span className="signal-fill" style={{ width: isGpu ? "94%" : "12%" }} />
+                    </span>
+                    <output>{isGpu ? "94" : "12"}</output>
+                </div>
+                <div className="signal-row">
+                    <span>DOM fidelity</span>
+                    <span className="signal-track">
+                        <span className="signal-fill" style={{ width: "100%" }} />
+                    </span>
+                    <output>100</output>
+                </div>
+            </section>
 
-                    <button className="action-button" type="button" onClick={playWave}>
-                        Run staggered surface wave
+            <section ref={operatorRef} className="ug-card card-operator" aria-labelledby="operator-title">
+                <div className="card-title-row">
+                    <div>
+                        <p className="card-kicker">Operator channel</p>
+                        <h2 id="operator-title">Live note</h2>
+                    </div>
+                    <span className="micro-chip">{htmlInCanvas}</span>
+                </div>
+                <p className="card-copy">
+                    Type normally—the input, selection, caret, IME, validation, and React state all belong
+                    to this original element.
+                </p>
+                <div className="note-form">
+                    <input
+                        className="ug-input"
+                        type="text"
+                        value={note}
+                        onChange={(event) => setNote(event.currentTarget.value)}
+                        placeholder="Add an operator note…"
+                        aria-label="Operator note"
+                    />
+                    <button type="button" className="ug-button" onClick={openNoteDialog}>
+                        Review
                     </button>
                 </div>
-
-                <div className="mini-status" aria-live={announceChanges ? "polite" : "off"}>
-                    <span>Presentation</span><strong>{statusMode}</strong>
-                    <span>Capture</span><strong>{captureLabel}</strong>
-                    <span>Wave runs</span><strong>{waveCount}</strong>
-                </div>
-            </Surface>
-
-            <Surface
-                id="telemetry"
-                className="surface-card"
-                origin="center"
-                layout={{ x: 346, y: 46, width: 594, height: 244, padding: 20, gap: 13, direction: "column" }}
-                appearance={{
-                    background: "#111b31",
-                    color: "#f8fafc",
-                    borderColor: "rgba(129, 140, 248, 0.45)",
-                    borderWidth: 1,
-                    radius: 18,
-                    fontSize: 14,
-                }}
-                transform={transforms.telemetry}
-            >
-                <div className="slider-row">
-                    <div>
-                        <p className="card-kicker">Live WGSL &amp; Tilt Telemetry</p>
-                        <h2 className="card-title">Contrast stays protected.</h2>
-                    </div>
-                    <span className={`badge ${runtimeStatus.mode === "gpu" ? "ok" : "warn"}`}>{statusMode}</span>
-                </div>
-
-                <div className="telemetry-grid">
-                    <pre className="shader-code">{`let wave = sin(uv.x * 8.0 + seconds);
-let lift = 1.0 + parameters.x * wave;
-return vec4f(color.rgb * lift, color.a);
-
-interaction: "material"
-interior.max: 0.04`}</pre>
-
-                    <div className="meter-list">
-                        <div className="meter">
-                            <span>Aurora signal · {Math.round(aurora * 100)}%</span>
-                            <div className="meter-track"><div className="meter-fill" style={{ width: `${aurora * 100}%` }} /></div>
-                        </div>
-                        <div className="meter">
-                            <span>Tilt Y · {Math.abs(transforms.telemetry.tiltY ?? 0)}°</span>
-                            <div className="meter-track">
-                                <div
-                                    className="meter-fill"
-                                    style={{ width: `${Math.min(100, Math.abs(transforms.telemetry.tiltY ?? 0) * 6.5)}%` }}
-                                />
-                            </div>
-                        </div>
-                        <div className="meter">
-                            <span>Native interaction · 100%</span>
-                            <div className="meter-track"><div className="meter-fill" style={{ width: "100%" }} /></div>
-                        </div>
-                        <p className="selectable" title={runtimeStatus.reason}>
-                            Runtime: {runtimeStatus.reason}
-                        </p>
-                    </div>
-                </div>
-            </Surface>
-
-            <Surface
-                id="notes"
-                className="surface-card"
-                origin="center"
-                layout={{ x: 346, y: 310, width: 594, height: 254, padding: 20, gap: 12, direction: "column" }}
-                appearance={{
-                    background: "#151d30",
-                    color: "#f8fafc",
-                    borderColor: "rgba(52, 211, 153, 0.34)",
-                    borderWidth: 1,
-                    radius: 18,
-                    fontSize: 14,
-                }}
-                transform={transforms.notes}
-            >
-                <div>
-                    <p className="card-kicker">Native Form &amp; Notes</p>
-                    <h2 className="card-title">The controls are still HTML.</h2>
-                </div>
-
-                <form className="notes-form" onSubmit={submitNote}>
-                    <div className="control-stack">
-                        <label className="control-label">
-                            <span>Operator note · {operatorNote.length} chars</span>
-                            <input
-                                className="text-input"
-                                type="text"
-                                value={operatorNote}
-                                onChange={(event) => setOperatorNote(event.currentTarget.value)}
-                                autoComplete="off"
-                            />
-                        </label>
-                        <button className="action-button" type="submit">Open NativeOverlay dialog</button>
-                    </div>
-
-                    <div className="check-list">
-                        <label className="check-row">
-                            <input
-                                type="checkbox"
-                                checked={announceChanges}
-                                onChange={(event) => setAnnounceChanges(event.currentTarget.checked)}
-                            />
-                            Announce mode changes
-                        </label>
-                        <label className="check-row">
-                            <input
-                                type="checkbox"
-                                checked={pinDiagnostics}
-                                onChange={(event) => setPinDiagnostics(event.currentTarget.checked)}
-                            />
-                            Pin diagnostics
-                        </label>
-                        <p className="selectable">
-                            Select and copy this sentence: the browser still owns every glyph, caret, checkbox, and
-                            click target.
-                        </p>
-                        {pinDiagnostics && <span className="mono-value">DOM selection enabled</span>}
-                    </div>
-                </form>
-            </Surface>
+                <p className="note-preview" aria-live="polite">
+                    {note}
+                </p>
+            </section>
 
             <NativeOverlay>
                 <dialog
                     ref={dialogRef}
                     className="native-dialog"
-                    onClose={() => setDialogOpen(false)}
-                    onCancel={() => setDialogOpen(false)}
+                    aria-labelledby="note-dialog-title"
+                    aria-describedby="note-dialog-description"
                 >
-                    <p className="card-kicker">NativeOverlay</p>
-                    <h2>Real modal, outside capture</h2>
-                    <p>
-                        “{operatorNote || "No note entered."}” remains a native dialog with browser focus management,
-                        keyboard handling, and accessibility semantics.
-                    </p>
-                    <form method="dialog">
-                        <button className="dialog-button" type="submit">Close dialog</button>
-                    </form>
+                    <div className="dialog-body">
+                        <p className="card-kicker">Native top layer</p>
+                        <h2 id="note-dialog-title">Review operator note</h2>
+                        <p id="note-dialog-description">
+                            This accessible modal is portaled outside the captured canvas tree, preserving
+                            browser focus trapping, Escape handling, and top-layer semantics.
+                        </p>
+                        <div className="dialog-note">{note || "No operator note has been entered yet."}</div>
+                        <form method="dialog" className="dialog-actions">
+                            <button type="submit" className="ug-button primary">
+                                Return to dashboard
+                            </button>
+                        </form>
+                    </div>
                 </dialog>
             </NativeOverlay>
         </>

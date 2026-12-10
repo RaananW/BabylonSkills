@@ -3,436 +3,518 @@
     <head>
         <meta charset="UTF-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-        <title>Underglass GPU-Presented React UI — Web3D Skills</title>
+        <meta
+            name="description"
+            content="A GPU-presented React operations dashboard with native HTML controls and automatic DOM fallback."
+        />
+        <title>Underglass GPU Dashboard</title>
         <link rel="stylesheet" href="../shared/showcase.css" />
         <style>
+            html,
             body {
-                min-height: 100vh;
-                overflow-x: hidden;
-                background:
-                    radial-gradient(circle at 50% 12%, rgba(56, 189, 248, 0.12), transparent 34rem),
-                    #070b14;
+                overflow: hidden;
             }
 
-            button,
-            input {
-                font: inherit;
+            .underglass-demo {
+                overflow: visible;
             }
 
-            .underglass-page {
-                min-height: 100vh;
-                display: flex;
-                flex-direction: column;
-                align-items: center;
-                justify-content: center;
-                gap: 18px;
-                padding: 82px 16px 24px;
-            }
-
-            .stage-shell {
-                width: 980px;
-                height: 610px;
-                max-width: calc(100vw - 32px);
-                position: relative;
-            }
-
-            #stage {
-                width: 980px;
-                height: 610px;
-                position: relative;
+            .underglass-stage {
+                position: fixed;
+                top: 58px;
+                right: 0;
+                bottom: 0;
+                left: 0;
+                background: #070914;
+                color: #f8fafc;
                 isolation: isolate;
             }
 
-            .surface-card {
-                font-family: var(--font);
+            .underglass-stage .app-container {
+                font-family:
+                    Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
+                    sans-serif;
+                color: #f8fafc;
+            }
+
+            .back-link {
+                display: inline-flex;
+                align-items: center;
+                min-height: 32px;
+                padding: 6px 11px;
+                border: 1px solid rgba(148, 163, 184, 0.24);
+                border-radius: 999px;
+                background: rgba(8, 13, 27, 0.8);
+                color: #dbeafe;
+                font-size: 12px;
+                font-weight: 600;
+                text-decoration: none;
+                backdrop-filter: blur(14px);
+            }
+
+            .back-link:hover {
+                border-color: rgba(103, 232, 249, 0.58);
+                color: white;
+            }
+
+            .model-dot {
+                width: 7px;
+                height: 7px;
+                border-radius: 50%;
+                background: #34d399;
+                box-shadow: 0 0 10px rgba(52, 211, 153, 0.72);
+            }
+
+            .aurora-layer {
+                position: absolute;
+                inset: 0;
+                width: 100%;
+                height: 100%;
+                background:
+                    radial-gradient(circle at 18% 18%, rgba(80, 70, 229, 0.32), transparent 34%),
+                    radial-gradient(circle at 78% 30%, rgba(22, 198, 169, 0.22), transparent 38%),
+                    linear-gradient(145deg, #070914 12%, #101334 52%, #071727 100%);
+            }
+
+            .aurora-layer::before,
+            .aurora-layer::after {
+                position: absolute;
+                inset: 0;
+                content: "";
+                pointer-events: none;
+            }
+
+            .aurora-layer::before {
+                background:
+                    radial-gradient(ellipse at 30% 48%, rgba(110, 82, 255, 0.4), transparent 42%),
+                    radial-gradient(ellipse at 68% 52%, rgba(30, 218, 183, 0.28), transparent 38%);
+                background-size: 130% 130%;
+                animation: aurora-drift 12s ease-in-out infinite alternate;
+            }
+
+            .aurora-layer::after {
+                background-image:
+                    linear-gradient(rgba(255, 255, 255, 0.022) 1px, transparent 1px),
+                    linear-gradient(90deg, rgba(255, 255, 255, 0.018) 1px, transparent 1px);
+                background-size: 42px 42px;
+                mask-image: radial-gradient(circle at center, black, transparent 74%);
+            }
+
+            .underglass-stage[data-mode="gpu"] .aurora-layer::before {
+                animation: none;
+            }
+
+            @keyframes aurora-drift {
+                from {
+                    background-position:
+                        0% 40%,
+                        100% 58%;
+                }
+                to {
+                    background-position:
+                        18% 52%,
+                        82% 42%;
+                }
+            }
+
+            .ug-card {
+                position: absolute;
+                display: flex;
+                flex-direction: column;
+                gap: 16px;
+                padding: 22px;
+                overflow: visible;
+                border: 1px solid rgba(186, 230, 253, 0.19);
+                border-radius: 24px;
+                background:
+                    linear-gradient(145deg, rgba(20, 29, 55, 0.96), rgba(8, 13, 29, 0.95));
                 box-shadow:
                     inset 0 1px 0 rgba(255, 255, 255, 0.08),
-                    inset 0 0 0 1px rgba(255, 255, 255, 0.025);
+                    inset 0 -18px 48px rgba(1, 4, 15, 0.22);
+                color: #f8fafc;
+            }
+
+            .card-summary {
+                top: 24px;
+                left: clamp(32px, 5vw, 78px);
+                width: min(445px, 38vw);
+                min-height: 270px;
+            }
+
+            .card-controls {
+                top: 24px;
+                right: clamp(32px, 5vw, 78px);
+                width: min(420px, 37vw);
+                min-height: 294px;
+            }
+
+            .card-signals {
+                bottom: 24px;
+                left: clamp(64px, 9vw, 140px);
+                width: min(390px, 35vw);
+                min-height: 248px;
+            }
+
+            .card-operator {
+                right: clamp(64px, 8vw, 130px);
+                bottom: 24px;
+                width: min(470px, 39vw);
+                min-height: 256px;
             }
 
             .card-kicker {
                 margin: 0;
-                color: #7dd3fc;
-                font: 700 10px/1.2 var(--mono);
-                letter-spacing: 0.14em;
+                color: #67e8f9;
+                font-family: var(--mono);
+                font-size: 10px;
+                font-weight: 700;
+                letter-spacing: 0.16em;
                 text-transform: uppercase;
             }
 
-            .card-title {
-                margin: 0;
-                color: #f8fafc;
-                font-size: 22px;
-                line-height: 1.1;
-                letter-spacing: -0.035em;
-            }
-
-            .card-copy {
-                margin: 0;
-                color: #a8b7cc;
-                font-size: 12.5px;
-                line-height: 1.5;
-            }
-
-            .control-stack {
-                display: grid;
-                gap: 13px;
-            }
-
-            .control-label {
-                display: grid;
-                gap: 7px;
-                color: #cbd5e1;
-                font-size: 11.5px;
-                font-weight: 650;
-            }
-
-            .segment-group {
-                display: grid;
-                grid-template-columns: repeat(3, 1fr);
-                gap: 6px;
-            }
-
-            .segment,
-            .action-button,
-            .dialog-button {
-                border: 1px solid rgba(148, 163, 184, 0.28);
-                border-radius: 9px;
-                background: rgba(15, 30, 52, 0.92);
-                color: #dbeafe;
-                cursor: pointer;
-                font-size: 11.5px;
-                font-weight: 650;
-                padding: 8px 9px;
-            }
-
-            .segment:hover,
-            .action-button:hover,
-            .dialog-button:hover {
-                border-color: rgba(56, 189, 248, 0.7);
-                background: rgba(18, 54, 86, 0.94);
-            }
-
-            .segment[aria-pressed="true"] {
-                border-color: #38bdf8;
-                background: rgba(2, 132, 199, 0.34);
-                color: #e0f2fe;
-            }
-
-            .action-button {
-                width: 100%;
-                padding: 10px 12px;
-                background: linear-gradient(135deg, rgba(2, 132, 199, 0.86), rgba(79, 70, 229, 0.78));
-                border-color: rgba(125, 211, 252, 0.62);
-                color: #ffffff;
-            }
-
-            .aurora-slider {
-                width: 100%;
-                accent-color: #38bdf8;
-                cursor: pointer;
-            }
-
-            .slider-row {
+            .card-title-row {
                 display: flex;
-                align-items: center;
+                align-items: flex-start;
                 justify-content: space-between;
                 gap: 12px;
             }
 
-            .mono-value {
-                color: #7dd3fc;
-                font: 650 11px/1 var(--mono);
-            }
-
-            .mini-status {
-                display: grid;
-                grid-template-columns: 1fr auto;
-                gap: 6px 12px;
-                padding: 10px;
-                border: 1px solid rgba(56, 189, 248, 0.18);
-                border-radius: 10px;
-                background: rgba(3, 11, 24, 0.4);
-                color: #94a3b8;
-                font: 10.5px/1.4 var(--mono);
-            }
-
-            .mini-status strong {
-                color: #dbeafe;
-                font-weight: 650;
-                text-align: right;
-            }
-
-            .telemetry-grid {
-                display: grid;
-                grid-template-columns: 1.15fr 0.85fr;
-                gap: 16px;
-                min-height: 0;
-            }
-
-            .shader-code {
+            .ug-card h1,
+            .ug-card h2 {
                 margin: 0;
-                padding: 12px;
-                border: 1px solid rgba(129, 140, 248, 0.25);
-                border-radius: 10px;
-                background: rgba(3, 7, 18, 0.66);
-                color: #c4b5fd;
-                font: 10.5px/1.55 var(--mono);
-                white-space: pre-wrap;
-                user-select: text;
+                letter-spacing: -0.035em;
             }
 
-            .meter-list {
-                display: grid;
-                align-content: start;
-                gap: 11px;
+            .ug-card h1 {
+                max-width: 360px;
+                font-size: clamp(27px, 2.5vw, 38px);
+                line-height: 1.02;
             }
 
-            .meter {
-                display: grid;
-                gap: 5px;
-                color: #94a3b8;
-                font: 10.5px/1.2 var(--mono);
+            .ug-card h2 {
+                font-size: 20px;
             }
 
-            .meter-track {
-                height: 6px;
-                overflow: hidden;
+            .card-copy,
+            .selectable-copy {
+                margin: 0;
+                color: #b8c5dc;
+                font-size: 13px;
+                line-height: 1.58;
+            }
+
+            .selectable-copy::selection,
+            .ug-card ::selection {
+                background: rgba(103, 232, 249, 0.35);
+                color: white;
+            }
+
+            .mode-chip,
+            .micro-chip {
+                display: inline-flex;
+                align-items: center;
+                gap: 6px;
+                width: fit-content;
+                padding: 5px 9px;
+                border: 1px solid rgba(251, 191, 36, 0.35);
                 border-radius: 999px;
-                background: rgba(148, 163, 184, 0.15);
+                background: rgba(251, 191, 36, 0.1);
+                color: #fde68a;
+                font-family: var(--mono);
+                font-size: 10px;
+                font-weight: 700;
+                letter-spacing: 0.04em;
+                text-transform: uppercase;
             }
 
-            .meter-fill {
-                height: 100%;
-                border-radius: inherit;
-                background: linear-gradient(90deg, #22d3ee, #818cf8);
+            .mode-chip.is-gpu {
+                border-color: rgba(52, 211, 153, 0.4);
+                background: rgba(52, 211, 153, 0.12);
+                color: #a7f3d0;
             }
 
-            .notes-form {
+            .mode-chip::before {
+                width: 6px;
+                height: 6px;
+                border-radius: 50%;
+                background: currentColor;
+                content: "";
+                box-shadow: 0 0 9px currentColor;
+            }
+
+            .metric-grid {
                 display: grid;
-                grid-template-columns: 1fr 0.78fr;
-                gap: 16px;
-                align-items: start;
+                grid-template-columns: repeat(3, 1fr);
+                gap: 9px;
             }
 
-            .text-input {
-                width: 100%;
-                border: 1px solid rgba(148, 163, 184, 0.3);
-                border-radius: 9px;
-                outline: none;
-                background: rgba(3, 11, 24, 0.58);
-                color: #f8fafc;
-                padding: 9px 10px;
+            .metric {
+                padding: 12px;
+                border: 1px solid rgba(148, 163, 184, 0.14);
+                border-radius: 14px;
+                background: rgba(4, 10, 25, 0.44);
+            }
+
+            .metric strong {
+                display: block;
+                margin-bottom: 4px;
+                color: white;
+                font-family: var(--mono);
+                font-size: 18px;
+            }
+
+            .metric span {
+                color: #8290a9;
+                font-size: 10px;
+                letter-spacing: 0.06em;
+                text-transform: uppercase;
+            }
+
+            .preset-group {
+                display: grid;
+                grid-template-columns: repeat(3, 1fr);
+                gap: 7px;
+            }
+
+            .ug-button,
+            .preset-button {
+                min-height: 38px;
+                border: 1px solid rgba(148, 163, 184, 0.23);
+                border-radius: 11px;
+                background: rgba(27, 38, 67, 0.75);
+                color: #e7eefb;
+                font: inherit;
                 font-size: 12px;
+                font-weight: 700;
+                cursor: pointer;
             }
 
-            .text-input:focus {
-                border-color: #38bdf8;
-                box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.12);
+            .ug-button:hover,
+            .preset-button:hover {
+                border-color: rgba(103, 232, 249, 0.62);
+                background: rgba(35, 54, 91, 0.9);
+            }
+
+            .ug-button:focus-visible,
+            .preset-button:focus-visible,
+            .ug-input:focus-visible,
+            .ug-slider:focus-visible,
+            .check-row input:focus-visible {
+                outline: 2px solid #67e8f9;
+                outline-offset: 3px;
+            }
+
+            .preset-button[aria-pressed="true"] {
+                border-color: #67e8f9;
+                background: linear-gradient(135deg, rgba(8, 145, 178, 0.44), rgba(99, 102, 241, 0.38));
+                color: white;
+            }
+
+            .ug-button.primary {
+                border-color: rgba(103, 232, 249, 0.5);
+                background: linear-gradient(135deg, rgba(8, 145, 178, 0.62), rgba(79, 70, 229, 0.58));
+            }
+
+            .control-label {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 12px;
+                color: #cbd5e1;
+                font-size: 12px;
+                font-weight: 650;
+            }
+
+            .control-label output {
+                color: #67e8f9;
+                font-family: var(--mono);
+                font-size: 11px;
+            }
+
+            .ug-slider {
+                width: 100%;
+                accent-color: #22d3ee;
+                cursor: pointer;
             }
 
             .check-list {
                 display: grid;
-                gap: 8px;
+                gap: 9px;
             }
 
             .check-row {
                 display: flex;
                 align-items: center;
-                gap: 8px;
-                color: #cbd5e1;
-                font-size: 11px;
+                gap: 10px;
+                color: #dbe6f5;
+                font-size: 12px;
                 cursor: pointer;
             }
 
             .check-row input {
-                accent-color: #38bdf8;
+                width: 16px;
+                height: 16px;
+                margin: 0;
+                accent-color: #34d399;
             }
 
-            .selectable {
-                margin: 0;
-                color: #a8b7cc;
+            .signal-row {
+                display: grid;
+                grid-template-columns: 90px 1fr 38px;
+                align-items: center;
+                gap: 10px;
+                color: #b8c5dc;
                 font-size: 11px;
-                line-height: 1.45;
-                user-select: text;
+            }
+
+            .signal-track {
+                height: 6px;
+                overflow: hidden;
+                border-radius: 99px;
+                background: rgba(148, 163, 184, 0.15);
+            }
+
+            .signal-fill {
+                display: block;
+                height: 100%;
+                border-radius: inherit;
+                background: linear-gradient(90deg, #22d3ee, #818cf8);
+            }
+
+            .signal-row output {
+                color: #dbeafe;
+                font-family: var(--mono);
+                text-align: right;
+            }
+
+            .note-form {
+                display: grid;
+                grid-template-columns: 1fr auto;
+                gap: 9px;
+            }
+
+            .ug-input {
+                min-width: 0;
+                min-height: 40px;
+                padding: 9px 12px;
+                border: 1px solid rgba(148, 163, 184, 0.24);
+                border-radius: 11px;
+                background: rgba(3, 8, 20, 0.62);
+                color: white;
+                font: inherit;
+                font-size: 13px;
+            }
+
+            .ug-input::placeholder {
+                color: #65728a;
+            }
+
+            .note-preview {
+                min-height: 48px;
+                margin: 0;
+                padding: 11px 12px;
+                border-left: 2px solid rgba(103, 232, 249, 0.55);
+                border-radius: 0 10px 10px 0;
+                background: rgba(3, 8, 20, 0.34);
+                color: #c8d6e8;
+                font-size: 12px;
+                line-height: 1.5;
+            }
+
+            .note-preview:empty::before {
+                color: #65728a;
+                content: "Your live operator note will appear here.";
             }
 
             .native-dialog {
-                width: min(440px, calc(100vw - 32px));
-                border: 1px solid rgba(56, 189, 248, 0.5);
-                border-radius: 18px;
-                background: #0d1728;
+                width: min(460px, calc(100vw - 32px));
+                padding: 0;
+                border: 1px solid rgba(103, 232, 249, 0.4);
+                border-radius: 20px;
+                background: #0c1428;
                 color: #f8fafc;
-                padding: 22px;
-                box-shadow: 0 28px 80px rgba(0, 0, 0, 0.64);
+                box-shadow: 0 30px 90px rgba(0, 0, 0, 0.66);
             }
 
             .native-dialog::backdrop {
-                background: rgba(2, 6, 23, 0.72);
+                background: rgba(2, 6, 18, 0.72);
                 backdrop-filter: blur(7px);
             }
 
-            .native-dialog h2 {
-                margin: 0 0 8px;
-                font-size: 20px;
+            .dialog-body {
+                display: grid;
+                gap: 15px;
+                padding: 24px;
             }
 
-            .native-dialog p {
-                margin: 0 0 16px;
-                color: #a8b7cc;
+            .dialog-body h2,
+            .dialog-body p {
+                margin: 0;
+            }
+
+            .dialog-body p {
+                color: #b8c5dc;
+                font-size: 13px;
                 line-height: 1.55;
             }
 
-            .showcase-footer {
-                width: min(980px, calc(100vw - 32px));
-                display: flex;
-                align-items: center;
-                justify-content: space-between;
-                gap: 14px;
-                padding: 10px 12px;
-                border: 1px solid var(--border);
+            .dialog-note {
+                padding: 13px;
+                border: 1px solid rgba(148, 163, 184, 0.18);
                 border-radius: 12px;
-                background: rgba(11, 18, 32, 0.72);
-                color: var(--text-muted);
-                font-size: 11.5px;
-                line-height: 1.4;
+                background: rgba(3, 8, 20, 0.58);
+                color: white;
             }
 
-            #modeBadge {
-                max-width: min(52vw, 520px);
-                overflow: hidden;
-                text-overflow: ellipsis;
-                white-space: nowrap;
+            .dialog-actions {
+                display: flex;
+                justify-content: flex-end;
             }
 
-            @media (max-width: 1012px) {
-                .stage-shell {
-                    width: 882px;
-                    height: 549px;
+            @media (max-width: 1040px) {
+                .card-summary,
+                .card-controls {
+                    width: 42vw;
                 }
 
-                #stage {
-                    transform: scale(0.9);
-                    transform-origin: top left;
+                .card-signals,
+                .card-operator {
+                    width: 40vw;
                 }
             }
 
-            @media (max-width: 912px) {
-                .stage-shell {
-                    width: 784px;
-                    height: 488px;
-                }
-
-                #stage {
-                    transform: scale(0.8);
-                }
-
-                .showcase-footer {
-                    align-items: flex-start;
-                    flex-direction: column;
-                }
-            }
-
-            @media (max-width: 812px) {
-                .stage-shell {
-                    width: 686px;
-                    height: 427px;
-                }
-
-                #stage {
-                    transform: scale(0.7);
-                }
-            }
-
-            @media (max-width: 712px) {
-                .stage-shell {
-                    width: 588px;
-                    height: 366px;
-                }
-
-                #stage {
-                    transform: scale(0.6);
-                }
-            }
-
-            @media (max-width: 612px) {
-                .stage-shell {
-                    width: 490px;
-                    height: 305px;
-                }
-
-                #stage {
-                    transform: scale(0.5);
-                }
-
-                .topbar {
-                    align-items: flex-start;
-                }
-            }
-
-            @media (max-width: 512px) {
-                .stage-shell {
-                    width: 441px;
-                    height: 274.5px;
-                }
-
-                #stage {
-                    transform: scale(0.45);
-                }
-            }
-
-            @media (max-width: 460px) {
-                .stage-shell {
-                    width: 392px;
-                    height: 244px;
-                }
-
-                #stage {
-                    transform: scale(0.4);
-                }
-
-                .underglass-page {
-                    padding-top: 116px;
+            @media (prefers-reduced-motion: reduce) {
+                .aurora-layer::before {
+                    animation: none;
                 }
             }
         </style>
     </head>
     <body>
-        <header class="topbar">
-            <div class="topbar-group">
-                <a class="pill" href="../">← All Examples</a>
-                <span class="badge" id="modeBadge">Initializing Underglass…</span>
-                <span class="model-pill sol"><span class="dot"></span>GPT-5.6 Sol</span>
-            </div>
-            <div class="topbar-group">
-                <button class="pill" type="button" data-open-meta>Prompt &amp; Skills</button>
-                <a
-                    class="pill"
-                    href="https://github.com/RaananW/Web3DSkills/tree/main/examples/showcase/underglass"
-                    target="_blank"
-                    rel="noreferrer"
-                >
-                    View Source ↗
-                </a>
-            </div>
-        </header>
-
-        <main class="underglass-page">
-            <div class="stage-shell">
-                <div id="stage" aria-label="Underglass GPU-presented interactive React UI"></div>
-            </div>
-
-            <footer class="showcase-footer">
-                <div class="skill-chips">
-                    <span class="skill-chip">web-3d-underglass-ui</span>
-                    <span class="skill-chip">web-3d-app-integration</span>
+        <div class="demo-page underglass-demo">
+            <header class="topbar">
+                <div class="topbar-group">
+                    <a class="back-link" href="../">← All Examples</a>
+                    <span id="mode-badge" class="badge warn" title="Checking presentation support">DOM fallback</span>
+                    <span class="model-pill"><span class="model-dot"></span>GPT-5.6 Sol</span>
                 </div>
-                <span>
-                    Every button, slider, input, checkbox, and text selection stays on the real DOM—even while the UI
-                    is tilted and presented through WebGPU.
-                </span>
-            </footer>
-        </main>
-
+                <div class="topbar-group">
+                    <button type="button" class="hud-btn" data-open-meta>Prompt &amp; Skills</button>
+                    <a
+                        class="back-link"
+                        href="https://github.com/RaananW/Web3DSkills/tree/main/examples/showcase/underglass"
+                        target="_blank"
+                        rel="noreferrer"
+                    >View Source ↗</a>
+                </div>
+            </header>
+            <main
+                id="underglass-stage"
+                class="underglass-stage"
+                aria-label="Underglass GPU-presented operations dashboard"
+                data-mode="dom"
+            ></main>
+        </div>
         <script type="module" src="./main.tsx"></script>
     </body>
 </html>

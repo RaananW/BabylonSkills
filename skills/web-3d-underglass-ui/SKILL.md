@@ -122,7 +122,16 @@ export async function startReactApp(stage: HTMLElement) {
 
 - Use `<Surface id layout appearance transform origin decorative>` for authored layers, or
   `useSurfaceRef({ id, origin, decorative })` to enroll your own existing element directly without
-  wrapping it in a `<section>`.
+  wrapping it in a `<section>`. Unlike `<Surface decorative>` (which sets `inert`,
+  `aria-hidden="true"`, and `pointerEvents: "none"` automatically), `useSurfaceRef({ id, decorative: true })`
+  requires you to put `inert` and `aria-hidden="true"` on the element yourself (with no focusable
+  descendants), or enrollment fails with `EnrollmentError("decorative-element")`.
+- **Never call `gpu.state()`, `gpu.setTransform()`, `gpu.setMaterial()`, or `gpu.setEffects()`
+  synchronously inside an initial React `useEffect` on mount.** `mountCanvasApp` flushes the initial
+  React render while `runtime.mount()` is still completing, so synchronous `gpu.*` calls throw
+  `"Runtime mount has not completed"`. Pass initial transforms on `<Surface transform={...}>`, and
+  apply `setMaterial` / `setEffects` after `await controller.enable({ whenVisible: true })`
+  resolves (or in `onStatusChange` once `status.mode === "gpu"`).
 - Use `<Box>` for flow layout inside a layer, `<NativeScroll>` for browser-native scrolling, and
   `<NativeOverlay>` (or `useNativeOverlayHost()`) for `<dialog>`, `popover`, `contenteditable`,
   and component-library portals (Radix, Fluent, MUI).
@@ -313,13 +322,23 @@ WebGPU and `Element.moveBefore`, load `@underglass/html-in-canvas-polyfill` **be
 `controller.enable()`:
 
 ```ts
-import { hasNativeSupport, install, uninstall } from "@underglass/html-in-canvas-polyfill";
+import { install, uninstall } from "@underglass/html-in-canvas-polyfill";
 
-export function installPolyfillIfNeeded(): () => void {
-    if (hasNativeSupport()) return () => {};
+export function installPolyfillIfNeeded(): {
+    native: boolean;
+    polyfilled: boolean;
+    cleanup: () => void;
+} {
+    // install() is idempotent and a no-op when native HTML-in-Canvas is already present,
+    // returning { native: true, polyfilled: false }. Do not call getStatus() without calling
+    // install() first — an uninitialized getStatus() returns { native: false, polyfilled: false }.
     const status = install();
-    return () => {
-        if (status.polyfilled) uninstall();
+    return {
+        native: status.native,
+        polyfilled: status.polyfilled,
+        cleanup: () => {
+            if (status.polyfilled) uninstall();
+        },
     };
 }
 ```
@@ -334,10 +353,19 @@ export function installPolyfillIfNeeded(): () => void {
 Read `references/rules-and-troubleshooting.md` for the full checklist. The rules that most often
 trigger a fallback to plain DOM are:
 
+- **Never overlap fixed headers, navbars, or floating chrome over the stage container** (especially
+  its top-left corner). Underglass runs functional hit-test and projective-tilt admission probes via
+  `document.elementFromPoint()` inside the stage; occluding chrome causes fallback with
+  `"Tilted layers require proven projective native hit testing"` or `"possibly occluded"`. Offset
+  the stage below fixed toolbars (e.g., `top: 58px` or a flex column layout).
 - Every enrolled layer must be a **direct child** of the Underglass root—never nest one layer
   inside another. When using plain-DOM `mountApplicationModule`, set `el.setAttribute("drawable", "")`
   on every enrolled root element (React `<Surface>` and `useSurfaceRef` set it automatically), and
-  set both `aria-hidden="true"` and `inert` on `decorative: true` elements.
+  set both `aria-hidden="true"` and `inert` on `decorative: true` elements (required for both plain
+  DOM and `useSurfaceRef({ decorative: true })`).
+- **Do not call `gpu.*` (`state`, `setTransform`, `setMaterial`, `setEffects`) synchronously in an
+  initial React mount `useEffect`**, or while `controller.enable()` is still admitting — wait until
+  `controller.enable()` resolves or `onStatusChange` reports `mode === "gpu"`.
 - Never write `transform`, `opacity`, or `transform-origin` directly on an enrolled layer root
   (the runtime owns those properties while presenting on GPU).
 - Never put `z-index` on layers (paint and hit order follow DOM order).
@@ -345,7 +373,7 @@ trigger a fallback to plain DOM are:
   inside an `overflow: hidden` or scrolling ancestor.
 - Put `<dialog>`, `popover`, `contenteditable`, and portal menus inside `NativeOverlay`.
 - Stay within layer budgets (default 32 layers / 2M captured pixels; configurable up to 64 via
-  `budgets.layers`).
+  `budgets.layers` and higher `budgets.pixels` when full-bleed backdrops run on Retina/2× displays).
 
 ## 9. Runnable example
 

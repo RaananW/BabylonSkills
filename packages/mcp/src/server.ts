@@ -302,12 +302,18 @@ export function createServer(projectRoot?: string, options: ServerOptions = {}):
             const results = evaluateProbes(ctx.apiIndex(), probes);
             const lines: string[] = [];
             const missing: string[] = [];
+            const stopWords = new Set(["and", "for", "with", "the", "from", "into", "over", "not", "use", "using", "via", "without", "that", "this", "all", "interactive", "live", "real", "time", "browser", "web"]);
+            const tokenize = (s: string) => s.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 2 && !stopWords.has(w));
             for (const feature of features) {
-                const featureWords = new Set(feature.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 2));
+                const featureWords = new Set(tokenize(feature));
                 const probe = results
-                    .map((r) => ({ r, overlap: r.probe.feature.toLowerCase().split(/[^a-z0-9]+/).filter((w) => featureWords.has(w)).length }))
+                    .map((r) => {
+                        const probeWords = tokenize(r.probe.feature);
+                        const overlap = probeWords.filter((w) => featureWords.has(w)).length;
+                        return { r, overlap, score: overlap * 10 + (probeWords.length ? overlap / probeWords.length : 0) };
+                    })
                     .filter((m) => m.overlap > 0)
-                    .sort((a, b) => b.overlap - a.overlap)[0]?.r;
+                    .sort((a, b) => b.score - a.score)[0]?.r;
                 const related = searchApi(ctx.apiIndex().entries, feature, 4).map((e) => e.name);
                 if (probe) {
                     const status = probe.status === "available" ? `available (${probe.found.join(", ")})` : probe.status === "by-design" ? "not planned in Lite (by design)" : "no Lite API found";

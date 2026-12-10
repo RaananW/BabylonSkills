@@ -188,8 +188,10 @@ export function ensureHtmlInCanvas(): { native: boolean; polyfilled: boolean; cl
 }
 ```
 
-- `install()` is a no-op when native HTML-in-Canvas is already available, so calling it lazily
-  never overrides the browser's native path.
+- `install()` is idempotent and a complete no-op when native HTML-in-Canvas is already available
+  (returning `{ native: true, polyfilled: false }`), so calling it directly never overrides the
+  browser's native path. Avoid calling `getStatus()` without first calling `install()` — an
+  uninitialized `getStatus()` returns `{ native: false, polyfilled: false }` even on native Chrome.
 - The polyfill requires WebGPU and `Element.moveBefore` (older Chrome/Edge). Browsers without
   `moveBefore` (such as Safari) do not activate the polyfill; `createHtmlTexture` then uses its
   built-in SVG fallback or you can branch on `isHtmlInCanvasSupported(engine)`.
@@ -204,9 +206,11 @@ export function ensureHtmlInCanvas(): { native: boolean; polyfilled: boolean; cl
 Because a GPU texture can be sampled by shaders, the WICG HTML-in-Canvas specification restricts
 capture to **read-back-allowed rendering** to prevent cross-origin leaks:
 
-- **Omitted from capture:** cross-origin `<img>`, `<iframe>`, cross-origin CSS `url()` assets,
-  tainted `<canvas>` elements, system colors/themes, `:visited` link styling, spellcheck squiggles,
-  autofill previews, subpixel antialiasing, video controls/captions, and OS IME popups.
+- **Omitted or distorted in capture:** cross-origin `<img>`, `<iframe>`, cross-origin CSS `url()`
+  assets, tainted `<canvas>` elements, system colors/themes, `:visited` link styling, spellcheck
+  squiggles, autofill previews, subpixel antialiasing, video controls/captions, OS IME popups, and
+  `backdrop-filter: blur(...)` on the captured `drawable` element (which can blur the captured
+  element's own pixels in native Chrome capture).
 - **Keep assets same-origin or CORS-enabled:** bundle UI icons as inline `<svg>`, data URIs, or
   same-origin images with `crossOrigin = "anonymous"`.
 - **SVG fallback styling rule:** when relying on `useSvgFallback: true`, put critical layout and

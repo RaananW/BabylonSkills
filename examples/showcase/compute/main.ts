@@ -18,184 +18,171 @@ import {
     createUniformBuffer,
     disposeEngine,
     disposeScene,
+    disposeStorageBuffer,
     disposeUniformBuffer,
     onBeforeRender,
+    prepareComputeTask,
     registerScene,
+    setCameraLimits,
     setShaderAttributeFormats,
     setShaderUniform,
     startEngine,
     stopEngine,
     updateUniformBuffer,
-    wgsl,
 } from "@babylonjs/lite";
 import { bindVisibilityPause, prefersReducedMotion, showFallback } from "../shared/webgpu.js";
 import { mountExampleMeta } from "../shared/meta.js";
 
-const GRID_SIZE = 96;
-const VERTEX_COUNT = GRID_SIZE * GRID_SIZE;
-const VERTEX_STRIDE = 32; // vec4f position + vec4f normal
+const GRID = 96;
+const VERTEX_COUNT = GRID * GRID;
+const EXTENT = 12.0;
+const VERTEX_STRIDE = 32; // vec4f(x, y, z, normalizedHeight) + vec4f(nx, ny, nz, 0)
 
-const computeSource = wgsl`
-struct Vertex {
-    pos: vec4f,
-    norm: vec4f,
-}
-
-struct Params {
+const COMPUTE_WGSL = /* wgsl */ `
+struct SimParams {
     time: f32,
     amplitude: f32,
     frequency: f32,
-    gridSize: f32,
     swirl: f32,
-    _pad0: f32,
-    _pad1: f32,
-    _pad2: f32,
-}
+};
 
-@group(0) @binding(0) var<storage, read_write> vertices: array<Vertex>;
-@group(0) @binding(1) var<uniform> params: Params;
+struct Vertex {
+    posHeight: vec4f,
+    normalPad: vec4f,
+};
 
-fn evalHeight(x: f32, z: f32, t: f32, amp: f32, freq: f32, swirl: f32) -> f32 {
+@group(0) @binding(0) var<uniform> params: SimParams;
+@group(0) @binding(1) var<storage, read_write> verts: array<Vertex>;
+
+fn sampleHeight(x: f32, z: f32, t: f32, amp: f32, freq: f32, swirl: f32) -> f32 {
     let r = sqrt(x * x + z * z) + 0.0001;
-    let angle = atan2(z, x);
-    let ripple = sin(r * freq * 2.1 - t * 2.3 + sin(angle * 3.0 + t * 0.7) * swirl);
-    let crossWave = cos(x * freq * 1.15 + t * 1.3) * sin(z * freq * 1.15 - t * 1.1);
-    let radialFalloff = exp(-r * r * 0.042);
-    return (ripple * 0.65 + crossWave * 0.45) * amp * (0.25 + 0.75 * radialFalloff);
+    let theta = atan2(z, x);
+    let ring = sin(r * freq * 1.45 - t * 2.4) * exp(-r * 0.16);
+    let spiral = cos(theta * 3.0 + r * 0.85 * swirl - t * 1.7) * exp(-r * 0.14);
+    let crossWave = sin(x * freq * 0.75 + t * 1.1) * cos(z * freq * 0.75 - t * 0.9) * 0.45;
+    let envelope = smoothstep(6.2, 1.4, r);
+    return amp * (ring * 0.85 + spiral * 0.45 + crossWave) * envelope;
 }
 
-@compute @workgroup_size(8, 8)
+@compute @workgroup_size(8, 8, 1)
 fn main(@builtin(global_invocation_id) id: vec3u) {
-    let n = u32(params.gridSize);
-    if (id.x >= n || id.y >= n) {
+    if (id.x >= ${GRID}u || id.y >= ${GRID}u) {
         return;
     }
-    let u = f32(id.x) / f32(n - 1u);
-    let v = f32(id.y) / f32(n - 1u);
-    let extent = 4.6;
-    let x = (u - 0.5) * 2.0 * extent;
-    let z = (v - 0.5) * 2.0 * extent;
+    let u = f32(id.x) / f32(${GRID - 1}u);
+    let v = f32(id.y) / f32(${GRID - 1}u);
+    let x = (u - 0.5) * ${EXTENT.toFixed(1)};
+    let z = (v - 0.5) * ${EXTENT.toFixed(1)};
 
-    let t = params.time;
-    let amp = params.amplitude;
-    let freq = params.frequency;
-    let swirl = params.swirl;
+    let eps = 0.06;
+    let h = sampleHeight(x, z, params.time, params.amplitude, params.frequency, params.swirl);
+    let hx = sampleHeight(x + eps, z, params.time, params.amplitude, params.frequency, params.swirl);
+    let hz = sampleHeight(x, z + eps, params.time, params.amplitude, params.frequency, params.swirl);
 
-    let h = evalHeight(x, z, t, amp, freq, swirl);
-    let eps = 0.04;
-    let hx = evalHeight(x + eps, z, t, amp, freq, swirl);
-    let hz = evalHeight(x, z + eps, t, amp, freq, swirl);
+    let dhdx = (hx - h) / eps;
+    let dhdz = (hz - h) / eps;
+    let n = normalize(vec3f(-dhdx, 1.0, -dhdz));
 
-    let dx = vec3f(eps, hx - h, 0.0);
-    let dz = vec3f(0.0, hz - h, eps);
-    let normal = normalize(cross(dz, dx));
+    let idx = id.y * ${GRID}u + id.x;
+    verts[idx].posHeight = vec4f(x, h, z, clamp(h / max(params.amplitude, 0.2) * 0.5 + 0.5, 0.0, 1.0));
+    verts[idx].normalPad = vec4f(n, 0.0);
+}
+`;
 
-    let energy = clamp(h / max(amp, 0.05) * 0.5 + 0.5, 0.0, 1.0);
-    let radiusNorm = clamp(length(vec2f(x, z)) / extent, 0.0, 1.0);
-
-    let idx = id.y * n + id.x;
-    vertices[idx].pos = vec4f(x, h, z, energy);
-    vertices[idx].norm = vec4f(normal, radiusNorm);
-}`;
-
-const vertexSource = wgsl`
+const VERTEX_WGSL = /* wgsl */ `
 struct VertexOutput {
     @builtin(position) position: vec4f,
     @location(0) worldPos: vec3f,
     @location(1) worldNormal: vec3f,
-    @location(2) energy: f32,
-    @location(3) radiusNorm: f32,
-}
+    @location(2) heightNorm: f32,
+};
 
-@vertex fn mainVertex(input: VertexInput) -> VertexOutput {
+@vertex
+fn mainVertex(input: VertexInput) -> VertexOutput {
     var out: VertexOutput;
-    let worldPos = shaderSystem.world * vec4f(input.position.xyz, 1.0);
-    out.position = shaderSystem.worldViewProjection * vec4f(input.position.xyz, 1.0);
-    out.worldPos = worldPos.xyz;
+    let localPos = input.position.xyz;
+    let worldPos = (shaderSystem.world * vec4f(localPos, 1.0)).xyz;
+    out.position = shaderSystem.worldViewProjection * vec4f(localPos, 1.0);
+    out.worldPos = worldPos;
     out.worldNormal = normalize((shaderSystem.world * vec4f(input.normal.xyz, 0.0)).xyz);
-    out.energy = input.position.w;
-    out.radiusNorm = input.normal.w;
+    out.heightNorm = input.position.w;
     return out;
-}`;
+}
+`;
 
-const fragmentSource = wgsl`
-struct VertexOutput {
-    @builtin(position) position: vec4f,
+const FRAGMENT_WGSL = /* wgsl */ `
+struct FragmentInput {
     @location(0) worldPos: vec3f,
     @location(1) worldNormal: vec3f,
-    @location(2) energy: f32,
-    @location(3) radiusNorm: f32,
-}
+    @location(2) heightNorm: f32,
+};
 
 fn paletteColor(t: f32, mode: f32) -> vec3f {
-    let cyanLow = vec3f(0.04, 0.14, 0.34);
-    let cyanMid = vec3f(0.08, 0.68, 0.92);
-    let cyanHigh = vec3f(0.82, 0.96, 1.0);
-
-    let solarLow = vec3f(0.18, 0.06, 0.24);
-    let solarMid = vec3f(0.92, 0.34, 0.18);
-    let solarHigh = vec3f(1.0, 0.88, 0.48);
-
-    let emeraldLow = vec3f(0.03, 0.16, 0.18);
-    let emeraldMid = vec3f(0.09, 0.78, 0.58);
-    let emeraldHigh = vec3f(0.84, 1.0, 0.88);
-
-    let c0 = select(mix(cyanLow, cyanMid, t * 2.0), mix(cyanMid, cyanHigh, (t - 0.5) * 2.0), t > 0.5);
-    let c1 = select(mix(solarLow, solarMid, t * 2.0), mix(solarMid, solarHigh, (t - 0.5) * 2.0), t > 0.5);
-    let c2 = select(mix(emeraldLow, emeraldMid, t * 2.0), mix(emeraldMid, emeraldHigh, (t - 0.5) * 2.0), t > 0.5);
-
     if (mode < 0.5) {
-        return c0;
+        let low = vec3f(0.03, 0.09, 0.22);
+        let mid = vec3f(0.06, 0.48, 0.78);
+        let high = vec3f(0.62, 0.96, 1.0);
+        return mix(mix(low, mid, smoothstep(0.0, 0.58, t)), high, smoothstep(0.5, 1.0, t));
+    } else if (mode < 1.5) {
+        let low = vec3f(0.14, 0.04, 0.14);
+        let mid = vec3f(0.84, 0.24, 0.16);
+        let high = vec3f(1.0, 0.88, 0.52);
+        return mix(mix(low, mid, smoothstep(0.0, 0.55, t)), high, smoothstep(0.5, 1.0, t));
+    } else {
+        let low = vec3f(0.02, 0.12, 0.14);
+        let mid = vec3f(0.06, 0.62, 0.44);
+        let high = vec3f(0.74, 1.0, 0.72);
+        return mix(mix(low, mid, smoothstep(0.0, 0.55, t)), high, smoothstep(0.5, 1.0, t));
     }
-    if (mode < 1.5) {
-        return c1;
-    }
-    return c2;
 }
 
-@fragment fn mainFragment(input: VertexOutput) -> @location(0) vec4f {
+@fragment
+fn mainFragment(input: FragmentInput) -> @location(0) vec4f {
     let n = normalize(input.worldNormal);
     let viewDir = normalize(shaderSystem.cameraPosition - input.worldPos);
-    let lightDir = normalize(vec3f(0.55, 0.85, 0.4));
-    let halfDir = normalize(lightDir + viewDir);
+    let keyDir = normalize(vec3f(0.55, 0.78, 0.45));
+    let rimDir = normalize(vec3f(-0.65, 0.35, -0.6));
 
-    let ndl = max(dot(n, lightDir), 0.0);
-    let spec = pow(max(dot(n, halfDir), 0.0), 42.0);
+    let diff = max(dot(n, keyDir), 0.0);
+    let fill = max(dot(n, rimDir), 0.0) * 0.35;
+    let halfVec = normalize(keyDir + viewDir);
+    let spec = pow(max(dot(n, halfVec), 0.0), 48.0);
     let fresnel = pow(1.0 - max(dot(n, viewDir), 0.0), 3.0);
 
-    let base = paletteColor(input.energy, shaderUniforms.uPalette);
+    let base = paletteColor(input.heightNorm, shaderUniforms.palette);
 
-    let grid = abs(fract(input.worldPos.xz * 1.4 - 0.5) - 0.5) / max(fwidth(input.worldPos.xz * 1.4), vec2f(0.001));
-    let line = 1.0 - min(min(grid.x, grid.y), 1.0);
-    let contour = smoothstep(0.0, 1.0, line) * 0.24;
+    let gx = abs(fract(input.worldPos.x * 0.8 + 0.5) - 0.5) / max(fwidth(input.worldPos.x * 0.8), 0.001);
+    let gz = abs(fract(input.worldPos.z * 0.8 + 0.5) - 0.5) / max(fwidth(input.worldPos.z * 0.8), 0.001);
+    let gridLine = 1.0 - clamp(min(gx, gz), 0.0, 1.0);
 
-    var color = base * (0.28 + 0.82 * ndl);
-    color += vec3f(0.75, 0.9, 1.0) * spec * 0.55;
+    let r = length(input.worldPos.xz);
+    let edgeFade = smoothstep(6.2, 3.8, r);
+
+    var color = base * (0.24 + diff * 0.88 + fill) + vec3f(0.9, 0.97, 1.0) * spec * 0.55;
     color += base * fresnel * 0.65;
-    color += vec3f(0.6, 0.9, 1.0) * contour * (1.0 - input.radiusNorm * 0.65);
-
-    let edgeFade = 1.0 - smoothstep(0.76, 1.02, input.radiusNorm);
-    color = mix(vec3f(0.02, 0.04, 0.09), color, edgeFade);
+    color += vec3f(0.55, 0.85, 1.0) * gridLine * 0.14 * edgeFade;
+    color *= mix(0.18, 1.0, edgeFade);
 
     return vec4f(color, 1.0);
-}`;
+}
+`;
 
-function buildGridIndices(n: number): Uint16Array {
-    const quads = (n - 1) * (n - 1);
-    const indices = new Uint16Array(quads * 6);
-    let offset = 0;
-    for (let z = 0; z < n - 1; z++) {
-        for (let x = 0; x < n - 1; x++) {
-            const a = z * n + x;
-            const b = a + 1;
-            const c = a + n;
-            const d = c + 1;
-            indices[offset++] = a;
-            indices[offset++] = c;
-            indices[offset++] = b;
-            indices[offset++] = b;
-            indices[offset++] = c;
-            indices[offset++] = d;
+function buildGridIndices(grid: number): Uint32Array {
+    const quadCount = (grid - 1) * (grid - 1);
+    const indices = new Uint32Array(quadCount * 6);
+    let ptr = 0;
+    for (let z = 0; z < grid - 1; z++) {
+        for (let x = 0; x < grid - 1; x++) {
+            const i0 = z * grid + x;
+            const i1 = i0 + 1;
+            const i2 = i0 + grid;
+            const i3 = i2 + 1;
+            indices[ptr++] = i0;
+            indices[ptr++] = i2;
+            indices[ptr++] = i1;
+            indices[ptr++] = i1;
+            indices[ptr++] = i2;
+            indices[ptr++] = i3;
         }
     }
     return indices;
@@ -208,7 +195,7 @@ async function main(): Promise<void> {
         showFallback(
             "fallback",
             "WebGPU is not available in this browser",
-            "This WebGPU compute shader showcase requires a WebGPU-capable browser.",
+            "This visualization synthesizes mesh vertices inside a WebGPU compute shader. Open it in a recent Chrome, Edge, or Safari with WebGPU enabled.",
         );
         return;
     }
@@ -231,131 +218,130 @@ async function main(): Promise<void> {
     }
 
     const scene = createSceneContext(engine);
-    scene.clearColor = { r: 0.02, g: 0.04, b: 0.09, a: 1 };
+    scene.clearColor = { r: 0.025, g: 0.04, b: 0.085, a: 1 };
 
-    const camera = createArcRotateCamera(-Math.PI / 2.6, 1.02, 10.6, { x: 0, y: 0.1, z: 0 });
-    camera.lowerRadiusLimit = 5;
-    camera.upperRadiusLimit = 18;
-    camera.upperBetaLimit = Math.PI / 2 - 0.08;
+    const camera = createArcRotateCamera(-Math.PI / 3.2, 1.02, 13.5, { x: 0, y: 0, z: 0 });
+    camera.fov = 0.68;
     addToScene(scene, camera);
-    const detachControls = attachControl(camera, canvas, scene);
 
-    const vertices = createStorageBuffer(engine, VERTEX_COUNT * VERTEX_STRIDE, {
+    const detachControls = attachControl(camera, canvas, scene);
+    const clearLimits = setCameraLimits(
+        camera,
+        {
+            lowerBetaLimit: 0.2,
+            upperBetaLimit: Math.PI / 2 - 0.08,
+            lowerRadiusLimit: 5.5,
+            upperRadiusLimit: 24,
+        },
+        scene,
+    );
+
+    const paramsData = new Float32Array([0, 0.95, 1.35, 1.1]);
+    const simUniforms = createUniformBuffer(engine, paramsData, { label: "wave-sim-params" });
+    const vertexStorage = createStorageBuffer(engine, VERTEX_COUNT * VERTEX_STRIDE, {
         writable: true,
         vertex: true,
-        label: "compute-field-vertices",
+        label: "wave-field-vertices",
     });
 
-    const paramsData = new Float32Array([0, 0.95, 1.35, GRID_SIZE, 1.1, 0, 0, 0]);
-    const paramsBuffer = createUniformBuffer(engine, paramsData, { label: "compute-field-params" });
-
-    const compute = createComputeShader(engine, {
+    const computeShader = createComputeShader(engine, {
         name: "wave-field-compute",
-        computeSource,
+        computeSource: COMPUTE_WGSL,
         bindings: [
-            computeStorageBufferBinding("vertices", {
-                group: 0,
-                binding: 0,
-                access: "read-write",
-            }),
-            computeUniformBufferBinding("params", {
-                group: 0,
-                binding: 1,
-            }),
+            computeUniformBufferBinding("params", { group: 0, binding: 0 }),
+            computeStorageBufferBinding("verts", { group: 0, binding: 1, access: "read-write" }),
         ],
     });
-    const bindings = createComputeBindingSet(compute, { vertices, params: paramsBuffer });
-    const dispatch = createComputeDispatch(compute, bindings, {
-        size: { x: Math.ceil(GRID_SIZE / 8), y: Math.ceil(GRID_SIZE / 8) },
+    const bindingSet = createComputeBindingSet(computeShader, {
+        params: simUniforms,
+        verts: vertexStorage,
     });
-    const computeTask = createComputeTask(engine, "wave-field-compute");
+    const dispatch = createComputeDispatch(computeShader, bindingSet, {
+        size: { x: Math.ceil(GRID / 8), y: Math.ceil(GRID / 8), z: 1 },
+    });
+    const computeTask = createComputeTask(engine, "wave-field-sim");
     addComputeDispatch(computeTask, dispatch);
     addTaskAtStart(scene, computeTask);
 
+    const waveMesh = createMeshFromStorageBuffer(engine, "wave-field", {
+        storage: vertexStorage,
+        vertexCount: VERTEX_COUNT,
+        arrayStride: VERTEX_STRIDE,
+        indices: buildGridIndices(GRID),
+        attributeOffsets: { position: 0, normal: 16 },
+        boundMin: [-EXTENT / 2, -2.5, -EXTENT / 2],
+        boundMax: [EXTENT / 2, 2.5, EXTENT / 2],
+    });
+
     const material = createShaderMaterial({
-        name: "wave-field-surface",
-        vertexSource,
-        fragmentSource,
+        vertexSource: VERTEX_WGSL,
+        fragmentSource: FRAGMENT_WGSL,
         attributes: ["position", "normal"],
-        uniforms: ["worldViewProjection", "world", "cameraPosition", { name: "uPalette", type: "f32" }],
+        uniforms: ["world", "worldViewProjection", "cameraPosition", { name: "palette", type: "f32" }],
         backFaceCulling: false,
     });
     setShaderAttributeFormats(material, { position: "float32x4", normal: "float32x4" });
-    setShaderUniform(material, "uPalette", 0);
+    setShaderUniform(material, "palette", 0);
+    waveMesh.material = material;
+    addToScene(scene, waveMesh);
 
-    const mesh = createMeshFromStorageBuffer(engine, "wave-field-mesh", {
-        storage: vertices,
-        indices: buildGridIndices(GRID_SIZE),
-        vertexCount: VERTEX_COUNT,
-        arrayStride: VERTEX_STRIDE,
-        attributeOffsets: { position: 0, normal: 16 },
-        boundMin: [-4.8, -2.5, -4.8],
-        boundMax: [4.8, 2.5, 4.8],
-    });
-    mesh.material = material;
-    addToScene(scene, mesh);
-
+    await prepareComputeTask(computeTask);
     await registerScene(scene);
 
-    let amplitude = 0.95;
-    let frequency = 1.35;
-    let swirl = 1.1;
+    let simTime = 0;
     let paused = prefersReducedMotion();
-    let elapsed = 0;
 
-    const ampSlider = document.getElementById("ampSlider") as HTMLInputElement;
-    const freqSlider = document.getElementById("freqSlider") as HTMLInputElement;
-    const swirlSlider = document.getElementById("swirlSlider") as HTMLInputElement;
+    const ampInput = document.getElementById("amp") as HTMLInputElement;
+    const freqInput = document.getElementById("freq") as HTMLInputElement;
+    const swirlInput = document.getElementById("swirl") as HTMLInputElement;
     const ampOut = document.getElementById("ampOut") as HTMLOutputElement;
     const freqOut = document.getElementById("freqOut") as HTMLOutputElement;
     const swirlOut = document.getElementById("swirlOut") as HTMLOutputElement;
     const pauseBtn = document.getElementById("pauseBtn") as HTMLButtonElement;
 
-    ampSlider.addEventListener("input", () => {
-        amplitude = Number(ampSlider.value);
-        ampOut.textContent = amplitude.toFixed(2);
-    });
-    freqSlider.addEventListener("input", () => {
-        frequency = Number(freqSlider.value);
-        freqOut.textContent = frequency.toFixed(2);
-    });
-    swirlSlider.addEventListener("input", () => {
-        swirl = Number(swirlSlider.value);
-        swirlOut.textContent = swirl.toFixed(2);
-    });
+    const syncSliders = () => {
+        paramsData[1] = Number(ampInput.value);
+        paramsData[2] = Number(freqInput.value);
+        paramsData[3] = Number(swirlInput.value);
+        ampOut.textContent = paramsData[1].toFixed(2);
+        freqOut.textContent = paramsData[2].toFixed(2);
+        swirlOut.textContent = paramsData[3].toFixed(2);
+    };
+    ampInput.addEventListener("input", syncSliders);
+    freqInput.addEventListener("input", syncSliders);
+    swirlInput.addEventListener("input", syncSliders);
+    syncSliders();
 
     pauseBtn.setAttribute("aria-pressed", String(paused));
     pauseBtn.textContent = paused ? "Resume" : "Pause";
     pauseBtn.addEventListener("click", () => {
         paused = !paused;
-        pauseBtn.setAttribute("aria-pressed", String(paused));
         pauseBtn.classList.toggle("active", paused);
+        pauseBtn.setAttribute("aria-pressed", String(paused));
         pauseBtn.textContent = paused ? "Resume" : "Pause";
     });
 
-    const paletteButtons = Array.from(document.querySelectorAll<HTMLButtonElement>("button[data-palette]"));
-    for (const button of paletteButtons) {
-        button.addEventListener("click", () => {
-            const palette = Number(button.dataset.palette ?? "0");
-            for (const b of paletteButtons) {
-                const active = b === button;
+    const paletteBtns = Array.from(document.querySelectorAll<HTMLButtonElement>("button[data-palette]"));
+    for (const btn of paletteBtns) {
+        btn.addEventListener("click", () => {
+            const palette = Number(btn.dataset.palette ?? "0");
+            setShaderUniform(material, "palette", palette);
+            for (const b of paletteBtns) {
+                const active = b === btn;
                 b.classList.toggle("active", active);
                 b.setAttribute("aria-pressed", String(active));
             }
-            setShaderUniform(material, "uPalette", palette);
         });
     }
 
     onBeforeRender(scene, (deltaMs) => {
+        const dt = Math.min(deltaMs, 100) / 1000;
         if (!paused) {
-            elapsed += Math.min(deltaMs, 100) / 1000;
+            simTime += dt;
+            camera.alpha += dt * 0.12;
         }
-        paramsData[0] = elapsed;
-        paramsData[1] = amplitude;
-        paramsData[2] = frequency;
-        paramsData[3] = GRID_SIZE;
-        paramsData[4] = swirl;
-        updateUniformBuffer(engine, paramsBuffer, paramsData);
+        paramsData[0] = simTime;
+        updateUniformBuffer(engine, simUniforms, paramsData);
     });
 
     const unbindVisibility = bindVisibilityPause(
@@ -367,10 +353,12 @@ async function main(): Promise<void> {
 
     const dispose = () => {
         unbindVisibility();
+        clearLimits();
         detachControls();
         stopEngine(engine);
-        disposeUniformBuffer(paramsBuffer);
         disposeScene(scene);
+        disposeStorageBuffer(vertexStorage);
+        disposeUniformBuffer(simUniforms);
         disposeEngine(engine);
     };
     window.addEventListener("pagehide", dispose, { once: true });

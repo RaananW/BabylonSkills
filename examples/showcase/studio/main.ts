@@ -113,7 +113,7 @@ async function main(): Promise<void> {
         showFallback(
             "fallback",
             "WebGPU is not available in this browser",
-            "Babylon Lite renders via WebGPU. Open this showcase in a recent Chrome, Edge, or Safari with WebGPU enabled.",
+            "This 3D studio renders via WebGPU. Open this showcase in a recent Chrome, Edge, or Safari with WebGPU enabled.",
         );
         return;
     }
@@ -139,6 +139,7 @@ async function main(): Promise<void> {
     const scene = createSceneContext(engine);
     const initial = MOODS.morning;
     scene.clearColor = initial.clearColor;
+    // Volumetric fog renders through Lite's linear scene color pass, which requires StandardToneMapping.
     scene.imageProcessing = {
         exposure: 1.02,
         contrast: 1.08,
@@ -380,11 +381,7 @@ async function main(): Promise<void> {
             if (goal.alpha !== undefined) camera.alpha = goal.alpha;
             if (goal.beta !== undefined) camera.beta = goal.beta;
             if (goal.radius !== undefined) camera.radius = goal.radius;
-            if (goal.target) {
-                camera.target.x = goal.target.x;
-                camera.target.y = goal.target.y;
-                camera.target.z = goal.target.z;
-            }
+            if (goal.target) camera.target = { ...goal.target };
             return;
         }
         const controller = new AbortController();

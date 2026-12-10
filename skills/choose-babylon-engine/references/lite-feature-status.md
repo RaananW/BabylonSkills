@@ -42,7 +42,7 @@ Checked against the public exports of `@babylonjs/lite@1.44.0`. "Available" mean
 | Vector text rendering | Available | `createTextRenderable`, `createTextRenderer` | `@babylonjs/gui` `TextBlock`, or a `DynamicTexture` |
 | 2D sprites and billboards | Available | `createSprite2DLayer`, `createFacingBillboardSystem` | `SpriteManager`, `Sprite` |
 | Transform gizmos | Available | `createPositionGizmo`, `createUtilityLayer` | `GizmoManager`, `UtilityLayerRenderer` |
-| 2D / 3D GUI controls | No Lite API found | — | `@babylonjs/gui` |
+| Babylon.js GUI widgets (@babylonjs/gui AdvancedDynamicTexture) | No Lite API found | — | `@babylonjs/gui` (for Babylon Lite, use HTML/CSS overlays, `createHtmlTexture`, or Underglass `@underglass/react` instead) |
 | Decals | No Lite API found | — | `CreateDecal`, `DecalMapConfiguration` |
 | Follow / Universal cameras | No Lite API found | — | `FollowCamera`, `UniversalCamera` (Lite has `createFreeCamera` and `createArcRotateCamera`) |
 | Mesh LOD | Available | `setThinInstanceLodPartner` | `mesh.addLODLevel` |
@@ -54,7 +54,8 @@ Checked against the public exports of `@babylonjs/lite@1.44.0`. "Available" mean
 | Volumetric fog and lit dust motes | Available | `enableVolumetricFog`, `createVolumetricFogDustTask` | Custom post-process / volumetric light scattering |
 | Screen-space reflections (SSR), SSGI, and contact shadows | Available | `createScreenSpaceReflectionTask`, `createScreenSpaceGlobalIlluminationPostProcessTask`, `createScreenSpaceContactShadowsPostProcessTask` | `SSRRenderingPipeline` |
 | Zero-copy WebGPU video external textures (WGSL) | Available | `createExternalTexture` | `VideoTexture` (copies frame to texture) |
-| HTML-in-Canvas live DOM textures | Available | `createHtmlTexture` | `DynamicTexture` / `@babylonjs/gui` |
+| HTML-in-Canvas live DOM / CSS dashboard textures on 3D surfaces | Available | `createHtmlTexture` | `DynamicTexture` / `@babylonjs/gui` |
+| GPU-presented React / Vue / DOM UI with 3D tilt, shaders, and plain-DOM fallback (Underglass) | Available | `createHtmlTexture` | Use Underglass (`@underglass/react`, `@underglass/vue`, `@underglass/core` — powered by Babylon Lite with automatic plain-DOM fallback; see `web-3d-underglass-ui`) |
 | KTX2 / Basis GPU-compressed textures | Available | `loadKtx2Texture2D`, `enableKtx2WorkerDecoding` | `KhronosTextureContainer2` / `Texture` |
 | Unified keyboard, pointer, and gamepad input | Available | `createKeyboardInput`, `createPointerInput`, `readGamepad` | `DeviceSourceManager`, `GamepadManager` |
 | Baked Vertex Animation Textures (VAT) for crowds | Available | `bakeVat`, `attachVat` | `VertexAnimationBaker`, `BakedVertexAnimationManager` |

@@ -29,8 +29,8 @@ import {
     stopEngine,
     whenHtmlTextureReady,
 } from "@babylonjs/lite";
-import { bindVisibilityPause, prefersReducedMotion, showFallback } from "../shared/webgpu.js";
 import { mountExampleMeta } from "../shared/meta.js";
+import { bindVisibilityPause, prefersReducedMotion, showFallback } from "../shared/webgpu.js";
 
 type TelemetryMode = "orbital" | "thermal" | "power";
 type RenderMode = "native" | "polyfill" | "fallback";
@@ -92,7 +92,7 @@ const TELEMETRY: Record<TelemetryMode, TelemetryPreset> = {
 function setRenderBadge(mode: RenderMode, badge: HTMLElement, screenBadge: Element | null): void {
     const labels: Record<RenderMode, string> = {
         native: "Native HTML-in-Canvas",
-        polyfill: "HTML-in-Canvas Polyfill",
+        polyfill: "Polyfill HTML-in-Canvas",
         fallback: "SVG Fallback",
     };
     const text = labels[mode];
@@ -104,6 +104,7 @@ function setRenderBadge(mode: RenderMode, badge: HTMLElement, screenBadge: Eleme
 
 async function main(): Promise<void> {
     mountExampleMeta("html-in-canvas");
+
     if (!("gpu" in navigator)) {
         showFallback(
             "fallback",
@@ -120,7 +121,7 @@ async function main(): Promise<void> {
     const reactorSlider = document.getElementById("reactorLoad") as HTMLInputElement;
     const reactorOutput = document.getElementById("reactorOutput") as HTMLOutputElement;
 
-    let engine;
+    let engine: Awaited<ReturnType<typeof createEngine>>;
     try {
         engine = await createEngine(canvas, {
             msaaSamples: 4,
@@ -161,7 +162,7 @@ async function main(): Promise<void> {
     camera.lowerBetaLimit = 0.65;
     camera.upperBetaLimit = Math.PI / 2 - 0.04;
     addToScene(scene, camera);
-    const detachControls = attachControl(camera, canvas);
+    const detachControls = attachControl(camera, canvas, scene);
 
     await loadProceduralSkyEnvironment(scene, {
         sunDirection: [0.48, 0.72, -0.5],
@@ -265,8 +266,10 @@ async function main(): Promise<void> {
         metallicFactor: 0.18,
         roughnessFactor: 0.24,
     });
-    setPbrEmissive(leftStatusMaterial, [0.08, 0.85, 1.2]);
-    setPbrEmissive(rightStatusMaterial, [0.08, 1.0, 0.55]);
+    const leftGlow: [number, number, number] = [0.08, 0.85, 1.2];
+    const rightGlow: [number, number, number] = [0.08, 1.0, 0.55];
+    setPbrEmissive(leftStatusMaterial, leftGlow);
+    setPbrEmissive(rightStatusMaterial, rightGlow);
 
     const leftStatus = createBox(engine, { width: 0.055, height: 1.76, depth: 0.055 });
     leftStatus.position.set(-1.61, 2.08, -0.145);
@@ -343,11 +346,19 @@ async function main(): Promise<void> {
 
     const updateStatusLights = (pulse = 1): void => {
         if (alertActive) {
-            setPbrEmissive(leftStatusMaterial, [1.35 * pulse, 0.08, 0.035]);
-            setPbrEmissive(rightStatusMaterial, [1.2 * pulse, 0.38 * pulse, 0.025]);
+            leftGlow[0] = 1.35 * pulse;
+            leftGlow[1] = 0.08;
+            leftGlow[2] = 0.035;
+            rightGlow[0] = 1.2 * pulse;
+            rightGlow[1] = 0.38 * pulse;
+            rightGlow[2] = 0.025;
         } else {
-            setPbrEmissive(leftStatusMaterial, [0.08, 0.85, 1.2]);
-            setPbrEmissive(rightStatusMaterial, [0.08, 1.0, 0.55]);
+            leftGlow[0] = 0.08;
+            leftGlow[1] = 0.85;
+            leftGlow[2] = 1.2;
+            rightGlow[0] = 0.08;
+            rightGlow[1] = 1.0;
+            rightGlow[2] = 0.55;
         }
     };
 
@@ -412,7 +423,7 @@ async function main(): Promise<void> {
             alertActive = !alertActive;
             panel.dataset.alert = String(alertActive);
             alertToggle.setAttribute("aria-pressed", String(alertActive));
-            alertToggle.textContent = alertActive ? "Clear Alert" : "Simulate Alert";
+            alertToggle.textContent = alertActive ? "Clear Alert" : "Trigger Alert";
             if (stateLabel) stateLabel.textContent = alertActive ? "REACTOR LOAD ALERT" : "NOMINAL";
             updateStatusLights();
             requestPanelRefresh();
@@ -433,7 +444,7 @@ async function main(): Promise<void> {
 
     let running = true;
     let disposed = false;
-    startEngine(engine);
+    await startEngine(engine);
     const unbindVisibility = bindVisibilityPause(
         () => {
             if (!running || disposed) return;
@@ -442,7 +453,7 @@ async function main(): Promise<void> {
         },
         () => {
             if (running || disposed) return;
-            startEngine(engine);
+            void startEngine(engine);
             running = true;
         },
     );
@@ -467,4 +478,11 @@ async function main(): Promise<void> {
     window.addEventListener("pagehide", dispose, { once: true });
 }
 
-void main();
+void main().catch((error: unknown) => {
+    console.error(error);
+    showFallback(
+        "fallback",
+        "Could not start the orbital console",
+        error instanceof Error ? error.message : String(error),
+    );
+});

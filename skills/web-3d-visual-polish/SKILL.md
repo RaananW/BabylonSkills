@@ -97,6 +97,8 @@ export async function setupOutdoorLookDev(
     floor.receiveShadows = true;
 
     // Configure ACES tone mapping before registration so materials bake it in cleanly.
+    // Note: if you also call enableVolumetricFog(scene, ...), use StandardToneMapping
+    // (or toneMappingEnabled: false) instead — ACES + volumetric fog throws Lite error #169.
     scene.imageProcessing = {
         exposure: 1.0,
         contrast: 1.08,

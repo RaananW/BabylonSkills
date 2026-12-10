@@ -89,6 +89,21 @@ describe("web3d-skills MCP server", () => {
     it("recommends Babylon.js when WebGL is required and Lite when features exist", async () => {
         expect(await call("recommend_babylon_engine", { features: ["glTF loading"], needsWebGL: true })).toMatch(/^Use Babylon\.js/);
         expect(await call("recommend_babylon_engine", { features: ["glTF loading", "WebXR"] })).toMatch(/^Use Babylon Lite/);
+        expect(
+            await call("recommend_babylon_engine", {
+                features: ["HTML-in-Canvas live DOM dashboard textures on 3D monitor", "directional light shadows"],
+            }),
+        ).toMatch(/^Use Babylon Lite/);
+        expect(
+            await call("recommend_babylon_engine", {
+                features: ["GPU-presented React UI with 3D tilt, shaders, and plain-DOM fallback"],
+            }),
+        ).toMatch(/^Use Babylon Lite/);
+        expect(
+            await call("recommend_babylon_engine", {
+                features: ["Babylon.js GUI AdvancedDynamicTexture widgets"],
+            }),
+        ).toMatch(/^Use Babylon\.js/);
     });
 
     it("exposes skills as resources", async () => {

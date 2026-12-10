@@ -6,6 +6,37 @@
         <title>HTML-in-Canvas Orbital Console — Web3D Skills</title>
         <link rel="stylesheet" href="../shared/showcase.css" />
         <style>
+            .back-link {
+                display: inline-flex;
+                align-items: center;
+                padding: 8px 12px;
+                border: 1px solid var(--border);
+                border-radius: 999px;
+                color: var(--text);
+                background: var(--bg-glass);
+                text-decoration: none;
+                font-size: 13px;
+                font-weight: 550;
+                backdrop-filter: blur(12px);
+            }
+
+            .back-link:hover {
+                border-color: var(--border-accent);
+            }
+
+            .model-dot {
+                width: 7px;
+                height: 7px;
+                border-radius: 50%;
+                background: var(--ok);
+            }
+
+            .topbar .hud-btn {
+                border-radius: 999px;
+                background: var(--bg-glass);
+                backdrop-filter: blur(12px);
+            }
+
             .telemetry-source {
                 position: fixed;
                 left: -10000px;
@@ -27,14 +58,14 @@
 
         <header class="topbar">
             <div class="topbar-group">
-                <a class="pill" href="../">← All Examples</a>
-                <span class="badge ok" id="modeBadge">Checking HTML-in-Canvas…</span>
-                <span class="model-pill sol"><span class="dot"></span>GPT-5.6 Sol</span>
+                <a class="back-link" href="../">← All Examples</a>
+                <span class="badge" id="modeBadge">Checking renderer…</span>
+                <span class="model-pill"><span class="model-dot"></span>GPT-5.6 Sol</span>
             </div>
             <div class="topbar-group">
-                <button class="pill" type="button" data-open-meta>Prompt &amp; Skills</button>
+                <button type="button" class="hud-btn" data-open-meta>Prompt &amp; Skills</button>
                 <a
-                    class="pill"
+                    class="back-link"
                     href="https://github.com/RaananW/Web3DSkills/tree/main/examples/showcase/html-in-canvas"
                     target="_blank"
                     rel="noreferrer"
@@ -52,7 +83,7 @@
                     and change the reactor load.
                 </p>
             </div>
-            <div class="hud-row" role="group" aria-label="Telemetry mode">
+            <div class="hud-row" role="group" aria-label="Telemetry view">
                 <button class="hud-btn active" type="button" data-telemetry-mode="orbital" aria-pressed="true">
                     Orbital
                 </button>
@@ -63,7 +94,7 @@
             </div>
             <div class="hud-row">
                 <button class="hud-btn alert-control" id="alertToggle" type="button" aria-pressed="false">
-                    Simulate Alert
+                    Trigger Alert
                 </button>
             </div>
             <label class="hud-slider" for="reactorLoad">
@@ -75,7 +106,7 @@
                 <span class="skill-chip">web-3d-html-in-canvas</span>
                 <span class="skill-chip">lite-lights-shadows</span>
                 <span class="skill-chip">web-3d-visual-polish</span>
-                <span class="skill-chip">web-3d-app-integration</span>
+                <span class="skill-chip">lite-scene-composition</span>
             </div>
         </aside>
 
@@ -112,7 +143,6 @@
                     }
 
                     #telemetryPanel .telemetry-head,
-                    #telemetryPanel .telemetry-status-row,
                     #telemetryPanel .reactor-labels {
                         display: flex;
                         align-items: center;
@@ -344,15 +374,24 @@
                     <div class="metrics">
                         <div class="metric">
                             <div class="metric-name" data-metric-label="0">Altitude</div>
-                            <div><span class="metric-value" data-metric-value="0">412.8</span><span class="metric-unit" data-metric-unit="0">km</span></div>
+                            <div>
+                                <span class="metric-value" data-metric-value="0">412.8</span
+                                ><span class="metric-unit" data-metric-unit="0">km</span>
+                            </div>
                         </div>
                         <div class="metric">
                             <div class="metric-name" data-metric-label="1">Velocity</div>
-                            <div><span class="metric-value" data-metric-value="1">7.67</span><span class="metric-unit" data-metric-unit="1">km/s</span></div>
+                            <div>
+                                <span class="metric-value" data-metric-value="1">7.67</span
+                                ><span class="metric-unit" data-metric-unit="1">km/s</span>
+                            </div>
                         </div>
                         <div class="metric">
                             <div class="metric-name" data-metric-label="2">Inclination</div>
-                            <div><span class="metric-value" data-metric-value="2">51.6</span><span class="metric-unit" data-metric-unit="2">°</span></div>
+                            <div>
+                                <span class="metric-value" data-metric-value="2">51.6</span
+                                ><span class="metric-unit" data-metric-unit="2">°</span>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -373,7 +412,7 @@
                 <p data-fallback-detail>
                     This Babylon Lite demo requires WebGPU. Try Chrome, Edge, or Safari with WebGPU enabled.
                 </p>
-                <a class="pill" href="../">← Back to Showcase</a>
+                <a class="back-link" href="../">← Back to Showcase</a>
             </div>
         </div>
 

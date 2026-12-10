@@ -1,0 +1,438 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>Underglass GPU-Presented React UI — Web3D Skills</title>
+        <link rel="stylesheet" href="../shared/showcase.css" />
+        <style>
+            body {
+                min-height: 100vh;
+                overflow-x: hidden;
+                background:
+                    radial-gradient(circle at 50% 12%, rgba(56, 189, 248, 0.12), transparent 34rem),
+                    #070b14;
+            }
+
+            button,
+            input {
+                font: inherit;
+            }
+
+            .underglass-page {
+                min-height: 100vh;
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                justify-content: center;
+                gap: 18px;
+                padding: 82px 16px 24px;
+            }
+
+            .stage-shell {
+                width: 980px;
+                height: 610px;
+                max-width: calc(100vw - 32px);
+                position: relative;
+            }
+
+            #stage {
+                width: 980px;
+                height: 610px;
+                position: relative;
+                isolation: isolate;
+            }
+
+            .surface-card {
+                font-family: var(--font);
+                box-shadow:
+                    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+                    inset 0 0 0 1px rgba(255, 255, 255, 0.025);
+            }
+
+            .card-kicker {
+                margin: 0;
+                color: #7dd3fc;
+                font: 700 10px/1.2 var(--mono);
+                letter-spacing: 0.14em;
+                text-transform: uppercase;
+            }
+
+            .card-title {
+                margin: 0;
+                color: #f8fafc;
+                font-size: 22px;
+                line-height: 1.1;
+                letter-spacing: -0.035em;
+            }
+
+            .card-copy {
+                margin: 0;
+                color: #a8b7cc;
+                font-size: 12.5px;
+                line-height: 1.5;
+            }
+
+            .control-stack {
+                display: grid;
+                gap: 13px;
+            }
+
+            .control-label {
+                display: grid;
+                gap: 7px;
+                color: #cbd5e1;
+                font-size: 11.5px;
+                font-weight: 650;
+            }
+
+            .segment-group {
+                display: grid;
+                grid-template-columns: repeat(3, 1fr);
+                gap: 6px;
+            }
+
+            .segment,
+            .action-button,
+            .dialog-button {
+                border: 1px solid rgba(148, 163, 184, 0.28);
+                border-radius: 9px;
+                background: rgba(15, 30, 52, 0.92);
+                color: #dbeafe;
+                cursor: pointer;
+                font-size: 11.5px;
+                font-weight: 650;
+                padding: 8px 9px;
+            }
+
+            .segment:hover,
+            .action-button:hover,
+            .dialog-button:hover {
+                border-color: rgba(56, 189, 248, 0.7);
+                background: rgba(18, 54, 86, 0.94);
+            }
+
+            .segment[aria-pressed="true"] {
+                border-color: #38bdf8;
+                background: rgba(2, 132, 199, 0.34);
+                color: #e0f2fe;
+            }
+
+            .action-button {
+                width: 100%;
+                padding: 10px 12px;
+                background: linear-gradient(135deg, rgba(2, 132, 199, 0.86), rgba(79, 70, 229, 0.78));
+                border-color: rgba(125, 211, 252, 0.62);
+                color: #ffffff;
+            }
+
+            .aurora-slider {
+                width: 100%;
+                accent-color: #38bdf8;
+                cursor: pointer;
+            }
+
+            .slider-row {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 12px;
+            }
+
+            .mono-value {
+                color: #7dd3fc;
+                font: 650 11px/1 var(--mono);
+            }
+
+            .mini-status {
+                display: grid;
+                grid-template-columns: 1fr auto;
+                gap: 6px 12px;
+                padding: 10px;
+                border: 1px solid rgba(56, 189, 248, 0.18);
+                border-radius: 10px;
+                background: rgba(3, 11, 24, 0.4);
+                color: #94a3b8;
+                font: 10.5px/1.4 var(--mono);
+            }
+
+            .mini-status strong {
+                color: #dbeafe;
+                font-weight: 650;
+                text-align: right;
+            }
+
+            .telemetry-grid {
+                display: grid;
+                grid-template-columns: 1.15fr 0.85fr;
+                gap: 16px;
+                min-height: 0;
+            }
+
+            .shader-code {
+                margin: 0;
+                padding: 12px;
+                border: 1px solid rgba(129, 140, 248, 0.25);
+                border-radius: 10px;
+                background: rgba(3, 7, 18, 0.66);
+                color: #c4b5fd;
+                font: 10.5px/1.55 var(--mono);
+                white-space: pre-wrap;
+                user-select: text;
+            }
+
+            .meter-list {
+                display: grid;
+                align-content: start;
+                gap: 11px;
+            }
+
+            .meter {
+                display: grid;
+                gap: 5px;
+                color: #94a3b8;
+                font: 10.5px/1.2 var(--mono);
+            }
+
+            .meter-track {
+                height: 6px;
+                overflow: hidden;
+                border-radius: 999px;
+                background: rgba(148, 163, 184, 0.15);
+            }
+
+            .meter-fill {
+                height: 100%;
+                border-radius: inherit;
+                background: linear-gradient(90deg, #22d3ee, #818cf8);
+            }
+
+            .notes-form {
+                display: grid;
+                grid-template-columns: 1fr 0.78fr;
+                gap: 16px;
+                align-items: start;
+            }
+
+            .text-input {
+                width: 100%;
+                border: 1px solid rgba(148, 163, 184, 0.3);
+                border-radius: 9px;
+                outline: none;
+                background: rgba(3, 11, 24, 0.58);
+                color: #f8fafc;
+                padding: 9px 10px;
+                font-size: 12px;
+            }
+
+            .text-input:focus {
+                border-color: #38bdf8;
+                box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.12);
+            }
+
+            .check-list {
+                display: grid;
+                gap: 8px;
+            }
+
+            .check-row {
+                display: flex;
+                align-items: center;
+                gap: 8px;
+                color: #cbd5e1;
+                font-size: 11px;
+                cursor: pointer;
+            }
+
+            .check-row input {
+                accent-color: #38bdf8;
+            }
+
+            .selectable {
+                margin: 0;
+                color: #a8b7cc;
+                font-size: 11px;
+                line-height: 1.45;
+                user-select: text;
+            }
+
+            .native-dialog {
+                width: min(440px, calc(100vw - 32px));
+                border: 1px solid rgba(56, 189, 248, 0.5);
+                border-radius: 18px;
+                background: #0d1728;
+                color: #f8fafc;
+                padding: 22px;
+                box-shadow: 0 28px 80px rgba(0, 0, 0, 0.64);
+            }
+
+            .native-dialog::backdrop {
+                background: rgba(2, 6, 23, 0.72);
+                backdrop-filter: blur(7px);
+            }
+
+            .native-dialog h2 {
+                margin: 0 0 8px;
+                font-size: 20px;
+            }
+
+            .native-dialog p {
+                margin: 0 0 16px;
+                color: #a8b7cc;
+                line-height: 1.55;
+            }
+
+            .showcase-footer {
+                width: min(980px, calc(100vw - 32px));
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 14px;
+                padding: 10px 12px;
+                border: 1px solid var(--border);
+                border-radius: 12px;
+                background: rgba(11, 18, 32, 0.72);
+                color: var(--text-muted);
+                font-size: 11.5px;
+                line-height: 1.4;
+            }
+
+            #modeBadge {
+                max-width: min(52vw, 520px);
+                overflow: hidden;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+            }
+
+            @media (max-width: 1012px) {
+                .stage-shell {
+                    width: 882px;
+                    height: 549px;
+                }
+
+                #stage {
+                    transform: scale(0.9);
+                    transform-origin: top left;
+                }
+            }
+
+            @media (max-width: 912px) {
+                .stage-shell {
+                    width: 784px;
+                    height: 488px;
+                }
+
+                #stage {
+                    transform: scale(0.8);
+                }
+
+                .showcase-footer {
+                    align-items: flex-start;
+                    flex-direction: column;
+                }
+            }
+
+            @media (max-width: 812px) {
+                .stage-shell {
+                    width: 686px;
+                    height: 427px;
+                }
+
+                #stage {
+                    transform: scale(0.7);
+                }
+            }
+
+            @media (max-width: 712px) {
+                .stage-shell {
+                    width: 588px;
+                    height: 366px;
+                }
+
+                #stage {
+                    transform: scale(0.6);
+                }
+            }
+
+            @media (max-width: 612px) {
+                .stage-shell {
+                    width: 490px;
+                    height: 305px;
+                }
+
+                #stage {
+                    transform: scale(0.5);
+                }
+
+                .topbar {
+                    align-items: flex-start;
+                }
+            }
+
+            @media (max-width: 512px) {
+                .stage-shell {
+                    width: 441px;
+                    height: 274.5px;
+                }
+
+                #stage {
+                    transform: scale(0.45);
+                }
+            }
+
+            @media (max-width: 460px) {
+                .stage-shell {
+                    width: 392px;
+                    height: 244px;
+                }
+
+                #stage {
+                    transform: scale(0.4);
+                }
+
+                .underglass-page {
+                    padding-top: 116px;
+                }
+            }
+        </style>
+    </head>
+    <body>
+        <header class="topbar">
+            <div class="topbar-group">
+                <a class="pill" href="../">← All Examples</a>
+                <span class="badge" id="modeBadge">Initializing Underglass…</span>
+                <span class="model-pill sol"><span class="dot"></span>GPT-5.6 Sol</span>
+            </div>
+            <div class="topbar-group">
+                <button class="pill" type="button" data-open-meta>Prompt &amp; Skills</button>
+                <a
+                    class="pill"
+                    href="https://github.com/RaananW/Web3DSkills/tree/main/examples/showcase/underglass"
+                    target="_blank"
+                    rel="noreferrer"
+                >
+                    View Source ↗
+                </a>
+            </div>
+        </header>
+
+        <main class="underglass-page">
+            <div class="stage-shell">
+                <div id="stage" aria-label="Underglass GPU-presented interactive React UI"></div>
+            </div>
+
+            <footer class="showcase-footer">
+                <div class="skill-chips">
+                    <span class="skill-chip">web-3d-underglass-ui</span>
+                    <span class="skill-chip">web-3d-app-integration</span>
+                </div>
+                <span>
+                    Every button, slider, input, checkbox, and text selection stays on the real DOM—even while the UI
+                    is tilted and presented through WebGPU.
+                </span>
+            </footer>
+        </main>
+
+        <script type="module" src="./main.tsx"></script>
+    </body>
+</html>

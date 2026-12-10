@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>WebGPU Compute Field — Web3D Skills</title>
+        <link rel="stylesheet" href="../shared/showcase.css" />
+    </head>
+    <body class="demo-page">
+        <canvas id="renderCanvas" class="viewport-canvas" aria-label="Babylon Lite WebGPU Compute Field"></canvas>
+
+        <header class="topbar">
+            <div class="topbar-group">
+                <a class="pill" href="../">← All Examples</a>
+                <span class="badge ok">Babylon Lite · WGSL Compute</span>
+                <span class="badge" id="statsBadge">9,216 GPU vertices · 1 draw call</span>
+                <span class="model-pill"><span class="dot"></span>Gemini 4 Neon</span>
+            </div>
+            <div class="topbar-group">
+                <button class="pill" type="button" data-open-meta>Prompt &amp; Skills</button>
+                <a
+                    class="pill"
+                    href="https://github.com/RaananW/Web3DSkills/tree/main/examples/showcase/compute"
+                    target="_blank"
+                    rel="noreferrer"
+                >
+                    View Source ↗
+                </a>
+            </div>
+        </header>
+
+        <aside class="hud-dock">
+            <div>
+                <h1 class="hud-title">WebGPU Compute Wave Field</h1>
+                <p class="hud-subtitle">
+                    Every vertex position and analytic surface normal is synthesized on the GPU into a storage buffer
+                    and rendered directly via a custom WGSL shader.
+                </p>
+            </div>
+
+            <label class="hud-slider">
+                <span>Amplitude</span>
+                <input id="ampSlider" type="range" min="0.15" max="1.6" step="0.05" value="0.95" />
+                <output id="ampOut">0.95</output>
+            </label>
+            <label class="hud-slider">
+                <span>Frequency</span>
+                <input id="freqSlider" type="range" min="0.5" max="2.6" step="0.05" value="1.35" />
+                <output id="freqOut">1.35</output>
+            </label>
+            <label class="hud-slider">
+                <span>Vortex Swirl</span>
+                <input id="swirlSlider" type="range" min="0" max="2.5" step="0.05" value="1.10" />
+                <output id="swirlOut">1.10</output>
+            </label>
+
+            <div class="hud-row" role="group" aria-label="Color palette">
+                <button class="hud-btn active" type="button" data-palette="0" aria-pressed="true">Arctic Cyan</button>
+                <button class="hud-btn" type="button" data-palette="1" aria-pressed="false">Solar Flare</button>
+                <button class="hud-btn" type="button" data-palette="2" aria-pressed="false">Emerald Flux</button>
+                <button class="hud-btn" type="button" id="pauseBtn" aria-pressed="false">Pause</button>
+            </div>
+
+            <div class="skill-chips">
+                <span class="skill-chip">lite-compute</span>
+                <span class="skill-chip">lite-wgsl-shaders</span>
+                <span class="skill-chip">lite-performance</span>
+            </div>
+        </aside>
+
+        <div id="fallback" class="fallback-overlay" hidden>
+            <div class="fallback-card">
+                <h2 data-fallback-title>WebGPU Unavailable</h2>
+                <p data-fallback-detail>
+                    This WebGPU compute demo requires a WebGPU-capable browser.
+                </p>
+                <a class="pill" href="../">← Back to Showcase</a>
+            </div>
+        </div>
+
+        <script type="module" src="./main.ts"></script>
+    </body>
+</html>

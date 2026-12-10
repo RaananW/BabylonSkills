@@ -20,6 +20,22 @@ The skills use the open [Agent Skills](https://agentskills.io) format: one folde
 `SKILL.md` and optional `references/` and `assets/`. Each tool loads them its own way, and the
 entry points below are generated from the same source.
 
+## Live examples
+
+Explore interactive demos built directly with these skills (each demo shows the exact prompt, model,
+skills, and MCP tools used to generate it):
+
+**[Open Live Showcase →](https://raananw.github.io/Web3DSkills/)**
+
+| Example | Skills demonstrated | Model | Source |
+|---|---|---|---|
+| [Visual Polish Studio](https://raananw.github.io/Web3DSkills/studio/) | `web-3d-visual-polish`, `web-3d-controls-and-cameras`, `lite-lights-shadows` | Gemini 4 Neon | [`examples/showcase/studio`](examples/showcase/studio) |
+| [WebGPU Compute Wave Field](https://raananw.github.io/Web3DSkills/compute/) | `lite-compute`, `lite-wgsl-shaders`, `lite-performance` (+ `validate_wgsl` MCP) | Gemini 4 Neon | [`examples/showcase/compute`](examples/showcase/compute) |
+| [HTML-in-Canvas 3D Orbital Console](https://raananw.github.io/Web3DSkills/html-in-canvas/) | `web-3d-html-in-canvas`, `lite-lights-shadows`, `web-3d-visual-polish` | GPT-5.6 Sol | [`examples/showcase/html-in-canvas`](examples/showcase/html-in-canvas) |
+| [Underglass GPU-Presented React UI](https://raananw.github.io/Web3DSkills/underglass/) | `web-3d-underglass-ui`, `web-3d-app-integration` | GPT-5.6 Sol | [`examples/showcase/underglass`](examples/showcase/underglass) |
+
+Run locally with `pnpm --filter @web3d-skills/showcase dev`.
+
 ## Skills
 
 <!-- skills:start -->

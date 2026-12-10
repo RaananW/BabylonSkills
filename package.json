@@ -17,6 +17,7 @@
     "check": "pnpm typecheck && pnpm test && pnpm lint:skills && pnpm check:snippets && pnpm check:evals && pnpm check:api-index && pnpm check:adapters",
     "check:api-index": "tsx tools/gen-api-index.ts --check",
     "smoke": "tsx tools/smoke-assets.ts",
+    "build:showcase": "pnpm --filter @web3d-skills/showcase typecheck && pnpm --filter @web3d-skills/showcase build",
     "update:engines": "tsx tools/update-engines.ts",
     "check:evals": "tsx tools/check-evals.ts",
     "eval": "tsx tools/run-evals.ts"

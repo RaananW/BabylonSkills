@@ -1,0 +1,20 @@
+import { resolve } from "node:path";
+import { defineConfig } from "vite";
+
+export default defineConfig({
+    base: "./",
+    build: {
+        outDir: "dist",
+        emptyOutDir: true,
+        target: "es2022",
+        rollupOptions: {
+            input: {
+                main: resolve(import.meta.dirname, "index.html"),
+                studio: resolve(import.meta.dirname, "studio/index.html"),
+                compute: resolve(import.meta.dirname, "compute/index.html"),
+                htmlInCanvas: resolve(import.meta.dirname, "html-in-canvas/index.html"),
+                underglass: resolve(import.meta.dirname, "underglass/index.html"),
+            },
+        },
+    },
+});

@@ -21,3 +21,19 @@ cases:
     expect:
       engine: lite
       uses: [parseNodeMaterialFromSnippet]
+  - id: indirect-render-shader-pass
+    prompt: >
+      Build a Babylon Lite custom render pass that reads vertex positions directly from a compute
+      storage buffer and uses a GPU indirect draw buffer to control how many vertices are drawn,
+      without using createShaderMaterial.
+    expect:
+      engine: lite
+      uses:
+        [
+          createRenderShader,
+          createRenderBindingSet,
+          createRenderDraw,
+          createRenderDrawTask,
+          addRenderDraw,
+          setRenderDrawIndirect,
+        ]

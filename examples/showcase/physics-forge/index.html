@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>Physics Forge — Web3DSkills Showcase</title>
+        <link rel="stylesheet" href="../shared/showcase.css" />
+    </head>
+    <body class="demo-page">
+        <canvas
+            id="renderCanvas"
+            class="viewport-canvas"
+            aria-label="Interactive industrial foundry and kinetic Havok physics playground"
+        ></canvas>
+
+        <header class="topbar">
+            <div class="topbar-group">
+                <a class="pill" href="../">← All Examples</a>
+                <span class="badge ok" id="backendBadge">Initializing…</span>
+                <span class="badge" id="scoreBadge">Forge score · 0</span>
+                <span class="model-pill sol"><span class="dot"></span>GPT-5.6 Sol</span>
+            </div>
+            <div class="topbar-group">
+                <button type="button" class="pill" data-open-meta>Prompt &amp; Skills</button>
+                <a
+                    class="pill"
+                    href="https://github.com/RaananW/Web3DSkills/tree/main/examples/showcase/physics-forge"
+                    target="_blank"
+                    rel="noreferrer"
+                >
+                    View Source ↗
+                </a>
+            </div>
+        </header>
+
+        <aside class="hud-dock" aria-label="Physics forge controls">
+            <h1 class="hud-title">Foundry Physics Forge</h1>
+            <p class="hud-subtitle">
+                Feed the oscillating lift, launch metal through the scoring ring, pulse gravity, and raise the
+                blast gate. Every texture and spatial sound is synthesized in the browser.
+            </p>
+
+            <div class="hud-sliders">
+                <label class="hud-slider">
+                    <span>Gravity strength</span>
+                    <input id="gravity" type="range" min="2" max="20" step="0.5" value="9.8" />
+                    <output id="gravityOut">9.8 m/s²</output>
+                </label>
+            </div>
+
+            <div class="hud-row" role="group" aria-label="Forge actions">
+                <button type="button" class="hud-btn active" id="dropCrateBtn">Drop Crate</button>
+                <button type="button" class="hud-btn" id="dropSphereBtn">Drop Sphere</button>
+                <button type="button" class="hud-btn" id="pulseBtn">Gravity Pulse</button>
+                <button type="button" class="hud-btn" id="gateBtn" aria-pressed="false">Open Gate</button>
+                <button type="button" class="hud-btn" id="soundBtn" aria-pressed="false">Sound Off</button>
+                <button type="button" class="hud-btn" id="resetBtn">Reset Arena</button>
+            </div>
+
+            <div class="skill-chips">
+                <span class="skill-chip">babylonjs-physics</span>
+                <span class="skill-chip">babylonjs-particles</span>
+                <span class="skill-chip">babylonjs-animation</span>
+                <span class="skill-chip">babylonjs-audio</span>
+                <span class="skill-chip">babylonjs-materials-lighting</span>
+            </div>
+        </aside>
+
+        <div id="fallback" class="fallback-overlay" hidden>
+            <div class="fallback-card">
+                <h2 data-fallback-title>3D Graphics Unavailable</h2>
+                <p data-fallback-detail>Neither WebGPU nor WebGL2 could be initialized in this browser.</p>
+            </div>
+        </div>
+
+        <script type="module" src="./main.ts"></script>
+    </body>
+</html>

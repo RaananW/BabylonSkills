@@ -1,6 +1,13 @@
 import { EXAMPLES, type ExampleMeta } from "./meta.js";
 
-const ORDER: readonly ExampleMeta["id"][] = ["studio", "compute", "html-in-canvas", "underglass"];
+const ORDER: readonly ExampleMeta["id"][] = [
+    "studio",
+    "compute",
+    "html-in-canvas",
+    "underglass",
+    "physics-forge",
+    "indirect-swarm",
+];
 
 const VISUAL_META: Record<ExampleMeta["id"], { cls: string; tag: string; summary: string; index: number }> = {
     studio: {
@@ -31,6 +38,20 @@ const VISUAL_META: Record<ExampleMeta["id"], { cls: string; tag: string; summary
             "One live React 19 DOM tree presented through WebGPU with @underglass/react: animated WGSL aurora backdrop, contrast-protected interactive WGSL surface sheen, 3D perspective tilt choreography, native form inputs, NativeOverlay dialog, and automatic plain-DOM fallback.",
         index: 4,
     },
+    "physics-forge": {
+        cls: "physics-forge",
+        tag: "Babylon.js 9 · Havok V2 + Audio V2",
+        summary:
+            "WebGPU with automatic WebGL2 fallback: Havok Physics V2 dynamic crates & spheres, an oscillating kinematic lift, a trigger scoring ring, an eased animated blast gate, glowing ember particles, and AudioEngineV2 3D spatial sound synthesized in memory.",
+        index: 5,
+    },
+    "indirect-swarm": {
+        cls: "indirect-swarm",
+        tag: "Babylon Lite · drawIndirect + Bloom",
+        summary:
+            "16,384 orbital sparks simulated in WebGPU compute, stream-compacted on the GPU against a live containment gate into an indirect draw buffer, rendered via createRenderShader + setRenderDrawIndirect with depth testing and HDR bloom.",
+        index: 6,
+    },
 };
 
 function renderGallery(): void {
@@ -42,6 +63,8 @@ function renderGallery(): void {
         const meta = EXAMPLES[id];
         const visual = VISUAL_META[id];
         const isSol = meta.modelId.includes("gpt");
+        const isOpus = meta.modelId.includes("claude");
+        const modelCls = isOpus ? "opus" : isSol ? "sol" : "";
 
         const card = document.createElement("article");
         card.className = "card";
@@ -53,7 +76,7 @@ function renderGallery(): void {
             <div>
                 <div class="card-visual ${visual.cls}">
                     <span class="badge">${visual.tag}</span>
-                    <span class="model-pill ${isSol ? "sol" : ""}"><span class="dot"></span>${meta.model}</span>
+                    <span class="model-pill ${modelCls}"><span class="dot"></span>${meta.model}</span>
                 </div>
                 <h2 style="margin-top: 16px">${visual.index}. ${meta.title}</h2>
                 <p style="margin-top: 8px">${visual.summary}</p>

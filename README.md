@@ -32,7 +32,9 @@ skills, and MCP tools used to generate it):
 | [Visual Polish Studio](https://raananw.github.io/Web3DSkills/studio/) | `web-3d-visual-polish`, `web-3d-controls-and-cameras`, `lite-lights-shadows` | Gemini 4 Neon | [`examples/showcase/studio`](examples/showcase/studio) |
 | [WebGPU Compute Wave Field](https://raananw.github.io/Web3DSkills/compute/) | `lite-compute`, `lite-wgsl-shaders`, `lite-performance` (+ `validate_wgsl` MCP) | Gemini 4 Neon | [`examples/showcase/compute`](examples/showcase/compute) |
 | [HTML-in-Canvas 3D Orbital Console](https://raananw.github.io/Web3DSkills/html-in-canvas/) | `web-3d-html-in-canvas`, `lite-lights-shadows`, `web-3d-visual-polish` | GPT-5.6 Sol | [`examples/showcase/html-in-canvas`](examples/showcase/html-in-canvas) |
-| [Underglass GPU-Presented React UI](https://raananw.github.io/Web3DSkills/underglass/) | `web-3d-underglass-ui`, `web-3d-app-integration` | GPT-5.6 Sol | [`examples/showcase/underglass`](examples/showcase/underglass) |
+| [Underglass GPU-Presented React UI](https://raananw.github.io/Web3DSkills/underglass/) | `web-3d-underglass-ui` (+ `recommend_babylon_engine`, `validate_wgsl` MCP) | GPT-5.6 Sol | [`examples/showcase/underglass`](examples/showcase/underglass) |
+| [Foundry Physics Forge](https://raananw.github.io/Web3DSkills/physics-forge/) | `babylonjs-physics`, `babylonjs-particles`, `babylonjs-animation`, `babylonjs-audio` | GPT-5.6 Sol | [`examples/showcase/physics-forge`](examples/showcase/physics-forge) |
+| [GPU-Driven Plasma Reactor](https://raananw.github.io/Web3DSkills/indirect-swarm/) | `lite-wgsl-shaders`, `lite-compute`, `lite-postprocess` (+ `validate_wgsl` MCP) | Claude Opus 5.5 | [`examples/showcase/indirect-swarm`](examples/showcase/indirect-swarm) |
 
 Run locally with `pnpm --filter @web3d-skills/showcase dev`.
 
@@ -72,14 +74,19 @@ Run locally with `pnpm --filter @web3d-skills/showcase dev`.
 | [`lite-scene-composition`](skills/lite-scene-composition/SKILL.md) | Babylon Lite | Arranging a scene graph, creating geometry, switching camera projection, selecting meshes from pointer input, or replacing Babylon.js MeshBuilder, TransformNode, camera, visibility, or Scene.pick idioms. |
 | [`lite-testing`](skills/lite-testing/SKILL.md) | Babylon Lite | Adding automated tests for Lite scene logic, physics, rendering, visual regressions or WebGPU failures. |
 | [`lite-ui-and-overlays`](skills/lite-ui-and-overlays/SKILL.md) | Babylon Lite | Building menus, buttons, health bars, name tags, tooltips, score text, 2D sprite games, move/rotate/scale handles, or accessible descriptions for a Lite scene, or when porting Babylon.js GUI, SpriteManager or GizmoManager code. |
-| [`lite-wgsl-shaders`](skills/lite-wgsl-shaders/SKILL.md) | Babylon Lite | Writing a custom vertex/fragment shader, animating shader parameters, extending PBR or Standard shading without replacing it, or loading a Babylon Node Material in a WebGPU-only Lite scene. |
+| [`lite-wgsl-shaders`](skills/lite-wgsl-shaders/SKILL.md) | Babylon Lite | Writing a custom vertex/fragment shader, animating shader parameters, extending PBR or Standard shading without replacing it, loading a Babylon Node Material, or drawing directly from compute storage buffers with custom render pipelines in a WebGPU-only Lite scene. |
 | [`lite-xr`](skills/lite-xr/SKILL.md) | Babylon Lite | Adding "Enter VR" or "Enter AR" to a Lite scene, handling headset controllers or hands, teleporting the user, or deciding whether Lite or Babylon.js should drive a WebXR app. |
+| [`babylonjs-animation`](skills/babylonjs-animation/SKILL.md) | Babylon.js | Playing or blending glTF animation clips, creating property animations, cross-fading character states, masking upper-body animations, posing bones, driving facial morph targets, or when scene.beginAnimation is missing with deep imports. |
 | [`babylonjs-asset-loading`](skills/babylonjs-asset-loading/SKILL.md) | Babylon.js | A Babylon.js app loads models or environments, spawns many copies of one model, must work without the Babylon CDN, loads user-dropped files, switches material variants, tracks loading progress or exports a scene to a file. |
+| [`babylonjs-audio`](skills/babylonjs-audio/SKILL.md) | Babylon.js | Adding sound effects, music, positional 3D audio, volume buses, audio visualizers, or unmute controls to a Babylon.js scene, or when legacy Sound / Engine.audioEngine code fails browser autoplay policies. |
 | [`babylonjs-features-not-in-lite`](skills/babylonjs-features-not-in-lite/SKILL.md) | Babylon.js | A project needs one of these features, when the Lite feature table says "No Lite API found", or when a Babylon.js version of one of them renders nothing, can't find a loader, or reloads an empty scene. |
 | [`babylonjs-getting-started`](skills/babylonjs-getting-started/SKILL.md) | Babylon.js | An app must run without WebGPU, needs a feature that has no Babylon Lite API, or already uses Babylon.js, and when a Babylon.js scene renders nothing, meshes are invisible, picking or animations silently do nothing, or a loader can't find a plugin, or when debugging a Babylon.js scene with the Inspector. |
 | [`babylonjs-gui`](skills/babylonjs-gui/SKILL.md) | Babylon.js | Adding menus, HUDs, health bars, name tags, in-world screens or VR-friendly controls to a Babylon.js scene, when GUI clicks or mesh labels don't work, or when a Babylon Lite app needs UI. |
 | [`babylonjs-materials-lighting`](skills/babylonjs-materials-lighting/SKILL.md) | Babylon.js | A Babylon.js scene looks flat, too dark or washed out, PBR objects look black or mirror-like, textures look wrong, shadows are missing, clipped, blocky or acne-covered, or when lighting a Babylon.js product viewer, game or architectural scene. |
+| [`babylonjs-navigation`](skills/babylonjs-navigation/SKILL.md) | Babylon.js | Adding NPC pathfinding, click-to-move navigation, crowd steering, dynamic obstacles, or baked navmeshes to a Babylon.js scene. |
+| [`babylonjs-particles`](skills/babylonjs-particles/SKILL.md) | Babylon.js | Adding fire, smoke, sparks, trails, explosions, or large GPU particle clouds to a Babylon.js scene, when GPU particles fail to render with deep imports, or when loading a Node Particle Editor graph in Babylon.js. |
 | [`babylonjs-performance`](skills/babylonjs-performance/SKILL.md) | Babylon.js | A Babylon.js scene has low FPS, too many draw calls, many copies of one object, slow startup or a large bundle, or when tuning a Babylon.js WebGPU or WebGL app for production. |
+| [`babylonjs-physics`](skills/babylonjs-physics/SKILL.md) | Babylon.js | Adding gravity, rigid bodies, collisions, trigger volumes, joints, raycasts, or physical characters to a Babylon.js scene, when scene.enablePhysics is missing with deep imports, or when animated or teleported bodies stop moving in Physics V2. |
 | [`babylonjs-shaders-and-compute`](skills/babylonjs-shaders-and-compute/SKILL.md) | Babylon.js | A Babylon.js project needs a custom shader or material, a shader that works on both WebGPU and WebGL, code injected into a built-in material, a Node Material Editor graph, GPU compute or a custom fullscreen effect. |
 | [`babylonjs-xr`](skills/babylonjs-xr/SKILL.md) | Babylon.js | Adding immersive-vr or immersive-ar to a Babylon.js scene, targeting current WebXR headsets, placing AR content, handling XR controllers or testing XR without hardware. |
 <!-- skills:end -->
@@ -122,8 +129,10 @@ matching skills. Configure it with `npx web3d-skills mcp --target <tool> --write
 { "mcpServers": { "web3d-skills": { "command": "npx", "args": ["-y", "web3d-skills-mcp"] } } }
 ```
 
-See [`packages/mcp/README.md`](packages/mcp/README.md) for running from a local clone. The plugin
-manifests (`mcp.json`, `.mcp.json`, and `gemini-extension.json`) automatically register `web3d-skills-mcp`.
+See [`packages/mcp/README.md`](packages/mcp/README.md) for running from a local clone. The server is
+also published to the Official MCP Registry as `io.github.RaananW/web3d-skills`, and the plugin
+manifests (`mcp.json`, `.mcp.json`, and `gemini-extension.json`) automatically register
+`web3d-skills-mcp`.
 
 When copying, take whole folders from [`skills/`](skills/). Install at least `babylon-core-rules`,
 because the other skills assume its rules. Skills only refer to each other by name, so any subset
@@ -163,6 +172,7 @@ pnpm gen:api-index    # regenerate Lite API reference + feature status after bum
 pnpm update:engines   # bump engines to the latest releases, re-verify skills, write .cache/engine-update-report.md
 pnpm eval             # run eval prompts through Copilot CLI with/without skills and MCP, grade the answers
 pnpm build:adapters   # regenerate plugin manifests, GEMINI.md, llms*.txt and the table above
+pnpm build:showcase   # build the interactive GitHub Pages showcase site in examples/showcase/dist
 ```
 
 Names, owner and URLs live only in [`config/project.json`](config/project.json). See

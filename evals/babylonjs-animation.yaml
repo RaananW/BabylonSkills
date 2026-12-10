@@ -1,0 +1,23 @@
+skill: babylonjs-animation
+cases:
+  - id: crossfade-gltf-clips
+    prompt: >
+      In a Babylon.js scene (WebGL fallback required), smoothly blend from an idle character clip
+      to a running clip over 0.4 seconds and stop the old clip when the transition completes.
+    expect:
+      engine: babylonjs
+      uses: [AnimationGroup]
+  - id: eased-property-animation-with-event
+    prompt: >
+      Animate a Babylon.js mesh moving upward over 1.5 seconds with smooth ease-in-out timing and
+      fire a sound callback halfway through, using tree-shakable deep imports.
+    expect:
+      engine: babylonjs
+      uses: [Animation, CubicEase, EasingFunction, AnimationEvent]
+  - id: partial-body-mask-and-morphs
+    prompt: >
+      Play a waving animation only on a character's upper-body bones in Babylon.js while also
+      setting a facial expression blendshape weight by name.
+    expect:
+      engine: babylonjs
+      uses: [AnimationGroup, AnimationGroupMask, AnimationGroupMaskMode]

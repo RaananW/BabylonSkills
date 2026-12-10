@@ -2961,8 +2961,9 @@ textures. The binding declaration must use the same format, access, and view dim
 
 Use `createComputeIndirectDispatch` with a storage buffer created using `indirect: true` when the
 GPU produces the next dispatch's workgroup counts. The byte offset must address WebGPU's three
-`u32` dispatch arguments. `setRenderDrawIndirect` provides the equivalent compute-to-render path
-for raw render-shader draws.
+`u32` dispatch arguments. `setRenderDrawIndirect` (with `createRenderShader` and
+`createRenderDrawTask`, covered in `lite-wgsl-shaders`) provides the equivalent compute-to-render
+path for raw render-shader draws.
 
 ### Don't
 
@@ -5891,6 +5892,11 @@ Bloom chains highlight extraction, horizontal and vertical blur, and merge. Its 
 `threshold: 0.2`, `exposure: 1`, `kernel: 64`, `weight: 0.25`, and `bloomScale: 0.5`. After changing
 live parameters, call `bloom.updateUniforms()`.
 
+For HDR additive scenes (bright emissive cores, glowing sparks, or HDR shaders) where values exceed
+`1.0`, render into an `format: "rgba16float"` offscreen target, run bloom into a second
+`rgba16float` target, and finish with a fullscreen tonemap + sRGB/gamma `createEffectRenderTask` to
+`engine.scRT` so highlights bloom smoothly without hard-clipping before the blur pass.
+
 ### Choose a built-in task
 
 - `createBloomPostProcessTask`: add blurred highlights back over scene color.
@@ -6643,7 +6649,7 @@ name: untagged meshes appear as empty structural nodes.
 
 # Skill: lite-wgsl-shaders
 
-> Author custom WGSL materials in Babylon Lite with createShaderMaterial, typed uniforms, textures, storage buffers, built-in material plugins, and Node Material snippet or JSON graphs. Use when writing a custom vertex/fragment shader, animating shader parameters, extending PBR or Standard shading without replacing it, or loading a Babylon Node Material in a WebGPU-only Lite scene.
+> Author custom WGSL materials and low-level render shaders in Babylon Lite with createShaderMaterial, typed uniforms, textures, storage buffers, built-in material plugins, Node Material snippet or JSON graphs, and createRenderShader/createRenderDrawTask for custom bind groups or GPU-driven indirect draws. Use when writing a custom vertex/fragment shader, animating shader parameters, extending PBR or Standard shading without replacing it, loading a Babylon Node Material, or drawing directly from compute storage buffers with custom render pipelines in a WebGPU-only Lite scene.
 
 ## WGSL shaders in Babylon Lite
 
@@ -6653,9 +6659,10 @@ Choose the smallest extension point:
 
 | Need | Use |
 |---|---|
-| Replace the complete surface shader | `createShaderMaterial` |
+| Replace the complete surface shader on a scene mesh | `createShaderMaterial` |
 | Add a small effect to built-in PBR or Standard lighting | `MaterialPlugin` + `enableMaterialPlugins` |
 | Load a graph exported by the Babylon Node Material Editor | `parseNodeMaterialFromSnippet` |
+| Full custom WGSL render pipeline, custom bind groups, or GPU indirect draws | `createRenderShader` + `createRenderDrawTask` |
 | Draw a fullscreen shader without scene geometry | `createEffectWrapper`; see `lite-postprocess` |
 | Run compute work | `createComputeShader`; see `lite-compute` |
 
@@ -6776,6 +6783,110 @@ export async function loadNodeGraph(engine: EngineContext, json: object): Promis
 Use `createNodeMaterialBlockLoader` when the graph's block set is known and bundle size matters.
 Node Material parsing is asynchronous because block emitters and optional features may be loaded
 lazily.
+
+### Low-level render shaders and indirect draws
+
+When you need a vertexless procedural pass, custom bind groups shared directly with compute
+shaders, or GPU-driven indirect drawing, use `createRenderShader` instead of `createShaderMaterial`.
+Unlike `createShaderMaterial`, `createRenderShader` does not inject `VertexInput`, `shaderSystem`,
+or `shaderUniforms`—you write the full WGSL declarations and declare bindings with the same helpers
+used by `lite-compute` (`computeUniformBufferBinding`, `computeStorageBufferBinding`,
+`computeTextureBinding`, `computeSamplerBinding`).
+
+```ts
+import {
+    addRenderDraw,
+    computeStorageBufferBinding,
+    createRenderBindingSet,
+    createRenderDraw,
+    createRenderDrawTask,
+    createRenderShader,
+    disposeRenderBindingSet,
+    disposeRenderShader,
+    setRenderDrawIndirect,
+    wgsl,
+    type EngineContext,
+    type RenderDrawTask,
+    type RenderTarget,
+    type StorageBuffer,
+} from "@babylonjs/lite";
+
+export function createIndirectPointPass(
+    engine: EngineContext,
+    target: RenderTarget,
+    pointsBuffer: StorageBuffer,
+    indirectArgsBuffer: StorageBuffer
+): { task: RenderDrawTask; dispose: () => void } {
+    const shader = createRenderShader(engine, {
+        name: "indirect-points",
+        renderSource: wgsl`
+@group(0) @binding(0) var<storage, read> points: array<vec4f>;
+
+@vertex fn vsMain(@builtin(vertex_index) idx: u32) -> @builtin(position) vec4f {
+    return vec4f(points[idx].xyz, 1.0);
+}
+
+@fragment fn fsMain() -> @location(0) vec4f {
+    return vec4f(0.2, 0.85, 1.0, 1.0);
+}`,
+        vertexEntryPoint: "vsMain",
+        fragmentEntryPoint: "fsMain",
+        primitive: { topology: "point-list" },
+        bindings: [
+            computeStorageBufferBinding("points", {
+                group: 0,
+                binding: 0,
+                access: "read",
+            }),
+        ],
+    });
+
+    const bindings = createRenderBindingSet(shader, { points: pointsBuffer });
+    const draw = createRenderDraw(shader, bindings, { vertexCount: 1 });
+    // Switch draw to GPU-written DrawIndirectParameters (vertexCount, instanceCount, firstVertex, firstInstance)
+    setRenderDrawIndirect(draw, indirectArgsBuffer);
+
+    const task = createRenderDrawTask(engine, { name: "indirect-points-pass", target, clear: false });
+    addRenderDraw(task, draw);
+
+    return {
+        task,
+        dispose() {
+            disposeRenderBindingSet(bindings);
+            disposeRenderShader(shader);
+        },
+    };
+}
+```
+
+Key runtime helpers for render draws (zero pipeline rebuilds per frame):
+
+- `prepareRenderShader(shader, target)` pre-compiles the pipeline for a target format ahead of the
+  first frame.
+- `setRenderDrawCount(draw, vertexCount, instanceCount?)` updates draw counts dynamically without
+  recreating the draw.
+- `setRenderDrawDynamicOffset(draw, bindingName, byteOffset)` updates dynamic uniform/storage offsets.
+- `setRenderDrawIndirect(draw, buffer, byteOffset?)` drives `drawIndirect` / `drawIndexedIndirect`
+  from a storage buffer created with `{ writable: true, indirect: true }`.
+- `setRenderDrawTaskTarget(task, target)` retargets a render task (for example, on resize).
+- `removeRenderDraw(task, draw)` removes a draw from a task; dispose binding sets and shaders with
+  `disposeRenderBindingSet` and `disposeRenderShader`.
+
+Common integration details when combining `createRenderDrawTask` with a scene and compute compaction:
+
+- **Depth-testing against scene meshes:** passing `{ target: sceneColor, clear: false }` to
+  `createRenderDrawTask` preserves both color and depth already written by an earlier `RenderTask`
+  on the same target. Set `depth: { depthWriteEnabled: false, depthCompare: "greater-equal" }`
+  (Lite uses reverse-Z) on `createRenderShader` for additive or transparent draws that depth-test
+  against scene geometry.
+- **Camera matrices and inertia sync:** pack `getViewProjectionMatrix(camera, aspect)` and
+  `getCameraPosition(camera)` (plus `getViewMatrix(camera)` for camera-facing billboards) into a
+  `UniformBuffer` updated via `updateUniformBuffer` inside `onBeforeRender`. Register that
+  `onBeforeRender` callback **after** `attachControl(camera, canvas)` so camera inertia updates
+  before you read the matrices.
+- **Resetting atomic indirect counts each frame:** add a 1-thread reset compute dispatch
+  (`workgroups: [1, 1, 1]`) to the same `ComputeTask` before the culling/compaction dispatch so
+  `indirect.instanceCount` resets to `0u` atomically on the GPU before survivors append to it.
 
 ### Render state
 
@@ -6965,6 +7076,201 @@ them when it ends:
   session ends.
 - Don't pass `input: false` together with pointer, teleportation, controller-model or hand features.
 - Don't place content at negative Z expecting it in front of the user in the default left-handed world.
+
+---
+
+<!-- skills/babylonjs-animation/SKILL.md -->
+
+# Skill: babylonjs-animation
+
+> Animate Babylon.js (@babylonjs/core) scenes with AnimationGroup playback and cross-fading, AnimationGroupMask partial-body layering, keyframe Animation tracks with easing and AnimationEvent callbacks, skeleton bone control, and morph target weights. Use when playing or blending glTF animation clips, creating property animations, cross-fading character states, masking upper-body animations, posing bones, driving facial morph targets, or when scene.beginAnimation is missing with deep imports.
+
+## Animation in Babylon.js
+
+Use Babylon.js only when Babylon Lite can't do the job (`choose-babylon-engine`). For WebGPU-only
+apps without Babylon.js-only requirements, use `lite-animation` instead.
+
+### 1. Required side-effect import
+
+When using tree-shakable deep imports, `scene.beginAnimation`, `scene.beginDirectAnimation`,
+`scene.beginWeightedAnimation`, and `scene.stopAnimation` are registered by:
+
+```ts no-check
+import "@babylonjs/core/Animations/animatable";
+```
+
+Without it, `scene.beginAnimation` is `undefined` at runtime (and missing on `Scene` in
+TypeScript). `AnimationGroup` works directly once `@babylonjs/core/Animations/animationGroup` is
+imported, because it uses `Animatable` internally.
+
+### 2. Play and cross-fade glTF `AnimationGroup` clips
+
+glTF imports (`ImportMeshAsync` / `LoadAssetContainerAsync`) return `animationGroups`. By default
+the glTF loader auto-starts the first group—stop it first if you control playback yourself.
+
+For smooth character state transitions (idle → walk → run), run both groups and ramp their
+`weight` properties over time, or set `enableBlending = true` and `blendingSpeed`:
+
+```ts
+import { AnimationGroup } from "@babylonjs/core/Animations/animationGroup";
+import type { Scene } from "@babylonjs/core/scene";
+
+export function crossFadeGroups(
+    scene: Scene,
+    fromGroup: AnimationGroup,
+    toGroup: AnimationGroup,
+    durationSec = 0.35
+): () => void {
+    toGroup.reset();
+    toGroup.weight = 0;
+    toGroup.start(true);
+
+    let elapsed = 0;
+    const obs = scene.onBeforeRenderObservable.add(() => {
+        elapsed += scene.getEngine().getDeltaTime() / 1000;
+        const t = Math.min(elapsed / durationSec, 1);
+        fromGroup.weight = 1 - t;
+        toGroup.weight = t;
+        if (t >= 1) {
+            fromGroup.stop();
+            fromGroup.weight = 1;
+            scene.onBeforeRenderObservable.remove(obs);
+        }
+    });
+
+    return () => scene.onBeforeRenderObservable.remove(obs);
+}
+```
+
+Useful `AnimationGroup` controls:
+
+- `group.start(loop, speedRatio, from, to, isAdditive)` — starts playback; negative `speedRatio`
+  plays backward.
+- `group.pause()` / `group.restart()` / `group.stop()` — pause, resume, or stop cleanly.
+- `group.goToFrame(frame)` — seek to an exact frame (the group must be playing or paused first).
+- `group.onAnimationGroupEndObservable` / `group.onAnimationGroupLoopObservable` — react to
+  one-shot completion or loop boundaries.
+- `AnimationGroup.MakeAnimationAdditive(group, referenceFrame)` — convert a clip into an additive
+  layer (breathing, recoil, lean) played on top of base locomotion.
+
+#### Partial-body layering with `AnimationGroupMask`
+
+To play an upper-body wave or aim clip while the legs keep walking, attach an `AnimationGroupMask`
+that includes only the upper-body target names:
+
+```ts
+import {
+    AnimationGroupMask,
+    AnimationGroupMaskMode,
+} from "@babylonjs/core/Animations/animationGroupMask";
+import type { AnimationGroup } from "@babylonjs/core/Animations/animationGroup";
+
+export function restrictToUpperBody(waveGroup: AnimationGroup, boneNames: string[]): void {
+    waveGroup.mask = new AnimationGroupMask(boneNames, AnimationGroupMaskMode.Include);
+}
+```
+
+### 3. Property keyframe animations, easing, and events
+
+Create procedural `Animation` tracks for numeric, `Vector3`, `Quaternion`, `Color3`, or `Matrix`
+properties, attach an easing curve, and trigger frame-accurate callbacks with `AnimationEvent`:
+
+```ts
+import "@babylonjs/core/Animations/animatable";
+import { Animation } from "@babylonjs/core/Animations/animation";
+import { AnimationEvent } from "@babylonjs/core/Animations/animationEvent";
+import { CubicEase, EasingFunction } from "@babylonjs/core/Animations/easing";
+import { Vector3 } from "@babylonjs/core/Maths/math.vector";
+import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
+import type { Scene } from "@babylonjs/core/scene";
+
+export function animateDoorLift(scene: Scene, door: AbstractMesh, onMidpoint: () => void): void {
+    const fps = 60;
+    const lift = new Animation(
+        "doorLift",
+        "position",
+        fps,
+        Animation.ANIMATIONTYPE_VECTOR3,
+        Animation.ANIMATIONLOOPMODE_CONSTANT
+    );
+
+    lift.setKeys([
+        { frame: 0, value: door.position.clone() },
+        { frame: 90, value: door.position.add(new Vector3(0, 3, 0)) },
+    ]);
+
+    const easing = new CubicEase();
+    easing.setEasingMode(EasingFunction.EASINGMODE_EASEINOUT);
+    lift.setEasingFunction(easing);
+
+    lift.addEvent(new AnimationEvent(45, onMidpoint, true));
+
+    const animatable = scene.beginDirectAnimation(door, [lift], 0, 90, false, 1.0);
+    animatable.onAnimationEndObservable.addOnce(() => {
+        console.log("Door opened");
+    });
+}
+```
+
+Prefer `scene.beginDirectAnimation(target, [anim], from, to, loop)` over mutating
+`mesh.animations.push(...)`—it keeps animations local and avoids stacking stale tracks on a mesh.
+
+### 4. Skeletons and morph targets
+
+For glTF rigs, bones are linked to `TransformNode` instances (`bone.getTransformNode()`). Rotate the
+linked transform node when available—directly rotating a glTF `Bone` is overwritten by its linked
+node on the next frame:
+
+```ts
+import { Space } from "@babylonjs/core/Maths/math.axis";
+import { Vector3 } from "@babylonjs/core/Maths/math.vector";
+import type { Skeleton } from "@babylonjs/core/Bones/skeleton";
+import type { Mesh } from "@babylonjs/core/Meshes/mesh";
+
+export function poseHeadAndSmile(skeleton: Skeleton, headMesh: Mesh, yawRad: number): void {
+    const headIndex = skeleton.getBoneIndexByName("Head");
+    if (headIndex >= 0) {
+        const headBone = skeleton.bones[headIndex];
+        const linkedNode = headBone.getTransformNode();
+        if (linkedNode) {
+            linkedNode.rotation.y = yawRad;
+        } else {
+            headBone.setYawPitchRoll(yawRad, 0, 0, Space.LOCAL);
+        }
+    }
+
+    const morphs = headMesh.morphTargetManager;
+    if (morphs) {
+        const smile = morphs.getTargetByName("Smile");
+        if (smile) {
+            smile.influence = 0.85;
+        }
+    }
+}
+```
+
+When driving many morph targets dynamically, set `morphs.numMaxInfluencers` to the maximum number of
+simultaneously active targets so Babylon.js compiles the morph shader once instead of recompiling
+whenever a target crosses zero.
+
+### 5. Disposal
+
+Stop and dispose procedural `AnimationGroup` instances (`group.stop(); group.dispose()`) when
+unloading a character or switching scenes. Disposing an `AssetContainer` disposes its animation
+groups, skeletons, and morph target managers together.
+
+### Don't
+
+- Don't call `scene.beginAnimation` or `scene.beginDirectAnimation` without importing
+  `@babylonjs/core/Animations/animatable`.
+- Don't call `group.goToFrame(f)` on a stopped `AnimationGroup`—start or pause it first, or the
+  seek is ignored.
+- Don't animate a glTF `Bone` directly without checking `bone.getTransformNode()`; glTF links bones
+  to scene transform nodes whose transforms overwrite manual bone edits.
+- Don't leak `onBeforeRenderObservable` callbacks used for cross-fades; always remove the observer
+  once the blend completes or on component unmount.
+- Don't leave unused glTF animation groups running in the background; stop every group you don't
+  actively blend.
 
 ---
 
@@ -7320,6 +7626,168 @@ export async function exportGlb(scene: Scene): Promise<Blob> {
   offline or under a strict CSP; self-host decoders and environment files.
 - Don't use `HDRCubeTexture` without `prefilterOnLoad` as a PBR environment.
 - Don't leave `STLExport.CreateSTL`'s `download` argument at its default when you want the data.
+
+---
+
+<!-- skills/babylonjs-audio/SKILL.md -->
+
+# Skill: babylonjs-audio
+
+> Add sound to Babylon.js (@babylonjs/core) apps using AudioEngineV2 - creating and unlocking the Web Audio engine on a user gesture, static and streaming sounds, shared buffers, mixer buses and volume ramps, 3D spatial sound attached to meshes with the listener on the camera, frequency analyzers, microphone input, and disposal. Use when adding sound effects, music, positional 3D audio, volume buses, audio visualizers, or unmute controls to a Babylon.js scene, or when legacy Sound / Engine.audioEngine code fails browser autoplay policies.
+
+## Audio V2 in Babylon.js
+
+Use Babylon.js only when Babylon Lite can't do the job (`choose-babylon-engine`). For WebGPU-only
+apps without Babylon.js-only requirements, use `lite-audio` instead.
+
+Always use **Audio V2** (`@babylonjs/core/AudioV2/...`) in new Babylon.js 9 code. Legacy
+`Sound`, `SoundTrack`, and `Engine.audioEngine` are deprecated and tie audio to the render engine's
+lifecycle.
+
+### 1. Create and unlock the audio engine
+
+Browsers block audio output until a user gesture. Create the engine asynchronously with
+`CreateAudioEngineAsync`, wire your UI unlock handler to `audioEngine.unlockAsync()`, and load
+sounds without blocking scene startup:
+
+```ts
+import { CreateAudioEngineAsync } from "@babylonjs/core/AudioV2/webAudio/webAudioEngine";
+import type { AudioEngineV2 } from "@babylonjs/core/AudioV2/abstractAudio/audioEngineV2";
+import type { Camera } from "@babylonjs/core/Cameras/camera";
+
+export async function initAudio(camera: Camera): Promise<AudioEngineV2> {
+    const audioEngine = await CreateAudioEngineAsync({
+        volume: 1,
+        listenerEnabled: true,
+        listenerAutoUpdate: true,
+    });
+
+    // Attach the 3D audio listener to the active camera
+    audioEngine.listener.attach(camera);
+
+    // Wait for the first user gesture before starting audio
+    await audioEngine.unlockAsync();
+    return audioEngine;
+}
+```
+
+Pass `{ resumeOnInteraction: true }` (enabled by default) or trigger `audioEngine.unlockAsync()`
+inside a click/pointerdown handler if you want explicit "Unmute / Start Audio" UI control.
+
+### 2. Static sounds, streaming music, and shared buffers
+
+- Use `audioEngine.createSoundAsync(name, url, options)` for short, low-latency sound effects
+  decoded fully into memory (UI clicks, impacts, footsteps). Pass an array of URLs
+  (`["sfx.ogg", "sfx.mp3"]`) so Babylon picks the first codec the browser supports.
+- Use `audioEngine.createStreamingSoundAsync(name, url, options)` for long music tracks or ambient
+  loops so playback starts without decoding the entire file into RAM.
+- Use `audioEngine.createSoundBufferAsync(url)` once and pass the `StaticSoundBuffer` to multiple
+  `createSoundAsync` calls when many enemies or objects share the same clip.
+
+### 3. Mixer buses, volume ramps, and 3D spatial audio
+
+Group sounds into `AudioBus` channels (music, SFX, voice) so a settings slider or mute button
+controls an entire category cleanly, with smooth click-free volume ramps (`setVolume`):
+
+```ts
+import { AudioParameterRampShape } from "@babylonjs/core/AudioV2/audioParameter";
+import type { AudioEngineV2 } from "@babylonjs/core/AudioV2/abstractAudio/audioEngineV2";
+import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
+
+export async function setupMixerAndSpatialSound(
+    audioEngine: AudioEngineV2,
+    emitterMesh: AbstractMesh
+): Promise<() => void> {
+    const musicBus = await audioEngine.createBusAsync("music", { volume: 0.6 });
+    const sfxBus = await audioEngine.createBusAsync("sfx", { volume: 0.9 });
+
+    const music = await audioEngine.createStreamingSoundAsync("bgm", "/audio/theme.mp3", {
+        loop: true,
+        outBus: musicBus,
+    });
+    music.play();
+
+    // Smoothly fade music down over 1.2 seconds without pops
+    musicBus.setVolume(0.25, {
+        duration: 1.2,
+        shape: AudioParameterRampShape.Logarithmic,
+    });
+
+    const engineHum = await audioEngine.createSoundAsync("hum", "/audio/hum.ogg", {
+        loop: true,
+        outBus: sfxBus,
+        spatialEnabled: true,
+        spatialAutoUpdate: true,
+        spatialDistanceModel: "inverse",
+        spatialMinDistance: 2,
+        spatialRolloffFactor: 1.5,
+        spatialPanningModel: "HRTF",
+    });
+    engineHum.spatial.attach(emitterMesh);
+    engineHum.play();
+
+    return () => {
+        engineHum.dispose();
+        music.dispose();
+        sfxBus.dispose();
+        musicBus.dispose();
+    };
+}
+```
+
+### 4. Frequency analyzers and microphone input
+
+Enable an analyzer on any sound or bus (`analyzerEnabled: true`, `analyzerFFTSize: 256`) to drive
+audio-reactive meshes or shaders, and read `getByteFrequencyData()` (0–255) or
+`getFloatFrequencyData()` inside `scene.onBeforeRenderObservable`:
+
+```ts
+import type { AudioEngineV2 } from "@babylonjs/core/AudioV2/abstractAudio/audioEngineV2";
+import type { StaticSound } from "@babylonjs/core/AudioV2/abstractAudio/staticSound";
+
+export async function createAnalyzedTrack(
+    audioEngine: AudioEngineV2,
+    url: string
+): Promise<{ sound: StaticSound; sampleBass: () => number }> {
+    const sound = await audioEngine.createSoundAsync("track", url, {
+        loop: true,
+        analyzerEnabled: true,
+        analyzerFFTSize: 256,
+        analyzerSmoothing: 0.8,
+    });
+    sound.play();
+
+    return {
+        sound,
+        sampleBass() {
+            const bins = sound.analyzer.getByteFrequencyData();
+            if (bins.length < 4) return 0;
+            return (bins[0] + bins[1] + bins[2] + bins[3]) / (4 * 255);
+        },
+    };
+}
+```
+
+For live microphone capture, call `await audioEngine.createMicrophoneSoundSourceAsync("mic")`—note
+that microphone sources set `outBusAutoDefault: false` by default to prevent speaker feedback loops,
+so analyze them directly or connect them intentionally.
+
+### 5. Disposal
+
+Audio V2 is decoupled from `Scene`, so `scene.dispose()` does **not** dispose `AudioEngineV2`. Call
+`audioEngine.dispose()` explicitly during app teardown (for example, in your React/Vue cleanup) to
+close the `AudioContext` and release all sounds, buses, and attached node observers.
+
+### Don't
+
+- Don't use legacy `Sound`, `SoundTrack`, or `Engine.audioEngine` in new Babylon.js 9 code; use
+  `CreateAudioEngineAsync` from `@babylonjs/core/AudioV2/webAudio/webAudioEngine`.
+- Don't decode long background music with `createSoundAsync`—use `createStreamingSoundAsync`.
+- Don't forget `audioEngine.listener.attach(camera)` when using spatial sounds, or 3D sounds will
+  always measure distance from the world origin `(0, 0, 0)`.
+- Don't assume `scene.dispose()` cleans up `AudioEngineV2`; always call `audioEngine.dispose()`.
+- Don't call `setVolume` with a new ramp while another ramp is still running on the same node—wait
+  or cancel first, as overlapping ramps throw.
 
 ---
 
@@ -7820,6 +8288,9 @@ Call `scene.dispose()` alone to drop one scene and keep the engine.
   environments, splats and export.
 - `babylonjs-materials-lighting`: PBR, textures, image-based lighting, lights and shadows.
 - `babylonjs-shaders-and-compute`: WGSL/GLSL shader materials, material plugins, Node Material, compute.
+- `babylonjs-animation`, `babylonjs-physics`, `babylonjs-audio`, `babylonjs-particles` and
+  `babylonjs-navigation`: clips/blending, Havok Physics V2, Audio V2, CPU/GPU/Node particles, and
+  Recast navmeshes/crowds.
 - `babylonjs-performance`: instancing, freezing, LOD, snapshot rendering and measuring.
 - `babylonjs-gui`, `babylonjs-xr` and `babylonjs-features-not-in-lite` for UI, WebXR and features Lite lacks.
 
@@ -8394,6 +8865,362 @@ export function addEditorGrid(scene: Scene): void {
 
 ---
 
+<!-- skills/babylonjs-navigation/SKILL.md -->
+
+# Skill: babylonjs-navigation
+
+> Build AI pathfinding and crowd navigation in Babylon.js (@babylonjs/core) using RecastJSPlugin - generating navmeshes from scene meshes, baking and reloading binary navmesh data, querying shortest paths and snapped points, moving crowd agents with local obstacle avoidance, adding dynamic box/cylinder obstacles, debug mesh visualization, and disposal. Use when adding NPC pathfinding, click-to-move navigation, crowd steering, dynamic obstacles, or baked navmeshes to a Babylon.js scene.
+
+## Navigation and crowds in Babylon.js
+
+Use Babylon.js only when Babylon Lite can't do the job (`choose-babylon-engine`). For WebGPU-only
+apps without Babylon.js-only requirements, use `lite-navigation` instead.
+
+`@babylonjs/core` provides `RecastJSPlugin` backed by the `recast-detour` WASM package (install
+`recast-detour` as a dependency alongside `@babylonjs/core`). Pass the initialized Recast module
+into `new RecastJSPlugin(recast)` so it works cleanly with ES module bundlers without globals.
+
+### 1. Initialize `RecastJSPlugin` and build a navmesh
+
+Pass only static walkable floor and obstacle meshes to `createNavMesh`. Match `cs` (cell size),
+`ch` (cell height), `walkableRadius`, and `walkableHeight` to your world scale (in meters):
+
+```ts no-check
+import Recast from "recast-detour";
+import { RecastJSPlugin } from "@babylonjs/core/Navigation/Plugins/recastJSPlugin";
+
+const recast = await Recast();
+const navigationPlugin = new RecastJSPlugin(recast);
+```
+
+```ts
+import { RecastJSPlugin } from "@babylonjs/core/Navigation/Plugins/recastJSPlugin";
+import type { INavMeshParameters } from "@babylonjs/core/Navigation/INavigationEngine";
+import type { Mesh } from "@babylonjs/core/Meshes/mesh";
+import type { Scene } from "@babylonjs/core/scene";
+
+export function buildLevelNavMesh(
+    recastModule: unknown,
+    walkableMeshes: Mesh[],
+    scene: Scene,
+    showDebug = false
+): { plugin: RecastJSPlugin; debugMesh: Mesh | null } {
+    const plugin = new RecastJSPlugin(recastModule);
+
+    const params: INavMeshParameters = {
+        cs: 0.2,
+        ch: 0.2,
+        walkableSlopeAngle: 35,
+        walkableHeight: 10, // in voxels (10 * ch = 2.0 m)
+        walkableClimb: 2, // in voxels (2 * ch = 0.4 m)
+        walkableRadius: 2, // in voxels (2 * cs = 0.4 m)
+        maxEdgeLen: 12,
+        maxSimplificationError: 1.3,
+        minRegionArea: 8,
+        mergeRegionArea: 20,
+        maxVertsPerPoly: 6,
+        detailSampleDist: 6,
+        detailSampleMaxError: 1,
+        // Enable tiled navmesh (tileSize > 0) when using dynamic obstacles
+        tileSize: 16,
+    };
+
+    plugin.createNavMesh(walkableMeshes, params);
+
+    const debugMesh = showDebug ? plugin.createDebugNavMesh(scene) : null;
+    if (debugMesh) {
+        debugMesh.position.y = 0.05;
+        debugMesh.isPickable = false;
+    }
+
+    return { plugin, debugMesh };
+}
+```
+
+Set `tileSize > 0` (such as `16` or `32`) in `INavMeshParameters` whenever you plan to add or
+remove dynamic obstacles at runtime. Without tiled navmesh generation, `addBoxObstacle` and
+`addCylinderObstacle` are no-ops.
+
+#### Bake and reload binary navmesh data
+
+Building a large navmesh on the main thread can stall startup. Either move generation to a worker
+with `plugin.setWorkerURL(url)` and pass a completion callback to `createNavMesh`, or bake once
+with `plugin.getNavmeshData()` (returns `Uint8Array`) and load the binary asset at runtime with
+`plugin.buildFromNavmeshData(bytes)`.
+
+### 2. Point queries and pathfinding
+
+Snap clicked or spawned positions onto the navmesh before computing paths:
+
+```ts
+import type { RecastJSPlugin } from "@babylonjs/core/Navigation/Plugins/recastJSPlugin";
+import type { Vector3 } from "@babylonjs/core/Maths/math.vector";
+
+export function findWalkablePath(
+    plugin: RecastJSPlugin,
+    rawStart: Vector3,
+    rawGoal: Vector3
+): Vector3[] {
+    const start = plugin.getClosestPoint(rawStart);
+    const goal = plugin.getClosestPoint(rawGoal);
+    // computePath returns corner waypoints; use computePathSmooth for dense curve samples
+    return plugin.computePath(start, goal);
+}
+```
+
+Other useful queries:
+
+- `plugin.getRandomPointAround(center, maxRadius)` — sample a valid patrol or spawn point.
+- `plugin.moveAlong(position, destination)` — slide a character along navmesh edges without
+  crossing boundaries.
+
+### 3. Crowds and dynamic obstacles
+
+Use `plugin.createCrowd(maxAgents, maxAgentRadius, scene)` to steer multiple agents with automatic
+local collision avoidance. Bind each agent to a `TransformNode` and issue `agentGoto`:
+
+```ts
+import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
+import { Vector3 } from "@babylonjs/core/Maths/math.vector";
+import type { IAgentParameters } from "@babylonjs/core/Navigation/INavigationEngine";
+import type { RecastJSCrowd, RecastJSPlugin } from "@babylonjs/core/Navigation/Plugins/recastJSPlugin";
+import type { Scene } from "@babylonjs/core/scene";
+
+export function spawnCrowdAndObstacle(
+    plugin: RecastJSPlugin,
+    scene: Scene,
+    destination: Vector3
+): { crowd: RecastJSCrowd; agentIndex: number; removeCrate: () => void } {
+    const crowd = plugin.createCrowd(32, 0.5, scene) as RecastJSCrowd;
+
+    const agentNode = new TransformNode("npc-0", scene);
+    const agentParams: IAgentParameters = {
+        radius: 0.4,
+        height: 1.8,
+        maxAcceleration: 6.0,
+        maxSpeed: 3.5,
+        collisionQueryRange: 2.0,
+        pathOptimizationRange: 10.0,
+        separationWeight: 1.5,
+    };
+
+    const startPos = plugin.getClosestPoint(new Vector3(0, 0, 0));
+    const agentIndex = crowd.addAgent(startPos, agentParams, agentNode);
+
+    crowd.onReachTargetObservable.add((event) => {
+        if (event.agentIndex === agentIndex) {
+            console.log("Agent reached", event.destination);
+        }
+    });
+
+    crowd.agentGoto(agentIndex, plugin.getClosestPoint(destination));
+
+    // Dynamic obstacle (returns null unless tileSize > 0 in createNavMesh)
+    const obstacle = plugin.addBoxObstacle(
+        new Vector3(3, 0.5, 0),
+        new Vector3(2, 1, 2),
+        Math.PI / 6
+    );
+
+    return {
+        crowd,
+        agentIndex,
+        removeCrate() {
+            if (obstacle) {
+                plugin.removeObstacle(obstacle);
+            }
+        },
+    };
+}
+```
+
+Rotate each agent's visual mesh toward `crowd.getAgentVelocity(agentIndex)` inside
+`scene.onBeforeRenderObservable` when velocity length exceeds a small threshold (`0.1`).
+
+### 4. Disposal
+
+Always dispose crowds before disposing the plugin (`crowd.dispose()`, then `plugin.dispose()`) and
+dispose any debug navmesh (`debugMesh?.dispose()`). Failing to dispose `RecastJSPlugin` leaks the
+underlying WASM navmesh allocation.
+
+### Don't
+
+- Don't pass dynamic moving props, particles, or skyboxes into `createNavMesh`—include only static
+  walkable floors and static barriers.
+- Don't call `addBoxObstacle` or `addCylinderObstacle` without setting `tileSize > 0` in
+  `INavMeshParameters`.
+- Don't forget that `walkableHeight`, `walkableClimb`, and `walkableRadius` are specified in **voxel
+  units** (`ch` / `cs`), not raw meters.
+- Don't leave `RecastJSPlugin` or `ICrowd` undisposed on scene teardown—WASM memory is not garbage
+  collected automatically.
+- Don't construct `new RecastJSPlugin()` without passing the initialized `recast-detour` module in
+  ES module apps; relying on a global `window.Recast` breaks with bundlers.
+
+---
+
+<!-- skills/babylonjs-particles/SKILL.md -->
+
+# Skill: babylonjs-particles
+
+> Build particle effects in Babylon.js (@babylonjs/core) with CPU ParticleSystem, WebGPU/WebGL2 GPUParticleSystem, emitter shapes, color and size gradients, blend modes, and NodeParticleSystemSet (Node Particle Editor JSON or snippets). Use when adding fire, smoke, sparks, trails, explosions, or large GPU particle clouds to a Babylon.js scene, when GPU particles fail to render with deep imports, or when loading a Node Particle Editor graph in Babylon.js.
+
+## Particles in Babylon.js
+
+Use Babylon.js only when Babylon Lite can't do the job (`choose-babylon-engine`). For WebGPU-only
+apps without Babylon.js-only requirements, use `lite-particles` instead.
+
+Choose the system that matches the effect:
+
+| Need | Use |
+|---|---|
+| Up to ~5,000 particles, custom `updateFunction`, sub-emitters, or broad compatibility | `ParticleSystem` |
+| Tens or hundreds of thousands of particles updated entirely on the GPU | `GPUParticleSystem` (check `GPUParticleSystem.IsSupported`) |
+| Artist-authored multi-system graphs from the Node Particle Editor (NPE) | `NodeParticleSystemSet` |
+
+### 1. CPU `ParticleSystem` with gradients and emitter shapes
+
+Always import `@babylonjs/core/Particles/particleSystem` (and a texture). Configure lifetime,
+gradients, gravity, and blend mode, then call `start()`. Passing a `Mesh` or `AbstractMesh` as
+`emitter` makes the system follow the mesh automatically.
+
+```ts
+import { ParticleSystem } from "@babylonjs/core/Particles/particleSystem";
+import { Texture } from "@babylonjs/core/Materials/Textures/texture";
+import { Color4 } from "@babylonjs/core/Maths/math.color";
+import { Vector3 } from "@babylonjs/core/Maths/math.vector";
+import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
+import type { Scene } from "@babylonjs/core/scene";
+
+export function createTorchFire(scene: Scene, emitter: AbstractMesh | Vector3): ParticleSystem {
+    const ps = new ParticleSystem("torchFire", 1200, scene);
+    ps.particleTexture = new Texture("/textures/flare.png", scene);
+    ps.emitter = emitter;
+
+    // Cone emitter shapes flame upward
+    ps.createConeEmitter(0.25, Math.PI / 5);
+
+    ps.minLifeTime = 0.4;
+    ps.maxLifeTime = 1.0;
+    ps.emitRate = 250;
+    ps.minEmitPower = 1.2;
+    ps.maxEmitPower = 2.6;
+    ps.gravity = new Vector3(0, 1.5, 0);
+
+    ps.addSizeGradient(0.0, 0.15);
+    ps.addSizeGradient(0.4, 0.45);
+    ps.addSizeGradient(1.0, 0.05);
+
+    ps.addColorGradient(0.0, new Color4(1.0, 0.95, 0.5, 1.0));
+    ps.addColorGradient(0.5, new Color4(1.0, 0.35, 0.05, 0.8));
+    ps.addColorGradient(1.0, new Color4(0.15, 0.05, 0.05, 0.0));
+
+    ps.blendMode = ParticleSystem.BLENDMODE_ADD;
+    ps.start();
+    return ps;
+}
+```
+
+Other built-in emitter helpers on `ParticleSystem` and `GPUParticleSystem`:
+`createPointEmitter`, `createBoxEmitter`, `createSphereEmitter`, `createHemisphericEmitter`,
+`createCylinderEmitter`, and `createDirectedSphereEmitter`.
+
+For one-shot bursts (explosions, impacts), set `ps.emitRate = 0`, `ps.manualEmitCount = 300`, and
+`ps.disposeOnStop = true` with `ps.targetStopDuration = 1.5` so the system cleans itself up after
+the last particle fades.
+
+### 2. `GPUParticleSystem` and required backend side-effect imports
+
+With tree-shakable deep imports, `GPUParticleSystem` needs its backend update shader side effect:
+
+- **WebGPU:** `import "@babylonjs/core/Particles/computeShaderParticleSystem";`
+- **WebGL2:** `import "@babylonjs/core/Particles/webgl2ParticleSystem";`
+
+Import both if your app uses `WebGPUEngine` with `Engine` (WebGL2) fallback, and guard creation
+with `GPUParticleSystem.IsSupported`:
+
+```ts
+import "@babylonjs/core/Particles/computeShaderParticleSystem";
+import "@babylonjs/core/Particles/webgl2ParticleSystem";
+import { GPUParticleSystem } from "@babylonjs/core/Particles/gpuParticleSystem";
+import { ParticleSystem } from "@babylonjs/core/Particles/particleSystem";
+import { Texture } from "@babylonjs/core/Materials/Textures/texture";
+import { Color4 } from "@babylonjs/core/Maths/math.color";
+import { Vector3 } from "@babylonjs/core/Maths/math.vector";
+import type { IParticleSystem } from "@babylonjs/core/Particles/IParticleSystem";
+import type { Scene } from "@babylonjs/core/scene";
+
+export function createSparkCloud(scene: Scene, origin: Vector3): IParticleSystem {
+    const ps: IParticleSystem = GPUParticleSystem.IsSupported
+        ? new GPUParticleSystem("sparks", { capacity: 50_000 }, scene)
+        : new ParticleSystem("sparks", 4_000, scene);
+
+    ps.particleTexture = new Texture("/textures/spark.png", scene);
+    ps.emitter = origin;
+    ps.emitRate = GPUParticleSystem.IsSupported ? 12_000 : 1_000;
+    ps.minLifeTime = 0.5;
+    ps.maxLifeTime = 2.0;
+    ps.minSize = 0.04;
+    ps.maxSize = 0.12;
+    ps.color1 = new Color4(0.3, 0.8, 1.0, 1.0);
+    ps.color2 = new Color4(0.9, 0.4, 1.0, 1.0);
+    ps.colorDead = new Color4(0, 0, 0, 0);
+    ps.blendMode = ParticleSystem.BLENDMODE_ADD;
+    ps.start();
+    return ps;
+}
+```
+
+Set `activeParticleCount` on `GPUParticleSystem` to dynamically scale down particle count on mobile
+devices without reallocating the GPU buffer (`capacity`).
+
+### 3. Node Particle Editor (`NodeParticleSystemSet`)
+
+Load artist-built Node Particle Editor graphs from local JSON (`NodeParticleSystemSet.Parse`) or a
+snippet ID (`ParseFromSnippetAsync`), then `buildAsync(scene)` and `start()`:
+
+```ts
+import "@babylonjs/core/Particles/particleSystemComponent";
+import { NodeParticleSystemSet } from "@babylonjs/core/Particles/Node/nodeParticleSystemSet";
+import type { ParticleSystemSet } from "@babylonjs/core/Particles/particleSystemSet";
+import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
+import type { Scene } from "@babylonjs/core/scene";
+
+export async function startNodeParticles(
+    scene: Scene,
+    graphJson: unknown,
+    emitter?: AbstractMesh
+): Promise<{ nodeSet: NodeParticleSystemSet; built: ParticleSystemSet }> {
+    const nodeSet = NodeParticleSystemSet.Parse(graphJson);
+    const built = await nodeSet.buildAsync(scene);
+    built.start(emitter);
+    return { nodeSet, built };
+}
+```
+
+Prefer bundling the exported JSON locally and using `NodeParticleSystemSet.Parse(json)` in
+production rather than fetching from the public snippet server on startup.
+
+### 4. Stopping, draining, and disposal
+
+- `ps.stop()` halts new emissions while letting existing particles finish their lifetime naturally.
+- `ps.stop(); ps.reset();` clears all live particles immediately.
+- `ps.dispose()` releases buffers and removes the system from the scene (pass `false` to keep a
+  shared `particleTexture` alive for other systems). For `NodeParticleSystemSet`, dispose both
+  `built.dispose()` and `nodeSet.dispose()`.
+
+### Don't
+
+- Don't construct `GPUParticleSystem` with deep imports without also importing
+  `computeShaderParticleSystem` (WebGPU) and/or `webgl2ParticleSystem` (WebGL2)—otherwise GPU
+  update shaders fail to register.
+- Don't skip checking `GPUParticleSystem.IsSupported` when targeting older WebGL environments.
+- Don't call `ps.dispose(true)` (the default) when multiple particle systems share the same
+  `particleTexture` instance—pass `ps.dispose(false)` and dispose the shared texture once.
+- Don't leave looping particle systems emitting off-screen when hidden; call `ps.stop()` when paused
+  or culled.
+
+---
+
 <!-- skills/babylonjs-performance/SKILL.md -->
 
 # Skill: babylonjs-performance
@@ -8734,6 +9561,246 @@ export function moveInSnapshot(snapshot: SnapshotRenderingHelper, mesh: Abstract
   `SnapshotRenderingHelper.enableSnapshotRendering()`, which waits.
 - Don't judge performance from `getFps()` alone; it is capped by the display.
 - Don't import from `@babylonjs/core` (root) to "save time"; it defeats tree shaking.
+
+---
+
+<!-- skills/babylonjs-physics/SKILL.md -->
+
+# Skill: babylonjs-physics
+
+> Add Havok Physics V2 to Babylon.js (@babylonjs/core) scenes with HavokPlugin, PhysicsAggregate, PhysicsBody, shapes, motion types, impulses, collision and trigger observables, raycasts, constraints, PhysicsCharacterController, and cleanup. Use when adding gravity, rigid bodies, collisions, trigger volumes, joints, raycasts, or physical characters to a Babylon.js scene, when scene.enablePhysics is missing with deep imports, or when animated or teleported bodies stop moving in Physics V2.
+
+## Physics V2 with Havok in Babylon.js
+
+Use Babylon.js only when Babylon Lite can't do the job (`choose-babylon-engine`). For WebGPU-only
+apps without Babylon.js-only requirements, use `lite-physics` instead.
+
+Always use **Physics V2** (`@babylonjs/core/Physics/v2/...`) with `@babylonjs/havok`. Do not use
+legacy Physics V1 (`PhysicsImpostor`, CannonJS, AmmoJS, or OimoJS) in new code.
+
+### 1. Required side-effect imports and Havok setup
+
+With tree-shakable deep imports, `scene.enablePhysics` and `mesh.physicsBody` are added by two
+side-effect modules. Import both before calling `enablePhysics`:
+
+- `@babylonjs/core/Physics/joinedPhysicsEngineComponent` — attaches `scene.enablePhysics`,
+  `scene.getPhysicsEngine`, `scene.disablePhysicsEngine`, and `scene.onBeforePhysicsObservable`.
+- `@babylonjs/core/Physics/v2/physicsEngineComponent` — attaches `node.physicsBody`,
+  `node.applyImpulse`, `node.applyAngularImpulse`, and `node.applyTorque`.
+
+```ts
+import "@babylonjs/core/Physics/joinedPhysicsEngineComponent";
+import "@babylonjs/core/Physics/v2/physicsEngineComponent";
+import HavokPhysics from "@babylonjs/havok";
+import { HavokPlugin } from "@babylonjs/core/Physics/v2/Plugins/havokPlugin";
+import { PhysicsAggregate } from "@babylonjs/core/Physics/v2/physicsAggregate";
+import { PhysicsShapeType } from "@babylonjs/core/Physics/v2/IPhysicsEnginePlugin";
+import { Vector3 } from "@babylonjs/core/Maths/math.vector";
+import { CreateBox } from "@babylonjs/core/Meshes/Builders/boxBuilder";
+import { CreateGround } from "@babylonjs/core/Meshes/Builders/groundBuilder";
+import type { Scene } from "@babylonjs/core/scene";
+
+export async function setupPhysicsScene(scene: Scene): Promise<HavokPlugin> {
+    const havokInstance = await HavokPhysics();
+    const plugin = new HavokPlugin(true, havokInstance);
+    scene.enablePhysics(new Vector3(0, -9.81, 0), plugin);
+
+    const ground = CreateGround("ground", { width: 20, height: 20 }, scene);
+    // mass: 0 creates a STATIC body
+    new PhysicsAggregate(ground, PhysicsShapeType.BOX, { mass: 0, friction: 0.6 }, scene);
+
+    const crate = CreateBox("crate", { size: 1 }, scene);
+    crate.position.set(0, 4, 0);
+    // mass > 0 creates a DYNAMIC body
+    const crateAgg = new PhysicsAggregate(
+        crate,
+        PhysicsShapeType.BOX,
+        { mass: 2, restitution: 0.2, friction: 0.5 },
+        scene
+    );
+    crateAgg.body.applyImpulse(new Vector3(0, 3, 0), crate.getAbsolutePosition());
+
+    return plugin;
+}
+```
+
+Pass `true` as the first argument to `new HavokPlugin(true, havokInstance)` to use real frame delta
+time (`_useDeltaForWorldStep`), or `false` with `plugin.setTimeStep(1 / 60)` for fixed stepping.
+
+### 2. Shapes, motion types, and moving bodies manually
+
+`PhysicsAggregate` wraps a `PhysicsBody` and a `PhysicsShape` in one call. Choose the simplest
+shape that fits: `SPHERE`, `BOX`, `CAPSULE`, `CYLINDER`, `CONVEX_HULL`, `MESH` (static scenery
+only), `HEIGHTFIELD`, or `CONTAINER` (compound shapes).
+
+For fine control—like triggers, animated kinematic platforms, or compound colliders—create a
+`PhysicsBody` and shape directly:
+
+```ts
+import "@babylonjs/core/Physics/v2/physicsEngineComponent";
+import { PhysicsBody } from "@babylonjs/core/Physics/v2/physicsBody";
+import { PhysicsShapeBox } from "@babylonjs/core/Physics/v2/physicsShape";
+import { PhysicsMotionType } from "@babylonjs/core/Physics/v2/IPhysicsEnginePlugin";
+import { Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
+import type { Mesh } from "@babylonjs/core/Meshes/mesh";
+import type { Scene } from "@babylonjs/core/scene";
+
+export function makeKinematicPlatform(mesh: Mesh, scene: Scene): PhysicsBody {
+    const body = new PhysicsBody(mesh, PhysicsMotionType.ANIMATED, false, scene);
+    body.shape = new PhysicsShapeBox(
+        Vector3.Zero(),
+        Quaternion.Identity(),
+        new Vector3(4, 0.4, 4),
+        scene
+    );
+    // Required if you move mesh.position directly; otherwise use body.setTargetTransform()
+    body.disablePreStep = false;
+    return body;
+}
+```
+
+**Common Physics V2 trap (`disablePreStep`):** `PhysicsBody.disablePreStep` defaults to `true` for
+performance. Moving `mesh.position` or `mesh.rotationQuaternion` directly will NOT move the
+physics body unless you either:
+
+- set `body.disablePreStep = false` (or `body.setPrestepType(PhysicsPrestepType.TELEPORT)` for
+  instant warps), or
+- drive `ANIMATED` bodies with `body.setTargetTransform(position, rotationQuaternion)` so Havok
+  computes velocity automatically and pushes resting dynamic bodies cleanly.
+
+### 3. Collisions, triggers, and raycasts
+
+Collision callbacks are opt-in per body. Enable them before subscribing, or the observable never
+fires. For non-blocking trigger volumes (checkpoints, pickups, damage zones), mark the shape as a
+trigger and subscribe on the `HavokPlugin`:
+
+```ts
+import { PhysicsShapeBox } from "@babylonjs/core/Physics/v2/physicsShape";
+import { PhysicsBody } from "@babylonjs/core/Physics/v2/physicsBody";
+import { PhysicsMotionType } from "@babylonjs/core/Physics/v2/IPhysicsEnginePlugin";
+import { PhysicsRaycastResult } from "@babylonjs/core/Physics/physicsRaycastResult";
+import { Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
+import type { HavokPlugin } from "@babylonjs/core/Physics/v2/Plugins/havokPlugin";
+import type { Mesh } from "@babylonjs/core/Meshes/mesh";
+import type { Scene } from "@babylonjs/core/scene";
+
+export function wireCollisionsAndRaycast(
+    scene: Scene,
+    plugin: HavokPlugin,
+    playerBody: PhysicsBody,
+    zoneMesh: Mesh
+): void {
+    // 1. Per-body solid collisions
+    playerBody.setCollisionCallbackEnabled(true);
+    playerBody.getCollisionObservable().add((event) => {
+        if (event.type === "COLLISION_STARTED") {
+            console.log("Impact impulse:", event.impulse);
+        }
+    });
+
+    // 2. Non-solid trigger volume
+    const triggerBody = new PhysicsBody(zoneMesh, PhysicsMotionType.STATIC, false, scene);
+    const triggerShape = new PhysicsShapeBox(
+        Vector3.Zero(),
+        Quaternion.Identity(),
+        new Vector3(3, 3, 3),
+        scene
+    );
+    triggerShape.isTrigger = true;
+    triggerBody.shape = triggerShape;
+
+    plugin.onTriggerCollisionObservable.add((event) => {
+        if (event.type === "TRIGGER_ENTERED" && event.collidedAgainst === triggerBody) {
+            console.log("Entered trigger zone");
+        }
+    });
+
+    // 3. Physics raycast (reusable result avoids per-frame allocations)
+    const result = new PhysicsRaycastResult();
+    plugin.raycast(new Vector3(0, 5, 0), new Vector3(0, -5, 0), result);
+    if (result.hasHit) {
+        console.log("Hit at:", result.hitPointWorld, "distance:", result.hitDistance);
+    }
+}
+```
+
+Use `shape.filterMembershipMask` and `shape.filterCollideMask` (32-bit bitmasks) to filter
+collision layers and pass `{ collideWith: layerMask }` in the optional `IRaycastQuery` argument to
+`plugin.raycast`.
+
+### 4. Constraints (joints) and character controller
+
+Attach joints with `bodyA.addConstraint(bodyB, constraint)`. Use `HingeConstraint`,
+`SliderConstraint`, `LockConstraint`, `BallAndSocketConstraint`, `DistanceConstraint`, or
+`Physics6DoFConstraint` from `@babylonjs/core/Physics/v2/physicsConstraint`.
+
+For player avatars that walk up slopes, step over curbs, and push against walls without tipping
+over, use `PhysicsCharacterController` instead of a dynamic rigid body:
+
+```ts
+import {
+    CharacterSupportedState,
+    PhysicsCharacterController,
+} from "@babylonjs/core/Physics/v2/characterController";
+import { Vector3 } from "@babylonjs/core/Maths/math.vector";
+import type { Scene } from "@babylonjs/core/scene";
+
+export function createPlayerController(scene: Scene): PhysicsCharacterController {
+    const controller = new PhysicsCharacterController(
+        new Vector3(0, 2, 0),
+        { capsuleHeight: 1.8, capsuleRadius: 0.4 },
+        scene
+    );
+    const gravity = new Vector3(0, -18, 0);
+    const up = Vector3.Up();
+
+    scene.onBeforeRenderObservable.add(() => {
+        const dt = Math.min(scene.getEngine().getDeltaTime() / 1000, 0.05);
+        const support = controller.checkSupport(dt, Vector3.Down());
+        const desiredVelocity = new Vector3(0, 0, 4);
+
+        const nextVelocity = controller.calculateMovement(
+            dt,
+            Vector3.Forward(),
+            support.averageSurfaceNormal,
+            controller.getVelocity(),
+            support.averageSurfaceVelocity,
+            desiredVelocity,
+            up
+        );
+        if (support.supportedState !== CharacterSupportedState.SUPPORTED) {
+            nextVelocity.y = controller.getVelocity().y;
+        }
+        controller.setVelocity(nextVelocity);
+        controller.integrate(dt, support, gravity);
+    });
+
+    return controller;
+}
+```
+
+### 5. Disposal and Vite / bundler notes
+
+- Disposing a mesh automatically disposes its attached `physicsBody` when
+  `v2/physicsEngineComponent` is imported. Disposing a `PhysicsAggregate` disposes both its body
+  and shape without disposing the mesh.
+- Call `scene.disablePhysicsEngine()` or `scene.dispose()` on teardown.
+- **Vite dev server:** `@babylonjs/havok` loads a `.wasm` file via `new URL(..., import.meta.url)`.
+  Exclude `@babylonjs/havok` from Vite's pre-bundler (`optimizeDeps: { exclude: ["@babylonjs/havok"] }`)
+  so the WASM URL resolves cleanly in development.
+
+### Don't
+
+- Don't use `PhysicsImpostor` or Physics V1 plugins (`CannonJSPlugin`, `AmmoJSPlugin`, `OimoJSPlugin`)
+  in new projects—use Physics V2 with `HavokPlugin`.
+- Don't import `@babylonjs/core/Physics/physicsEngineComponent` when tree-shaking; it pulls in both
+  V1 and V2. Import `joinedPhysicsEngineComponent` and `v2/physicsEngineComponent` instead.
+- Don't forget `body.setCollisionCallbackEnabled(true)` before listening to
+  `getCollisionObservable()`.
+- Don't move a physics mesh's `.position` expecting the collider to follow while
+  `body.disablePreStep` is still `true`.
+- Don't use `PhysicsShapeType.MESH` on dynamic moving bodies—use `CONVEX_HULL` or compound
+  primitives instead.
 
 ---
 

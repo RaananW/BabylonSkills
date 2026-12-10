@@ -157,8 +157,9 @@ textures. The binding declaration must use the same format, access, and view dim
 
 Use `createComputeIndirectDispatch` with a storage buffer created using `indirect: true` when the
 GPU produces the next dispatch's workgroup counts. The byte offset must address WebGPU's three
-`u32` dispatch arguments. `setRenderDrawIndirect` provides the equivalent compute-to-render path
-for raw render-shader draws.
+`u32` dispatch arguments. `setRenderDrawIndirect` (with `createRenderShader` and
+`createRenderDrawTask`, covered in `lite-wgsl-shaders`) provides the equivalent compute-to-render
+path for raw render-shader draws.
 
 ## Don't
 

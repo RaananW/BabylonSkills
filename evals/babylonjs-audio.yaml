@@ -1,0 +1,28 @@
+skill: babylonjs-audio
+cases:
+  - id: unlock-and-spatial-sfx
+    prompt: >
+      Add 3D positional audio to a Babylon.js scene (WebGL fallback required): unlock audio cleanly
+      with the modern Web Audio API, tie the listener to the active camera, and attach a looping
+      engine hum to a moving spaceship mesh with HRTF panning.
+    expect:
+      engine: babylonjs
+      uses: [CreateAudioEngineAsync]
+      avoids: [SoundTrack]
+  - id: mixer-buses-and-fade
+    prompt: >
+      In Babylon.js, stream a long background music file on a separate music mixer channel from
+      short sound effects, and smoothly fade the music volume down over 1 second without clicks.
+    expect:
+      engine: babylonjs
+      uses: [AudioParameterRampShape]
+      usesAny: [[AudioEngineV2, CreateAudioEngineAsync, CreateAudioBusAsync]]
+      avoids: [SoundTrack]
+  - id: audio-reactive-analyzer
+    prompt: >
+      Enable an FFT frequency analyzer on a Babylon.js sound so my render loop can read bass energy
+      to pulse a mesh's emissive glow, and clean up the audio context on unmount.
+    expect:
+      engine: babylonjs
+      usesAny: [[AudioEngineV2, CreateAudioEngineAsync, StaticSound]]
+      avoids: [SoundTrack]

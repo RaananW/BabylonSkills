@@ -17,6 +17,8 @@
     "html-in-canvas/**/*.ts",
     "underglass/**/*.ts",
     "underglass/**/*.tsx",
+    "physics-forge/**/*.ts",
+    "indirect-swarm/**/*.ts",
     "vite.config.ts"
   ]
 }

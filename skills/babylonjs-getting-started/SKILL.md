@@ -235,6 +235,9 @@ Call `scene.dispose()` alone to drop one scene and keep the engine.
   environments, splats and export.
 - `babylonjs-materials-lighting`: PBR, textures, image-based lighting, lights and shadows.
 - `babylonjs-shaders-and-compute`: WGSL/GLSL shader materials, material plugins, Node Material, compute.
+- `babylonjs-animation`, `babylonjs-physics`, `babylonjs-audio`, `babylonjs-particles` and
+  `babylonjs-navigation`: clips/blending, Havok Physics V2, Audio V2, CPU/GPU/Node particles, and
+  Recast navmeshes/crowds.
 - `babylonjs-performance`: instancing, freezing, LOD, snapshot rendering and measuring.
 - `babylonjs-gui`, `babylonjs-xr` and `babylonjs-features-not-in-lite` for UI, WebXR and features Lite lacks.
 

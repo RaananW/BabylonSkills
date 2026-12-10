@@ -1,0 +1,23 @@
+skill: babylonjs-particles
+cases:
+  - id: cpu-fire-emitter-gradients
+    prompt: >
+      Create a torch flame effect attached to a mesh in Babylon.js (WebGL fallback required) using
+      a cone emitter, color and size gradients over lifetime, and additive blending.
+    expect:
+      engine: babylonjs
+      uses: [ParticleSystem, Texture, Color4]
+  - id: gpu-particles-with-fallback
+    prompt: >
+      Spawn 50,000 GPU-updated spark particles in Babylon.js supporting both WebGPU and WebGL2,
+      falling back to a smaller CPU system if GPU particles aren't supported. Use deep imports.
+    expect:
+      engine: babylonjs
+      uses: [GPUParticleSystem, ParticleSystem]
+  - id: node-particle-json-load
+    prompt: >
+      Load a local Node Particle Editor JSON graph in Babylon.js, build it for the scene, start it
+      on an emitter mesh, and return handles so the caller can dispose it cleanly.
+    expect:
+      engine: babylonjs
+      uses: [NodeParticleSystemSet]

@@ -81,6 +81,11 @@ Bloom chains highlight extraction, horizontal and vertical blur, and merge. Its 
 `threshold: 0.2`, `exposure: 1`, `kernel: 64`, `weight: 0.25`, and `bloomScale: 0.5`. After changing
 live parameters, call `bloom.updateUniforms()`.
 
+For HDR additive scenes (bright emissive cores, glowing sparks, or HDR shaders) where values exceed
+`1.0`, render into an `format: "rgba16float"` offscreen target, run bloom into a second
+`rgba16float` target, and finish with a fullscreen tonemap + sRGB/gamma `createEffectRenderTask` to
+`engine.scRT` so highlights bloom smoothly without hard-clipping before the blur pass.
+
 ## Choose a built-in task
 
 - `createBloomPostProcessTask`: add blurred highlights back over scene color.

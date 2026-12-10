@@ -1,0 +1,23 @@
+skill: babylonjs-navigation
+cases:
+  - id: navmesh-and-pathfinding
+    prompt: >
+      Build a walkable navigation mesh from static floor meshes in Babylon.js (WebGL fallback
+      required), snap start and click positions onto the surface, and compute a path between them.
+    expect:
+      engine: babylonjs
+      uses: [RecastJSPlugin, Vector3]
+  - id: crowd-agents-and-dynamic-obstacle
+    prompt: >
+      Steer 20 NPC agents with local avoidance toward a waypoint in Babylon.js, react when an agent
+      arrives, and drop a temporary crate obstacle that forces them to route around it.
+    expect:
+      engine: babylonjs
+      uses: [RecastJSPlugin, TransformNode]
+  - id: bake-and-cleanup-navmesh
+    prompt: >
+      Show how to serialize a generated Babylon.js navmesh to binary bytes for fast loading later,
+      and clean up the crowd and plugin WASM memory on scene teardown.
+    expect:
+      engine: babylonjs
+      uses: [RecastJSPlugin]

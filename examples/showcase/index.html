@@ -178,6 +178,20 @@
                     linear-gradient(145deg, #171d3a, #090e1d);
             }
 
+            .card-visual.physics-forge {
+                background:
+                    radial-gradient(circle at 60% 58%, rgba(249, 115, 22, 0.55), transparent 52%),
+                    radial-gradient(circle at 25% 28%, rgba(250, 204, 21, 0.32), transparent 54%),
+                    linear-gradient(145deg, #271710, #0c101b);
+            }
+
+            .card-visual.indirect-swarm {
+                background:
+                    radial-gradient(circle at 52% 48%, rgba(251, 191, 36, 0.45), transparent 46%),
+                    radial-gradient(circle at 78% 28%, rgba(192, 132, 252, 0.45), transparent 52%),
+                    linear-gradient(145deg, #191330, #060914);
+            }
+
             .card-visual::after {
                 content: "";
                 position: absolute;
@@ -263,15 +277,16 @@
         <main class="shell">
             <header class="hero">
                 <div class="hero-kicker">
-                    <span class="badge ok">Babylon Lite · WebGPU · Underglass</span>
-                    <span class="badge">41 Agent Skills + Live MCP Server</span>
+                    <span class="badge ok">Babylon Lite · Babylon.js 9 · Underglass</span>
+                    <span class="badge">46 Agent Skills + Live MCP Server</span>
                 </div>
                 <h1>Live demos built with <span>Web3D Skills</span></h1>
                 <p>
                     Each example below is authored directly from the skills in
                     <strong>RaananW/Web3DSkills</strong> and verified against installed types and a real WebGPU
-                    WGSL compiler (Tint via Dawn). Explore PBR visual polish, GPU compute shaders, live
-                    HTML-in-Canvas textures on 3D surfaces, and GPU-presented React UI with Underglass.
+                    WGSL compiler (Tint via Dawn). Explore PBR visual polish, GPU compute &amp; indirect rendering,
+                    Havok Physics V2 with 3D spatial audio, HTML-in-Canvas textures, and GPU-presented React UI with
+                    Underglass.
                 </p>
                 <div class="hero-actions">
                     <div class="cmd-box"><span class="prompt">$</span><code>npx web3d-skills install</code></div>

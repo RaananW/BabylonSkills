@@ -3,6 +3,9 @@ import { defineConfig } from "vite";
 
 export default defineConfig({
     base: "./",
+    optimizeDeps: {
+        exclude: ["@babylonjs/havok"],
+    },
     build: {
         outDir: "dist",
         emptyOutDir: true,
@@ -14,6 +17,8 @@ export default defineConfig({
                 compute: resolve(import.meta.dirname, "compute/index.html"),
                 htmlInCanvas: resolve(import.meta.dirname, "html-in-canvas/index.html"),
                 underglass: resolve(import.meta.dirname, "underglass/index.html"),
+                physicsForge: resolve(import.meta.dirname, "physics-forge/index.html"),
+                indirectSwarm: resolve(import.meta.dirname, "indirect-swarm/index.html"),
             },
         },
     },

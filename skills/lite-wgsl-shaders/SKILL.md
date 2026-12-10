@@ -1,11 +1,11 @@
 ---
 name: lite-wgsl-shaders
-description: Author custom WGSL materials in Babylon Lite with createShaderMaterial, typed uniforms, textures, storage buffers, built-in material plugins, and Node Material snippet or JSON graphs. Use when writing a custom vertex/fragment shader, animating shader parameters, extending PBR or Standard shading without replacing it, or loading a Babylon Node Material in a WebGPU-only Lite scene.
+description: Author custom WGSL materials and low-level render shaders in Babylon Lite with createShaderMaterial, typed uniforms, textures, storage buffers, built-in material plugins, Node Material snippet or JSON graphs, and createRenderShader/createRenderDrawTask for custom bind groups or GPU-driven indirect draws. Use when writing a custom vertex/fragment shader, animating shader parameters, extending PBR or Standard shading without replacing it, loading a Babylon Node Material, or drawing directly from compute storage buffers with custom render pipelines in a WebGPU-only Lite scene.
 license: Apache-2.0
 metadata:
   engine: lite
   babylon-lite: ">=1.43.0 <1.45.0"
-  last-verified: "2026-12-09"
+  last-verified: "2026-12-10"
 ---
 
 # WGSL shaders in Babylon Lite
@@ -16,9 +16,10 @@ Choose the smallest extension point:
 
 | Need | Use |
 |---|---|
-| Replace the complete surface shader | `createShaderMaterial` |
+| Replace the complete surface shader on a scene mesh | `createShaderMaterial` |
 | Add a small effect to built-in PBR or Standard lighting | `MaterialPlugin` + `enableMaterialPlugins` |
 | Load a graph exported by the Babylon Node Material Editor | `parseNodeMaterialFromSnippet` |
+| Full custom WGSL render pipeline, custom bind groups, or GPU indirect draws | `createRenderShader` + `createRenderDrawTask` |
 | Draw a fullscreen shader without scene geometry | `createEffectWrapper`; see `lite-postprocess` |
 | Run compute work | `createComputeShader`; see `lite-compute` |
 
@@ -139,6 +140,110 @@ export async function loadNodeGraph(engine: EngineContext, json: object): Promis
 Use `createNodeMaterialBlockLoader` when the graph's block set is known and bundle size matters.
 Node Material parsing is asynchronous because block emitters and optional features may be loaded
 lazily.
+
+## Low-level render shaders and indirect draws
+
+When you need a vertexless procedural pass, custom bind groups shared directly with compute
+shaders, or GPU-driven indirect drawing, use `createRenderShader` instead of `createShaderMaterial`.
+Unlike `createShaderMaterial`, `createRenderShader` does not inject `VertexInput`, `shaderSystem`,
+or `shaderUniforms`—you write the full WGSL declarations and declare bindings with the same helpers
+used by `lite-compute` (`computeUniformBufferBinding`, `computeStorageBufferBinding`,
+`computeTextureBinding`, `computeSamplerBinding`).
+
+```ts
+import {
+    addRenderDraw,
+    computeStorageBufferBinding,
+    createRenderBindingSet,
+    createRenderDraw,
+    createRenderDrawTask,
+    createRenderShader,
+    disposeRenderBindingSet,
+    disposeRenderShader,
+    setRenderDrawIndirect,
+    wgsl,
+    type EngineContext,
+    type RenderDrawTask,
+    type RenderTarget,
+    type StorageBuffer,
+} from "@babylonjs/lite";
+
+export function createIndirectPointPass(
+    engine: EngineContext,
+    target: RenderTarget,
+    pointsBuffer: StorageBuffer,
+    indirectArgsBuffer: StorageBuffer
+): { task: RenderDrawTask; dispose: () => void } {
+    const shader = createRenderShader(engine, {
+        name: "indirect-points",
+        renderSource: wgsl`
+@group(0) @binding(0) var<storage, read> points: array<vec4f>;
+
+@vertex fn vsMain(@builtin(vertex_index) idx: u32) -> @builtin(position) vec4f {
+    return vec4f(points[idx].xyz, 1.0);
+}
+
+@fragment fn fsMain() -> @location(0) vec4f {
+    return vec4f(0.2, 0.85, 1.0, 1.0);
+}`,
+        vertexEntryPoint: "vsMain",
+        fragmentEntryPoint: "fsMain",
+        primitive: { topology: "point-list" },
+        bindings: [
+            computeStorageBufferBinding("points", {
+                group: 0,
+                binding: 0,
+                access: "read",
+            }),
+        ],
+    });
+
+    const bindings = createRenderBindingSet(shader, { points: pointsBuffer });
+    const draw = createRenderDraw(shader, bindings, { vertexCount: 1 });
+    // Switch draw to GPU-written DrawIndirectParameters (vertexCount, instanceCount, firstVertex, firstInstance)
+    setRenderDrawIndirect(draw, indirectArgsBuffer);
+
+    const task = createRenderDrawTask(engine, { name: "indirect-points-pass", target, clear: false });
+    addRenderDraw(task, draw);
+
+    return {
+        task,
+        dispose() {
+            disposeRenderBindingSet(bindings);
+            disposeRenderShader(shader);
+        },
+    };
+}
+```
+
+Key runtime helpers for render draws (zero pipeline rebuilds per frame):
+
+- `prepareRenderShader(shader, target)` pre-compiles the pipeline for a target format ahead of the
+  first frame.
+- `setRenderDrawCount(draw, vertexCount, instanceCount?)` updates draw counts dynamically without
+  recreating the draw.
+- `setRenderDrawDynamicOffset(draw, bindingName, byteOffset)` updates dynamic uniform/storage offsets.
+- `setRenderDrawIndirect(draw, buffer, byteOffset?)` drives `drawIndirect` / `drawIndexedIndirect`
+  from a storage buffer created with `{ writable: true, indirect: true }`.
+- `setRenderDrawTaskTarget(task, target)` retargets a render task (for example, on resize).
+- `removeRenderDraw(task, draw)` removes a draw from a task; dispose binding sets and shaders with
+  `disposeRenderBindingSet` and `disposeRenderShader`.
+
+Common integration details when combining `createRenderDrawTask` with a scene and compute compaction:
+
+- **Depth-testing against scene meshes:** passing `{ target: sceneColor, clear: false }` to
+  `createRenderDrawTask` preserves both color and depth already written by an earlier `RenderTask`
+  on the same target. Set `depth: { depthWriteEnabled: false, depthCompare: "greater-equal" }`
+  (Lite uses reverse-Z) on `createRenderShader` for additive or transparent draws that depth-test
+  against scene geometry.
+- **Camera matrices and inertia sync:** pack `getViewProjectionMatrix(camera, aspect)` and
+  `getCameraPosition(camera)` (plus `getViewMatrix(camera)` for camera-facing billboards) into a
+  `UniformBuffer` updated via `updateUniformBuffer` inside `onBeforeRender`. Register that
+  `onBeforeRender` callback **after** `attachControl(camera, canvas)` so camera inertia updates
+  before you read the matrices.
+- **Resetting atomic indirect counts each frame:** add a 1-thread reset compute dispatch
+  (`workgroups: [1, 1, 1]`) to the same `ComputeTask` before the culling/compaction dispatch so
+  `indirect.instanceCount` resets to `0u` atomically on the GPU before survivors append to it.
 
 ## Render state
 

@@ -278,6 +278,10 @@ button.pill:hover {
     background: var(--ok);
 }
 
+.model-pill.opus .dot {
+    background: #c084fc;
+}
+
 .mcp-chip {
     background: rgba(52, 211, 153, 0.14);
     border-color: rgba(52, 211, 153, 0.38);

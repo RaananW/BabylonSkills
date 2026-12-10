@@ -1,0 +1,27 @@
+skill: babylonjs-physics
+cases:
+  - id: havok-v2-falling-crates
+    prompt: >
+      Set up rigid-body gravity in a Babylon.js scene that needs WebGL fallback so a crate falls
+      onto a static floor and receives an upward kick. Use tree-shakable deep imports.
+    expect:
+      engine: babylonjs
+      uses: [HavokPlugin, PhysicsAggregate, PhysicsShapeType]
+      avoids: [PhysicsImpostor, CannonJSPlugin, AmmoJSPlugin]
+  - id: trigger-zone-and-raycast
+    prompt: >
+      In a Babylon.js Havok V2 scene, create an invisible walk-through checkpoint box that logs when
+      a player enters without blocking movement, and cast a downward physics ray to find the ground
+      distance.
+    expect:
+      engine: babylonjs
+      uses: [PhysicsBody, PhysicsShapeBox, PhysicsRaycastResult, HavokPlugin]
+      avoids: [PhysicsImpostor]
+  - id: kinematic-platform-and-character
+    prompt: >
+      Build a moving elevator platform in Babylon.js Physics V2 that pushes resting objects properly,
+      plus a capsule player controller that detects grounded state and integrates gravity each frame.
+    expect:
+      engine: babylonjs
+      uses: [PhysicsMotionType, PhysicsCharacterController, CharacterSupportedState]
+      avoids: [PhysicsImpostor]

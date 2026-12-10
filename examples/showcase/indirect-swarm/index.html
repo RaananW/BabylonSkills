@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>GPU-Driven Plasma Reactor — Web3DSkills Showcase</title>
+        <link rel="stylesheet" href="../shared/showcase.css" />
+        <style>
+            .swarm-readout {
+                display: grid;
+                grid-template-columns: repeat(3, 1fr);
+                gap: 8px;
+            }
+
+            .swarm-stat {
+                padding: 8px 10px;
+                border-radius: 10px;
+                background: rgba(15, 23, 42, 0.72);
+                border: 1px solid var(--border);
+            }
+
+            .swarm-stat span {
+                display: block;
+                font-size: 10.5px;
+                letter-spacing: 0.08em;
+                text-transform: uppercase;
+                color: var(--text-muted);
+            }
+
+            .swarm-stat output {
+                display: block;
+                margin-top: 2px;
+                font-family: var(--mono);
+                font-size: 15px;
+                color: var(--text);
+            }
+
+            .swarm-bar {
+                height: 5px;
+                border-radius: 999px;
+                background: rgba(148, 163, 184, 0.18);
+                overflow: hidden;
+            }
+
+            .swarm-bar > div {
+                width: 0%;
+                height: 100%;
+                background: linear-gradient(90deg, #22d3ee, #a78bfa, #f472b6);
+                transition: width 0.2s ease-out;
+            }
+        </style>
+    </head>
+    <body class="demo-page">
+        <canvas
+            id="renderCanvas"
+            class="viewport-canvas"
+            aria-label="GPU-driven plasma reactor: sparks orbiting an obsidian core inside a rotating containment ring"
+        ></canvas>
+
+        <header class="topbar">
+            <div class="topbar-group">
+                <a class="pill" href="../">← All Examples</a>
+                <span class="badge ok">Babylon Lite · Compute + Indirect Draw</span>
+                <span class="badge">16,384 GPU sparks · 1 indirect draw</span>
+                <span class="model-pill opus"><span class="dot"></span>Claude Opus 5.5</span>
+            </div>
+            <div class="topbar-group">
+                <button type="button" class="pill" data-open-meta>Prompt &amp; Skills</button>
+                <a
+                    class="pill"
+                    href="https://github.com/RaananW/Web3DSkills/tree/main/examples/showcase/indirect-swarm"
+                    target="_blank"
+                    rel="noreferrer"
+                >
+                    View Source ↗
+                </a>
+            </div>
+        </header>
+
+        <aside class="hud-dock" aria-label="Plasma reactor controls">
+            <h1 class="hud-title">GPU-Driven Plasma Reactor</h1>
+            <p class="hud-subtitle">
+                A compute pass simulates every spark, culls it against the containment gate, stream-compacts survivors
+                and atomically writes the indirect draw arguments. One indirect instanced draw renders them as additive
+                streaks into an HDR target that feeds bloom.
+            </p>
+
+            <div class="hud-sliders">
+                <label class="hud-slider">
+                    <span>Gate Radius</span>
+                    <input id="gate" type="range" min="1.4" max="6.6" step="0.05" value="4.20" />
+                    <output id="gateOut">4.20</output>
+                </label>
+                <label class="hud-slider">
+                    <span>Swirl Speed</span>
+                    <input id="swirl" type="range" min="0.0" max="2.5" step="0.05" value="1.00" />
+                    <output id="swirlOut">1.00</output>
+                </label>
+                <label class="hud-slider">
+                    <span>Turbulence</span>
+                    <input id="turb" type="range" min="0.0" max="2.0" step="0.05" value="0.60" />
+                    <output id="turbOut">0.60</output>
+                </label>
+            </div>
+
+            <div class="hud-row" role="group" aria-label="Plasma palette">
+                <button type="button" class="hud-btn active" data-palette="0" aria-pressed="true">Ion Storm</button>
+                <button type="button" class="hud-btn" data-palette="1" aria-pressed="false">Solar Corona</button>
+                <button type="button" class="hud-btn" data-palette="2" aria-pressed="false">Void Nebula</button>
+                <button type="button" class="hud-btn" id="pauseBtn" aria-pressed="false">Pause</button>
+            </div>
+
+            <div class="swarm-readout" aria-live="polite">
+                <div class="swarm-stat">
+                    <span>GPU drew</span>
+                    <output id="drawnOut">—</output>
+                </div>
+                <div class="swarm-stat">
+                    <span>Culled</span>
+                    <output id="culledOut">—</output>
+                </div>
+                <div class="swarm-stat">
+                    <span>Draw calls</span>
+                    <output id="callsOut">—</output>
+                </div>
+            </div>
+            <div class="swarm-bar" aria-hidden="true"><div id="drawnBar"></div></div>
+
+            <div class="skill-chips">
+                <span class="skill-chip">lite-compute</span>
+                <span class="skill-chip">lite-wgsl-shaders</span>
+                <span class="skill-chip">lite-postprocess</span>
+                <span class="skill-chip">lite-performance</span>
+                <span class="skill-chip">web-3d-app-integration</span>
+            </div>
+        </aside>
+
+        <div id="fallback" class="fallback-overlay" hidden>
+            <div class="fallback-card">
+                <h2 data-fallback-title>WebGPU Required</h2>
+                <p data-fallback-detail>Checking WebGPU availability…</p>
+            </div>
+        </div>
+
+        <script type="module" src="./main.ts"></script>
+    </body>
+</html>

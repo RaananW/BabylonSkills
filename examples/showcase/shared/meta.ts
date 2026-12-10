@@ -1,5 +1,5 @@
 export interface ExampleMeta {
-    id: "studio" | "compute" | "html-in-canvas" | "underglass";
+    id: "studio" | "compute" | "html-in-canvas" | "underglass" | "physics-forge" | "indirect-swarm";
     title: string;
     model: string;
     modelId: string;
@@ -80,6 +80,45 @@ export const EXAMPLES: Record<ExampleMeta["id"], ExampleMeta> = {
         prompt: "Build an interactive GPU-presented React dashboard where a single real DOM tree is composited onto the GPU with 3D perspective-tilted cards floating over an animated aurora shader backdrop—without sacrificing native HTML focus, text input, checkboxes, sliders, text selection, or accessible modal dialogs. Include three perspective presets (Flat, Angled, Dramatic), an aurora intensity slider, a staggered 3D tilt-wave animation button across the cards, a subtle shader sheen on the cards that keeps text crisp and high-contrast, a live operator note input with a modal dialog, and a status badge showing whether GPU presentation or plain-DOM fallback is active.",
         sourceUrl: "https://github.com/RaananW/Web3DSkills/tree/main/examples/showcase/underglass",
         path: "./underglass/",
+    },
+    "physics-forge": {
+        id: "physics-forge",
+        title: "Foundry Physics Forge",
+        model: "GPT-5.6 Sol",
+        modelId: "gpt-5.6-sol",
+        engine: "Babylon.js 9.39.0 (WebGPU + WebGL2 Fallback) + Havok Physics V2",
+        skills: [
+            "choose-babylon-engine",
+            "babylonjs-getting-started",
+            "babylonjs-physics",
+            "babylonjs-particles",
+            "babylonjs-animation",
+            "babylonjs-audio",
+            "babylonjs-materials-lighting",
+        ],
+        mcpTools: [],
+        prompt: "Build an interactive 3D industrial foundry and kinetic physics playground in the browser that works on both WebGPU and WebGL2 (automatic fallback, with a badge showing the active backend). Place a shadowed steel arena with a kinematic oscillating lift platform, a glowing trigger ring that scores passing objects, an animated blast gate with smooth cubic easing, and a molten forge hearth emitting glowing ember particles. Let users drop heavy metal crates and bouncy steel spheres, trigger a radial gravity pulse, adjust gravity strength, toggle the animated blast gate, and enable procedural 3D spatial sound effects for impacts and scoring (all textures and audio synthesized in memory with no external assets).",
+        sourceUrl: "https://github.com/RaananW/Web3DSkills/tree/main/examples/showcase/physics-forge",
+        path: "./physics-forge/",
+    },
+    "indirect-swarm": {
+        id: "indirect-swarm",
+        title: "GPU-Driven Plasma Reactor",
+        model: "Claude Opus 5.5",
+        modelId: "claude-opus-5.5",
+        engine: "Babylon Lite 1.44.0 (WebGPU Compute + drawIndirect + HDR Bloom)",
+        skills: [
+            "babylon-core-rules",
+            "lite-wgsl-shaders",
+            "lite-compute",
+            "lite-postprocess",
+            "lite-performance",
+            "web-3d-app-integration",
+        ],
+        mcpTools: ["search_babylon_lite_api", "get_babylon_lite_api", "validate_wgsl"],
+        prompt: "Build a real-time WebGPU particle reactor that simulates 16,384 orbiting plasma sparks completely on the GPU around a glowing obsidian core and rotating containment ring. In a compute pass each frame, cull particles against a live containment gate radius, stream-compact the survivors into a dense GPU buffer while atomically updating indirect draw arguments, and render them in a single GPU-driven indirect instanced pass as camera-facing velocity-stretched additive streaks that depth-test against the 3D core and pass through HDR bloom—with live sliders for gate radius, swirl speed, turbulence, three plasma palettes, and a live readout of how many instances the GPU drew.",
+        sourceUrl: "https://github.com/RaananW/Web3DSkills/tree/main/examples/showcase/indirect-swarm",
+        path: "./indirect-swarm/",
     },
 };
 

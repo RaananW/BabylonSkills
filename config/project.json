@@ -1,5 +1,5 @@
 {
-    "$comment": "Single source for names, owner and URLs. Package names are provisional until published to npm; change them here and run `pnpm build:adapters`.",
+    "$comment": "Single source for names, owner and URLs. Update metadata here and run `pnpm build:adapters`.",
     "displayName": "Web3D Skills",
     "pluginName": "web3d-skills",
     "marketplaceName": "web3d-skills",

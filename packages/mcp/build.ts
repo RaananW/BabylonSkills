@@ -38,7 +38,13 @@ const mainJs = join(outDir, "main.js");
 writeFileSync(mainJs, `#!/usr/bin/env node\n${readFileSync(mainJs, "utf8").replace(/^#!.*\n/, "")}`);
 chmodSync(mainJs, 0o755);
 
-cpSync(join(repoRoot, "skills"), join(outDir, "skills"), { recursive: true });
+cpSync(join(repoRoot, "skills"), join(outDir, "skills"), {
+    recursive: true,
+    filter: (src) => {
+        const name = src.split(/[\\/]/).pop() ?? "";
+        return name !== "node_modules" && !name.startsWith(".");
+    },
+});
 mkdirSync(join(outDir, "config"), { recursive: true });
 for (const file of ["feature-probes.json", "project.json"]) cpSync(join(repoRoot, "config", file), join(outDir, "config", file));
 console.log(`Built ${outDir}`);

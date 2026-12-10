@@ -1,6 +1,6 @@
 ---
 name: lite-debugging
-description: Diagnose Babylon Lite startup and rendering failures - numeric error decoding, uncaptured WebGPU validation errors, device loss and recovery, blank-canvas checks, scene-state inspection, draw-call diagnostics and subsystem debug geometry. Use when a Lite scene renders nothing, throws a #code, loses the GPU device, fails pipeline validation, or needs development diagnostics.
+description: "Diagnose Babylon Lite startup and rendering failures - numeric error decoding, uncaptured WebGPU validation errors, device loss and recovery, blank-canvas checks, scene-state inspection, draw-call diagnostics and subsystem debug geometry. Use when a Lite scene renders nothing, throws a #code, loses the GPU device, fails pipeline validation, or needs development diagnostics."
 license: Apache-2.0
 metadata:
   engine: lite

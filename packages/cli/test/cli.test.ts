@@ -228,8 +228,8 @@ describe("mcp", () => {
         writeFileSync(join(project, ".cursor/mcp.json"), JSON.stringify({ mcpServers: { other: { command: "x" } }, extra: true }));
 
         const printed = cli(["mcp", "--target", "cursor"], project);
+        expect(printed.code).toBe(0);
         expect(printed.out).toContain(`"${bundle.packages.mcp}"`);
-        expect(printed.out).toContain("provisional");
         expect(JSON.parse(readFileSync(join(project, ".cursor/mcp.json"), "utf8")).mcpServers).not.toHaveProperty(bundle.pluginName);
 
         expect(cli(["mcp", "--target", "cursor,codex,claude", "--write"], project).code).toBe(0);

@@ -154,7 +154,6 @@ export function run(argv: readonly string[], env: CliEnv): number {
             case "mcp": {
                 if (!values.target) throw new Error('mcp needs --target, e.g. "--target copilot".');
                 const targets = parseTargets(values.target).filter((t) => t !== "agents" || values.target === "agents");
-                env.out(`Note: ${bundle.packages.mcp} is a provisional package name and may not be published yet.`);
                 for (const target of targets) {
                     const plan = planMcp(bundle, target, scope, base);
                     env.out(`\n# ${TARGETS[target].label}${plan.file ? `: ${plan.file}` : " (run this command)"}`);

@@ -1,12 +1,8 @@
 # web3d-skills CLI
 
 Installs the Web3D Agent Skills into the folders your coding agent reads skills from. The package ships
-a copy of [`skills/`](../../skills/), so it works offline and needs only Node.js 20 or later. It has no
-runtime dependencies.
-
-> **Provisional.** The package name comes from `packages.cli` in
-> [`config/project.json`](../../config/project.json) and isn't published to npm yet. Until it is, build and
-> run it from a clone (see [Develop](#develop)).
+a copy of [`skills/`](https://github.com/RaananW/Web3DSkills/tree/main/skills), so it works offline and
+needs only Node.js 20 or later. It has no runtime dependencies.
 
 ```bash
 npx web3d-skills install                       # every skill, for every supported tool, in this project
@@ -73,8 +69,8 @@ file it installed. Before writing or deleting a file, the CLI compares the file 
 
 ## MCP server
 
-`mcp --target <tool>` prints the config for the optional MCP server package (`packages.mcp` in
-`config/project.json`, provisional and not published yet). With `--write` it merges the server into:
+`mcp --target <tool>` prints the config for the optional MCP server package (`web3d-skills-mcp`). With
+`--write` it merges the server into:
 
 | Target | Project | User |
 |---|---|---|

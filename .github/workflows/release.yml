@@ -1,0 +1,167 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Validate, pack, and smoke-test tarballs without publishing"
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+  id-token: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      MCP_PUBLISHER_VERSION: v1.8.23
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Verify package versions match tag
+        shell: bash
+        run: |
+          node -e '
+            const fs = require("node:fs");
+            const cfg = JSON.parse(fs.readFileSync("config/project.json", "utf8"));
+            const cli = JSON.parse(fs.readFileSync("packages/cli/package.json", "utf8"));
+            const mcp = JSON.parse(fs.readFileSync("packages/mcp/package.json", "utf8"));
+            const srv = JSON.parse(fs.readFileSync("server.json", "utf8"));
+            if (cli.version !== cfg.version || mcp.version !== cfg.version || srv.version !== cfg.version || srv.packages?.[0]?.version !== cfg.version) {
+              throw new Error(`Version mismatch: config=${cfg.version}, cli=${cli.version}, mcp=${mcp.version}, server.json=${srv.version}`);
+            }
+            if (mcp.mcpName !== srv.name) {
+              throw new Error(`mcpName mismatch: package.json=${mcp.mcpName}, server.json=${srv.name}`);
+            }
+            if (process.env.GITHUB_REF_TYPE === "tag") {
+              const tagVersion = (process.env.GITHUB_REF_NAME || "").replace(/^v/, "");
+              if (tagVersion !== cfg.version) {
+                throw new Error(`Tag ${process.env.GITHUB_REF_NAME} does not match config/project.json version ${cfg.version}`);
+              }
+            }
+            console.log(`Verified version ${cfg.version} for ${cli.name}, ${mcp.name}, and ${srv.name}`);
+          '
+
+      - name: Run full check suite
+        run: pnpm check
+
+      - name: Pack and smoke-test tarballs outside workspace
+        shell: bash
+        run: |
+          mkdir -p .cache/release
+          pnpm --filter web3d-skills pack --pack-destination "$PWD/.cache/release"
+          pnpm --filter web3d-skills-mcp pack --pack-destination "$PWD/.cache/release"
+
+          SMOKE_DIR=$(mktemp -d)
+          trap 'rm -rf "$SMOKE_DIR"' EXIT
+          CLI_TGZ=$(ls "$PWD"/.cache/release/web3d-skills-[0-9]*.tgz)
+          MCP_TGZ=$(ls "$PWD"/.cache/release/web3d-skills-mcp-[0-9]*.tgz)
+
+          (cd "$SMOKE_DIR" && npm init -y >/dev/null && npm install --no-audit --no-fund "$CLI_TGZ" "$MCP_TGZ")
+          "$SMOKE_DIR/node_modules/.bin/web3d-skills" list | grep -q "babylon-core-rules"
+          mkdir -p "$SMOKE_DIR/app"
+          "$SMOKE_DIR/node_modules/.bin/web3d-skills" install --target copilot --dir "$SMOKE_DIR/app"
+          test -f "$SMOKE_DIR/app/.github/skills/babylon-core-rules/SKILL.md"
+
+          node -e '
+            const { spawn } = require("node:child_process");
+            const bin = process.argv[1];
+            const child = spawn(bin, [], { stdio: ["pipe", "pipe", "pipe"] });
+            let buf = "";
+            const send = (msg) => child.stdin.write(JSON.stringify(msg) + "\n");
+            child.stdout.on("data", (chunk) => {
+              buf += chunk.toString();
+              const lines = buf.split("\n");
+              buf = lines.pop() || "";
+              for (const line of lines) {
+                if (!line.trim()) continue;
+                const res = JSON.parse(line);
+                if (res.id === 1) {
+                  send({ jsonrpc: "2.0", method: "notifications/initialized" });
+                  send({ jsonrpc: "2.0", id: 2, method: "tools/list", params: {} });
+                } else if (res.id === 2) {
+                  const names = (res.result?.tools || []).map((t) => t.name);
+                  if (!names.includes("search_babylon_lite_api")) {
+                    console.error("Missing expected MCP tool:", names);
+                    process.exit(1);
+                  }
+                  console.log("MCP tarball smoke passed with tools:", names.join(", "));
+                  child.kill();
+                  process.exit(0);
+                }
+              }
+            });
+            child.stderr.on("data", (d) => process.stderr.write(d));
+            send({
+              jsonrpc: "2.0",
+              id: 1,
+              method: "initialize",
+              params: { protocolVersion: "2024-11-05", capabilities: {}, clientInfo: { name: "release-smoke", version: "1.0.0" } }
+            });
+            setTimeout(() => { console.error("MCP smoke timed out"); child.kill(); process.exit(1); }, 15000);
+          ' "$SMOKE_DIR/node_modules/.bin/web3d-skills-mcp"
+
+      - name: Install cosign
+        uses: sigstore/cosign-installer@6f9f17788090df1f26f669e9d70d6ae9567deba6 # v4.1.2
+
+      - name: Download, verify, and validate server.json with mcp-publisher
+        shell: bash
+        run: |
+          set -euo pipefail
+          os="$(uname -s | tr '[:upper:]' '[:lower:]')"
+          arch="$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/')"
+          archive="mcp-publisher_${os}_${arch}.tar.gz"
+          base_url="https://github.com/modelcontextprotocol/registry/releases/download/${MCP_PUBLISHER_VERSION}"
+
+          curl --fail --location --silent --show-error --output ".cache/release/$archive" "$base_url/$archive"
+          curl --fail --location --silent --show-error --output ".cache/release/$archive.sigstore.json" "$base_url/$archive.sigstore.json"
+          cosign verify-blob \
+            --bundle ".cache/release/$archive.sigstore.json" \
+            --certificate-identity "https://github.com/modelcontextprotocol/registry/.github/workflows/release.yml@refs/tags/${MCP_PUBLISHER_VERSION}" \
+            --certificate-oidc-issuer "https://token.actions.githubusercontent.com" \
+            ".cache/release/$archive"
+          tar xzf ".cache/release/$archive" -C .cache/release mcp-publisher
+          ./.cache/release/mcp-publisher validate
+
+      - name: Publish to npm
+        if: ${{ github.event_name == 'push' || inputs.dry_run == false }}
+        shell: bash
+        env:
+          # Pure OIDC Trusted Publishing when NPM_TOKEN is unset; falls back to token if set.
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          CLI_TGZ=$(ls "$PWD"/.cache/release/web3d-skills-[0-9]*.tgz)
+          MCP_TGZ=$(ls "$PWD"/.cache/release/web3d-skills-mcp-[0-9]*.tgz)
+          AUTH_ARGS=()
+          if [ -n "${NPM_TOKEN:-}" ]; then
+            AUTH_ARGS+=(--//registry.npmjs.org/:_authToken="$NPM_TOKEN")
+          fi
+          npm publish "$CLI_TGZ" --access public --provenance "${AUTH_ARGS[@]}"
+          npm publish "$MCP_TGZ" --access public --provenance "${AUTH_ARGS[@]}"
+
+      - name: Publish server to Official MCP Registry
+        if: ${{ github.event_name == 'push' || inputs.dry_run == false }}
+        shell: bash
+        run: |
+          ./.cache/release/mcp-publisher login github-oidc
+          ./.cache/release/mcp-publisher publish
+
+      - name: Create GitHub Release
+        if: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" --generate-notes --title "$GITHUB_REF_NAME"

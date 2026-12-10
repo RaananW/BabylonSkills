@@ -11,5 +11,5 @@ This repository publishes Web3D Agent Skills for Babylon Lite, Babylon.js and Un
 - Run `pnpm check` before finishing. It must pass.
 - When asked to re-verify skills after an engine update, follow "Re-verifying a skill" in
   CONTRIBUTING.md. To bump engines, use `pnpm update:engines` rather than editing versions by hand.
-- The repository lives at https://github.com/RaananW/Web3DSkills. npm package names are provisional
-  until published. Keep names, owner and URLs only in `config/project.json`.
+- The repository lives at https://github.com/RaananW/Web3DSkills. Keep names, owner and URLs only in
+  `config/project.json`.

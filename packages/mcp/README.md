@@ -4,9 +4,6 @@ An MCP server for writing GPU and 3D web code with **Babylon Lite** (`@babylonjs
 **Babylon.js** (`@babylonjs/core`). It answers from the `@babylonjs/lite` version installed in your
 project, so it stays correct even when that differs from the version the skills were written for.
 
-> **Not published yet.** The package name is provisional (see `config/project.json` in the repository),
-> and `package.json` stays `"private": true` until it is published.
-
 ## Tools
 
 | Tool | What it does |
@@ -86,13 +83,13 @@ answer.
 
 ## Run it
 
-Once published:
+Add it to your MCP client configuration (or generate the config with `npx web3d-skills mcp --target <tool>`):
 
 ```json
 { "mcpServers": { "web3d-skills": { "command": "npx", "args": ["-y", "web3d-skills-mcp"] } } }
 ```
 
-From a clone of the repository (no build needed):
+From a local clone of the repository (no build needed):
 
 ```json
 { "mcpServers": { "web3d-skills": { "command": "<clone>/node_modules/.bin/tsx", "args": ["<clone>/packages/mcp/src/main.ts", "--project", "<your project>"] } } }
@@ -105,14 +102,9 @@ pnpm --filter web3d-skills-mcp build   # bundles src/ to dist/ and copies skills
 node packages/mcp/dist/main.js --project <your project>
 ```
 
-## Publishing checklist
+## Release notes
 
-1. Settle the name in `config/project.json` (`packages.mcp`) and match it in this `package.json`, with
-   the same `version`. A unit test enforces both.
-2. Remove `"private": true`, then `npm publish` from `packages/mcp` (`prepack` runs the build). The
-   build bundles `@babylon-skills/shared`; its dependencies are listed here so they install alongside.
-3. Set `"mcpPublished": true` in `config/project.json` and run `pnpm build:adapters`. The plugin
-   manifests then register the server as `npx -y <name>@<version>`.
-
-`@babylonjs/lite` is pinned to the same version as the repository's engines; `pnpm update:engines`
-bumps both.
+- `config/project.json` (`packages.mcp` and `version`), `packages/mcp/package.json` (`name`, `version`, `mcpName`), and `server.json` (`name`, `version`, `packages[0]`) must stay in sync (enforced by unit tests).
+- `@babylonjs/lite` is pinned to the same version as the repository's engines; `pnpm update:engines` bumps both.
+- Tagging `v<version>` runs `.github/workflows/release.yml` to publish to npm and the Official MCP Registry (`io.github.RaananW/web3d-skills`).
+- After publishing the first release to npm, set `"mcpPublished": true` in `config/project.json` and run `pnpm build:adapters` so plugin manifests register `npx -y web3d-skills-mcp@<version>`.

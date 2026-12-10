@@ -20,9 +20,6 @@ The skills use the open [Agent Skills](https://agentskills.io) format: one folde
 `SKILL.md` and optional `references/` and `assets/`. Each tool loads them its own way, and the
 entry points below are generated from the same source.
 
-> **Status: pre-release.** The npm packages (`web3d-skills`, `web3d-skills-mcp`) are not published
-> yet; install from GitHub as shown below.
-
 ## Skills
 
 <!-- skills:start -->
@@ -42,7 +39,7 @@ entry points below are generated from the same source.
 | [`lite-audio`](skills/lite-audio/SKILL.md) | Babylon Lite | Adding sound effects, music, positional or 3D audio, volume controls, audio-reactive visuals, or an unmute button to a Lite scene, or porting Babylon.js Sound or AudioEngineV2 code. |
 | [`lite-compute`](skills/lite-compute/SKILL.md) | Babylon Lite | Transforming data on the GPU, generating geometry, writing textures, reading results to the CPU, or connecting compute output directly to rendering. |
 | [`lite-csg`](skills/lite-csg/SKILL.md) | Babylon Lite | Carving holes, cutting one mesh with another, merging solids into one mesh, making rounded or hollow shapes procedurally, building simple level or CAD-like geometry, or porting Babylon.js CSG or CSG2 code to Lite. |
-| [`lite-debugging`](skills/lite-debugging/SKILL.md) | Babylon Lite | A Lite scene renders nothing, throws a |
+| [`lite-debugging`](skills/lite-debugging/SKILL.md) | Babylon Lite | A Lite scene renders nothing, throws a #code, loses the GPU device, fails pipeline validation, or needs development diagnostics. |
 | [`lite-flow-graph`](skills/lite-flow-graph/SKILL.md) | Babylon Lite | Loading an interactive glTF or GLB, running an editor-authored graph, driving scene behavior from a data-defined node graph, sending events into or out of a graph, or porting Babylon.js FlowGraph and FlowGraphCoordinator code to Lite. |
 | [`lite-getting-started`](skills/lite-getting-started/SKILL.md) | Babylon Lite | Creating a new Babylon Lite project or scene, adding Lite to an existing web app, debugging a Lite scene that renders nothing, or converting a Babylon.js "hello world" to Lite. |
 | [`lite-headless`](skills/lite-headless/SKILL.md) | Babylon Lite | Simulating in Node, Deno, workers or CI, testing scene logic deterministically, or running physics without rendering. |
@@ -73,23 +70,15 @@ entry points below are generated from the same source.
 
 ## Install
 
-The quickest way is the installer CLI ([`packages/cli`](packages/cli/README.md), not on npm yet). It copies
-the skill folders for every supported tool, or the ones you pick, and never overwrites files you changed:
+The quickest way is the installer CLI ([`web3d-skills`](packages/cli/README.md)). It copies the skill
+folders for every supported tool, or the ones you pick, and never overwrites files you changed:
 
 ```bash
 npx web3d-skills install                    # project scope, all tools
 npx web3d-skills install --target claude --scope user --only "web-3d-*,lite-*"
 ```
 
-Until it is on npm, run it from a clone:
-
-```bash
-git clone https://github.com/RaananW/Web3DSkills && cd Web3DSkills
-pnpm install && pnpm --filter web3d-skills build
-node packages/cli/dist/main.js install --dir /path/to/your/project
-```
-
-Or install by hand:
+Or install directly from GitHub / by hand:
 
 | Tool | Install as a plugin or extension | Or copy skill folders to |
 |---|---|---|
@@ -111,14 +100,14 @@ in Lite shader calls), `validate_wgsl` (Chrome's Tint compiler through Dawn, no 
 fallback; it builds Lite's shader-material, compute and effect code exactly as Lite does) and
 `recommend_babylon_engine`. It exposes every skill as a `babylon-skill://<name>` resource, and workflow
 prompts (start a Lite scene, port from Babylon.js or three.js, write a WGSL material) that load the
-matching skills. Until it is published, run it from a clone:
+matching skills. Configure it with `npx web3d-skills mcp --target <tool> --write`, or add it directly:
 
 ```json
-{ "mcpServers": { "web3d-skills": { "command": "<clone>/node_modules/.bin/tsx", "args": ["<clone>/packages/mcp/src/main.ts", "--project", "<your project>"] } } }
+{ "mcpServers": { "web3d-skills": { "command": "npx", "args": ["-y", "web3d-skills-mcp"] } } }
 ```
 
-The plugin manifests register the server only after it is published (`"mcpPublished": true` in
-`config/project.json`).
+See [`packages/mcp/README.md`](packages/mcp/README.md) for running from a local clone. The plugin
+manifests register the server once `"mcpPublished": true` is enabled in `config/project.json`.
 
 When copying, take whole folders from [`skills/`](skills/). Install at least `babylon-core-rules`,
 because the other skills assume its rules. Skills only refer to each other by name, so any subset

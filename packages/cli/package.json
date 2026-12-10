@@ -4,6 +4,22 @@
   "description": "Install Web3D Agent Skills (engine-abstract 3D experiences, Babylon Lite, Babylon.js, HTML-in-Canvas and Underglass) into the skill folders of Copilot, Claude Code, Codex, Cursor, Gemini CLI and other Agent Skills tools.",
   "type": "module",
   "license": "Apache-2.0",
+  "author": {
+    "name": "Raanan Weber",
+    "url": "https://github.com/RaananW"
+  },
+  "homepage": "https://github.com/RaananW/Web3DSkills#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/RaananW/Web3DSkills.git",
+    "directory": "packages/cli"
+  },
+  "bugs": {
+    "url": "https://github.com/RaananW/Web3DSkills/issues"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
   "keywords": ["web3d", "babylonjs", "babylon-lite", "underglass", "html-in-canvas", "webgpu", "agent-skills", "copilot", "claude", "codex", "cursor", "gemini"],
   "engines": {
     "node": ">=20"

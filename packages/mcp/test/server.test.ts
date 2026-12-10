@@ -247,12 +247,31 @@ describe("project resolution", () => {
         }
     });
 
-    it("keeps the package name and version in step with config/project.json", () => {
+    it("keeps package metadata and server.json in step with config/project.json", () => {
         const config = loadProjectConfig(join(bundleRoot));
-        const pkg = JSON.parse(readFileSync(join(bundleRoot, "packages", "mcp", "package.json"), "utf8")) as { name: string; version: string; dependencies: Record<string, string> };
+        const pkg = JSON.parse(readFileSync(join(bundleRoot, "packages", "mcp", "package.json"), "utf8")) as {
+            name: string;
+            version: string;
+            mcpName: string;
+            dependencies: Record<string, string>;
+        };
         const root = JSON.parse(readFileSync(join(bundleRoot, "package.json"), "utf8")) as { devDependencies: Record<string, string> };
+        const serverJson = JSON.parse(readFileSync(join(bundleRoot, "server.json"), "utf8")) as {
+            name: string;
+            description: string;
+            version: string;
+            packages: Array<{ registryType: string; identifier: string; version: string }>;
+        };
         expect(pkg.name).toBe(config.packages.mcp);
         expect(pkg.version).toBe(config.version);
         expect(pkg.dependencies["@babylonjs/lite"]).toBe(root.devDependencies["@babylonjs/lite"]);
+        expect(pkg.mcpName).toBe(serverJson.name);
+        expect(serverJson.version).toBe(config.version);
+        expect(serverJson.description.length).toBeLessThanOrEqual(100);
+        expect(serverJson.packages[0]).toMatchObject({
+            registryType: "npm",
+            identifier: config.packages.mcp,
+            version: config.version,
+        });
     });
 });

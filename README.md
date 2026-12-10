@@ -107,7 +107,7 @@ matching skills. Configure it with `npx web3d-skills mcp --target <tool> --write
 ```
 
 See [`packages/mcp/README.md`](packages/mcp/README.md) for running from a local clone. The plugin
-manifests register the server once `"mcpPublished": true` is enabled in `config/project.json`.
+manifests (`mcp.json`, `.mcp.json`, and `gemini-extension.json`) automatically register `web3d-skills-mcp`.
 
 When copying, take whole folders from [`skills/`](skills/). Install at least `babylon-core-rules`,
 because the other skills assume its rules. Skills only refer to each other by name, so any subset

@@ -17,5 +17,5 @@
         "cli": "web3d-skills",
         "mcp": "web3d-skills-mcp"
     },
-    "mcpPublished": false
+    "mcpPublished": true
 }

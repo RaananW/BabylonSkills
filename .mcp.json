@@ -1,0 +1,11 @@
+{
+    "mcpServers": {
+        "web3d-skills": {
+            "command": "npx",
+            "args": [
+                "-y",
+                "web3d-skills-mcp@0.1.0"
+            ]
+        }
+    }
+}

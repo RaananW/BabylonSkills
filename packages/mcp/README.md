@@ -107,4 +107,4 @@ node packages/mcp/dist/main.js --project <your project>
 - `config/project.json` (`packages.mcp` and `version`), `packages/mcp/package.json` (`name`, `version`, `mcpName`), and `server.json` (`name`, `version`, `packages[0]`) must stay in sync (enforced by unit tests).
 - `@babylonjs/lite` is pinned to the same version as the repository's engines; `pnpm update:engines` bumps both.
 - Tagging `v<version>` runs `.github/workflows/release.yml` to publish to npm and the Official MCP Registry (`io.github.RaananW/web3d-skills`).
-- After publishing the first release to npm, set `"mcpPublished": true` in `config/project.json` and run `pnpm build:adapters` so plugin manifests register `npx -y web3d-skills-mcp@<version>`.
+- Plugin manifests (`mcp.json`, `.mcp.json`, `gemini-extension.json`) register `npx -y web3d-skills-mcp@<version>` via `pnpm build:adapters` (`"mcpPublished": true` in `config/project.json`).

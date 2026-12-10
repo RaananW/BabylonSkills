@@ -142,26 +142,82 @@ jobs:
           # Pure OIDC Trusted Publishing when NPM_TOKEN is unset; falls back to token if set.
           NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
+          set -euo pipefail
+          VERSION=$(node -e 'console.log(require("./config/project.json").version)')
           CLI_TGZ=$(ls "$PWD"/.cache/release/web3d-skills-[0-9]*.tgz)
           MCP_TGZ=$(ls "$PWD"/.cache/release/web3d-skills-mcp-[0-9]*.tgz)
           AUTH_ARGS=()
           if [ -n "${NPM_TOKEN:-}" ]; then
             AUTH_ARGS+=(--//registry.npmjs.org/:_authToken="$NPM_TOKEN")
           fi
-          npm publish "$CLI_TGZ" --access public --provenance "${AUTH_ARGS[@]}"
-          npm publish "$MCP_TGZ" --access public --provenance "${AUTH_ARGS[@]}"
+          publish_if_missing() {
+            local pkg="$1"
+            local tgz="$2"
+            local status
+            status=$(curl -sS -o /dev/null -w "%{http_code}" "https://registry.npmjs.org/${pkg}/${VERSION}")
+            if [ "$status" = "200" ]; then
+              echo "${pkg}@${VERSION} is already published on npm; skipping."
+              return 0
+            fi
+            npm publish "$tgz" --access public --provenance "${AUTH_ARGS[@]}"
+          }
+          publish_if_missing "web3d-skills" "$CLI_TGZ"
+          publish_if_missing "web3d-skills-mcp" "$MCP_TGZ"
 
       - name: Publish server to Official MCP Registry
         if: ${{ github.event_name == 'push' || inputs.dry_run == false }}
         shell: bash
         run: |
+          set -euo pipefail
+          VERSION=$(node -e 'console.log(require("./config/project.json").version)')
+          URL="https://registry.npmjs.org/web3d-skills-mcp/${VERSION}"
+
+          echo "Waiting for web3d-skills-mcp@${VERSION} to become available on npm..."
+          available=0
+          for attempt in $(seq 1 30); do
+            status=$(curl -sS -o /dev/null -w "%{http_code}" "$URL" || true)
+            echo "Attempt ${attempt}/30: ${URL} -> HTTP ${status}"
+            if [ "$status" = "200" ]; then
+              available=1
+              break
+            fi
+            sleep 10
+          done
+          if [ "$available" != "1" ]; then
+            echo "Timed out waiting for web3d-skills-mcp@${VERSION} on npm." >&2
+            exit 1
+          fi
+
           ./.cache/release/mcp-publisher login github-oidc
-          ./.cache/release/mcp-publisher publish
+          for attempt in $(seq 1 5); do
+            if output=$(./.cache/release/mcp-publisher publish 2>&1); then
+              echo "$output"
+              exit 0
+            fi
+            echo "$output" >&2
+            if echo "$output" | grep -q "was not found (status: 404)" && [ "$attempt" -lt 5 ]; then
+              echo "MCP registry has not seen web3d-skills-mcp@${VERSION} yet; retrying in 15s (${attempt}/5)..."
+              sleep 15
+              continue
+            fi
+            exit 1
+          done
 
       - name: Create GitHub Release
-        if: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') }}
+        if: ${{ (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) || (github.event_name == 'workflow_dispatch' && inputs.dry_run == false) }}
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" --generate-notes --title "$GITHUB_REF_NAME"
+          set -euo pipefail
+          VERSION=$(node -e 'console.log(require("./config/project.json").version)')
+          TAG="v${VERSION}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "GitHub Release ${TAG} already exists; skipping."
+            exit 0
+          fi
+          if ! gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${TAG}" >/dev/null 2>&1; then
+            echo "Tag ${TAG} does not exist yet; skipping GitHub Release creation."
+            exit 0
+          fi
+          gh release create "$TAG" --generate-notes --title "$TAG"
